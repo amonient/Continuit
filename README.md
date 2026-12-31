@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="Continuit Logo" src="Continuit (1).png" width="260">
+  <img alt="Continuit Logo" src="Continuit_Logo.png" width="260">
 </p>
 
 <h1 align="center">Continuit</h1>

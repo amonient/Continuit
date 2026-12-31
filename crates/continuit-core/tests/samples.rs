@@ -4,20 +4,19 @@
 //! The samples are small enough to try every possible playthrough, so the
 //! expected results here do not rest on the checker they will be used to test.
 
+mod oracle;
+
 use continuit_core::checks::{self, AlertKind};
+use continuit_core::deep::Limits;
 use continuit_core::model::*;
-use continuit_core::play::{Action, Moment, SpeakerProblem, State, Stuck};
 use continuit_core::store::Store;
-use continuit_core::story::{FaultKind, Story, Subject, quest_status_value};
+use continuit_core::story::{FaultKind, Story};
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;
-
-/// Far more than any sample needs. Reaching it means a sample grew too big.
-const MOST_STATES: usize = 20_000;
 
 fn samples() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples")
@@ -105,127 +104,6 @@ fn plant(sample: &str, edits: &[Edit]) -> TempDir {
     dir
 }
 
-// ---- Trying everything ----
-
-/// Every state a player can reach, and what they did to get between them.
-struct Playthroughs {
-    states: Vec<State>,
-    moments: Vec<Moment>,
-    /// From, to, and the ID of the line, option or scene acted on.
-    steps: Vec<(usize, usize, String)>,
-}
-
-fn block_id(block: &Block) -> &str {
-    let (Block::Dialogue { id, .. }
-    | Block::Choice { id, .. }
-    | Block::Trigger { id, .. }
-    | Block::Check { id, .. }) = block;
-    id.as_str()
-}
-
-fn scene<'a>(project: &'a Project, story: &Story, scene: usize) -> &'a Scene {
-    &project.scenes[story.scene_id(scene)]
-}
-
-fn play_everything(project: &Project, story: &Story) -> Playthroughs {
-    let start = story.start();
-    let mut seen = HashMap::from([(start.clone(), 0)]);
-    let mut all = Playthroughs {
-        moments: vec![story.moment(&start)],
-        states: vec![start],
-        steps: vec![],
-    };
-    let mut from = 0;
-    while from < all.states.len() {
-        let actions: Vec<(Action, String)> = match &all.moments[from] {
-            Moment::Line { scene: s, block } => {
-                let id = block_id(&scene(project, story, *s).blocks[*block]);
-                vec![(Action::Continue, id.into())]
-            }
-            Moment::Choice {
-                scene: s,
-                block,
-                options: offered,
-            } => {
-                let Block::Choice { options, .. } = &scene(project, story, *s).blocks[*block]
-                else {
-                    unreachable!()
-                };
-                let action = |&i: &usize| (Action::Pick(i), options[i].id.to_string());
-                offered.iter().map(action).collect()
-            }
-            Moment::Roaming { scenes } => {
-                let action = |&s: &usize| (Action::Enter(s), story.scene_id(s).to_string());
-                scenes.iter().map(action).collect()
-            }
-            Moment::Ended { .. } | Moment::Stuck(_) => vec![],
-        };
-        for (action, id) in actions {
-            let state = story.act(&all.states[from], action).unwrap();
-            let to = *seen.entry(state.clone()).or_insert_with(|| {
-                all.moments.push(story.moment(&state));
-                all.states.push(state);
-                all.states.len() - 1
-            });
-            all.steps.push((from, to, id));
-        }
-        from += 1;
-        assert!(all.states.len() < MOST_STATES, "too many states");
-    }
-    all
-}
-
-/// Whether a condition ever holds when a block is reached. Found by swapping
-/// the block for a check that leads to an ending of its own.
-fn ever_true(project: &Project, id: &SceneBlock, before: &[Branch], when: &Condition) -> bool {
-    let mut project = project.clone();
-    let probe: continuit_core::id::SceneId = "scn_probe".parse().unwrap();
-    let mut ending = Scene::new("Probe");
-    ending.next = Next::Ending;
-    project.scenes.insert(probe.clone(), ending);
-
-    let mut branches: Vec<_> = before.to_vec();
-    branches.push(Branch {
-        id: "brn_probe".parse().unwrap(),
-        when: when.clone(),
-        to: Destination::Scene(probe.clone()),
-    });
-    let block = &mut project.scenes.get_mut(&id.0).unwrap().blocks[id.1];
-    let otherwise = match block {
-        Block::Check { .. } => Destination::Unset,
-        _ => Destination::Continue,
-    };
-    // Only the first arrival matters, so it is safe that what comes after
-    // this block has changed.
-    let original = block.clone();
-    *block = Block::Check {
-        id: "blk_probe".parse().unwrap(),
-        branches,
-        otherwise,
-    };
-    if let Block::Check {
-        branches,
-        otherwise,
-        ..
-    } = original
-        && let Block::Check {
-            branches: probing,
-            otherwise: after,
-            ..
-        } = block
-    {
-        probing.extend(branches.into_iter().skip(before.len() + 1));
-        *after = otherwise;
-    }
-    let story = Story::new(&project);
-    play_everything(&project, &story)
-        .moments
-        .iter()
-        .any(|m| matches!(m, Moment::Ended { scene } if *story.scene_id(*scene) == probe))
-}
-
-type SceneBlock = (continuit_core::id::SceneId, usize);
-
 // ---- What is wrong with a project ----
 
 /// Everything wrong that can be found without the checker, in the wording used
@@ -235,10 +113,7 @@ fn findings(project: &Project) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     faults(&story, &mut found);
     orphans(project, &mut found);
-    let all = play_everything(project, &story);
-    soft_locks(project, &all, &mut found);
-    ghosts(project, &story, &all, &mut found);
-    unreachable(project, &story, &all, &mut found);
+    found.extend(oracle::deep_findings(project).unwrap().into_keys());
     found
 }
 
@@ -305,121 +180,6 @@ fn orphans(project: &Project, found: &mut BTreeSet<String>) {
     }
 }
 
-/// The moves that put every ending out of reach.
-fn soft_locks(project: &Project, all: &Playthroughs, found: &mut BTreeSet<String>) {
-    let mut can_finish: Vec<bool> = all
-        .moments
-        .iter()
-        .map(|m| matches!(m, Moment::Ended { .. }))
-        .collect();
-    loop {
-        let before = can_finish.iter().filter(|&&c| c).count();
-        for &(from, to, _) in all.steps.iter().rev() {
-            can_finish[from] |= can_finish[to];
-        }
-        if can_finish.iter().filter(|&&c| c).count() == before {
-            break;
-        }
-    }
-    if !can_finish[0] {
-        let start = project.settings.start.as_ref().unwrap();
-        found.insert(format!("softLock {start}"));
-    }
-    for (from, to, id) in &all.steps {
-        if can_finish[*from] && !can_finish[*to] {
-            found.insert(format!("softLock {id}"));
-        }
-    }
-}
-
-fn ghosts(project: &Project, story: &Story, all: &Playthroughs, found: &mut BTreeSet<String>) {
-    for (state, moment) in all.states.iter().zip(&all.moments) {
-        if let Moment::Line { scene: s, block } = moment
-            && let Some(problem) = story.speaker_problem(state)
-        {
-            let id = block_id(&scene(project, story, *s).blocks[*block]);
-            let problem = match problem {
-                SpeakerProblem::Dead => "dead",
-                SpeakerProblem::Missing => "missing",
-                SpeakerProblem::Elsewhere => "elsewhere",
-            };
-            found.insert(format!("ghostSpeaker {id} {problem}"));
-        }
-    }
-}
-
-/// What no playthrough ever gets to. The contents of a scene are only listed
-/// when the scene itself can be reached.
-fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut BTreeSet<String>) {
-    let ever = |subject: Subject, value: i32| {
-        let variable = story.variable(&subject).unwrap();
-        all.states.iter().any(|s| s.value(variable) == value)
-    };
-    let mut lines_and_options = BTreeSet::new();
-    let mut stopped_in = BTreeSet::new();
-    for moment in &all.moments {
-        match moment {
-            Moment::Line { scene: s, block } => {
-                stopped_in.insert(*s);
-                lines_and_options.insert(block_id(&scene(project, story, *s).blocks[*block]));
-            }
-            Moment::Choice { scene: s, .. }
-            | Moment::Stuck(
-                Stuck::NoDestination { scene: s, .. }
-                | Stuck::NoOption { scene: s, .. }
-                | Stuck::Loop { scene: s },
-            ) => {
-                stopped_in.insert(*s);
-            }
-            _ => {}
-        }
-    }
-    lines_and_options.extend(all.steps.iter().map(|(_, _, id)| id.as_str()));
-
-    for (index, (id, scene)) in project.scenes.iter().enumerate() {
-        if !stopped_in.contains(&index) && !ever(Subject::ScenePlayed(id.clone()), 1) {
-            found.insert(format!("unreachable {id}"));
-            continue;
-        }
-        for (position, block) in scene.blocks.iter().enumerate() {
-            let here = (id.clone(), position);
-            match block {
-                Block::Dialogue { id, .. } if !lines_and_options.contains(id.as_str()) => {
-                    found.insert(format!("unreachable {id}"));
-                }
-                Block::Choice { options, .. } => {
-                    for option in options {
-                        if !lines_and_options.contains(option.id.as_str()) {
-                            found.insert(format!("unreachable {}", option.id));
-                        }
-                    }
-                }
-                Block::Trigger {
-                    id,
-                    when: Some(when),
-                    ..
-                } if !ever_true(project, &here, &[], when) => {
-                    found.insert(format!("unreachable {id}"));
-                }
-                Block::Check { branches, .. } => {
-                    for (i, branch) in branches.iter().enumerate() {
-                        if !ever_true(project, &here, &branches[..i], &branch.when) {
-                            found.insert(format!("unreachable {}", branch.id));
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    let completed = quest_status_value(QuestStatus::Completed);
-    for quest in &project.world.quests {
-        if !ever(Subject::QuestStatus(quest.id.clone()), completed) {
-            found.insert(format!("unreachable {}", quest.id));
-        }
-    }
-}
-
 // ---- The checker ----
 
 /// Results that playing every route cannot confirm by itself.
@@ -462,6 +222,11 @@ fn check_sample(sample: &str) {
     let project = open(&root);
     assert_eq!(findings(&project), BTreeSet::new(), "{sample} is not clean");
     assert_eq!(instant_checks(&project), BTreeSet::new(), "{sample}");
+    let (found, not_proven) = oracle::deep_checks(&project, Limits::default());
+    assert!(
+        found.is_empty() && not_proven.is_empty(),
+        "{sample}: {found:?}"
+    );
 
     // Opening and saving a sample must not leave changes in Git.
     let dir = tempfile::tempdir().unwrap();
@@ -479,6 +244,17 @@ fn check_sample(sample: &str) {
         assert_eq!(
             instant_checks(&project),
             instant.collect(),
+            "{sample}/{}",
+            fault.id
+        );
+
+        let (deep, not_proven) = oracle::deep_checks(&project, Limits::default());
+        assert!(not_proven.is_empty());
+        let expected: BTreeSet<_> = fault.expect.iter().cloned().collect();
+        let expected = expected.into_iter().filter(|e| is_one_of(&DEEP, e));
+        assert_eq!(
+            deep.into_keys().collect::<BTreeSet<_>>(),
+            expected.collect(),
             "{sample}/{}",
             fault.id
         );

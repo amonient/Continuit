@@ -336,6 +336,7 @@ name = "continuit-core"
 version = "0.1.0"
 dependencies = [
  "fastrand",
+ "indexmap",
  "serde",
  "serde_json",
  "tempfile",

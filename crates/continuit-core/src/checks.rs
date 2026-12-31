@@ -278,7 +278,7 @@ fn visit_conditions(story: &Story, visit: &mut impl FnMut(&Cond)) {
     }
 }
 
-fn visit_tests(condition: &Cond, visit: &mut impl FnMut(Var, Compare, i32)) {
+pub(crate) fn visit_tests(condition: &Cond, visit: &mut impl FnMut(Var, Compare, i32)) {
     match condition {
         Cond::Never => {}
         Cond::Test(var, compare, value) => visit(*var, *compare, *value),

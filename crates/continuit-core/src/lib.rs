@@ -4,6 +4,7 @@
 //! simulator and the tests all run the same rules.
 
 pub mod checks;
+pub mod deep;
 pub mod id;
 pub mod model;
 pub mod play;

@@ -37,6 +37,9 @@ project folder.
 The last three need playthroughs, so they come from the deep checks. The rest
 are instant.
 
+Each `ghostSpeaker` and `softLock` comes with the moves that show it. How the
+deep checks work is described in [`docs/deep-checks.md`](../docs/deep-checks.md).
+
 The tests confirm these results without the checker, by trying every possible
 playthrough. The exceptions are `contradiction`, where they confirm only that
 the thing is unreachable, and `unfinished` and `neverExpires`, which rest on the

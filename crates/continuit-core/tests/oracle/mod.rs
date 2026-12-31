@@ -1,0 +1,361 @@
+//! Finds what the deep checks should find, by the simplest means possible:
+//! playing every route through the whole story, with no shortcuts.
+
+#![allow(dead_code)]
+
+use continuit_core::deep::{self, FindingKind, Limits, NotProven};
+use continuit_core::id::SceneId;
+use continuit_core::model::*;
+use continuit_core::play::{Action, Moment, SpeakerProblem, State, Stuck};
+use continuit_core::story::{Story, Subject, quest_status_value};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// Stories with more situations than this are too slow to play in full.
+const MOST_STATES: usize = 5_000;
+
+/// Results in the wording of `samples/faults`, with the fewest decisions it
+/// takes to show each one. Unreachable things have none.
+pub type Results = BTreeMap<String, Option<usize>>;
+
+/// Returns `None` for a story that is too big.
+pub fn deep_findings(project: &Project) -> Option<Results> {
+    let story = Story::new(project);
+    let all = play_everything(project, &story)?;
+    let mut found = Results::new();
+    soft_locks(project, &all, &mut found);
+    ghosts(project, &story, &all, &mut found);
+    unreachable(project, &story, &all, &mut found);
+    Some(found)
+}
+
+fn problem_name(problem: SpeakerProblem) -> &'static str {
+    match problem {
+        SpeakerProblem::Dead => "dead",
+        SpeakerProblem::Missing => "missing",
+        SpeakerProblem::Elsewhere => "elsewhere",
+    }
+}
+
+/// Runs the real deep checks, and plays every path to see that it does show
+/// what was found.
+pub fn deep_checks(project: &Project, limits: Limits) -> (Results, NotProven) {
+    let story = Story::new(project);
+    let report = deep::check(project, &story, limits);
+    let mut results = Results::new();
+    for finding in &report.findings {
+        let place = finding.place.id();
+        let mut state = story.start();
+        for &action in &finding.path {
+            state = story.act(&state, action).expect("the path can be played");
+        }
+        let decisions = finding.path.iter().filter(|a| **a != Action::Continue);
+        let mut decisions = Some(decisions.count());
+        let result = match finding.kind {
+            FindingKind::SoftLock => {
+                assert!(!can_finish(&story, &state), "softLock {place}");
+                format!("softLock {place}")
+            }
+            FindingKind::GhostSpeaker(problem) => {
+                assert_eq!(story.speaker_problem(&state), Some(problem), "{place}");
+                let Moment::Line { scene: s, block } = story.moment(&state) else {
+                    panic!("{place} is not being said");
+                };
+                assert_eq!(block_id(&scene(project, &story, s).blocks[block]), place);
+                format!("ghostSpeaker {place} {}", problem_name(problem))
+            }
+            FindingKind::Unreachable => {
+                decisions = None;
+                format!("unreachable {place}")
+            }
+        };
+        assert!(results.insert(result, decisions).is_none(), "repeated");
+    }
+    (results, report.not_proven)
+}
+
+/// Whether any ending can be reached from here.
+fn can_finish(story: &Story, state: &State) -> bool {
+    let mut seen = std::collections::HashSet::from([state.clone()]);
+    let mut waiting = vec![state.clone()];
+    while let Some(state) = waiting.pop() {
+        let actions: Vec<_> = match story.moment(&state) {
+            Moment::Ended { .. } => return true,
+            Moment::Stuck(_) => vec![],
+            Moment::Line { .. } => vec![Action::Continue],
+            Moment::Choice { options, .. } => options.into_iter().map(Action::Pick).collect(),
+            Moment::Roaming { scenes } => scenes.into_iter().map(Action::Enter).collect(),
+        };
+        for action in actions {
+            let next = story.act(&state, action).unwrap();
+            if seen.insert(next.clone()) {
+                waiting.push(next);
+            }
+        }
+    }
+    false
+}
+
+/// Every state a player can reach, and what they did to get between them.
+struct Playthroughs {
+    states: Vec<State>,
+    moments: Vec<Moment>,
+    /// From, to, and the ID of the line, option or scene acted on.
+    steps: Vec<(usize, usize, String)>,
+    /// The fewest decisions it takes to reach each state.
+    decisions: Vec<usize>,
+}
+
+fn block_id(block: &Block) -> &str {
+    let (Block::Dialogue { id, .. }
+    | Block::Choice { id, .. }
+    | Block::Trigger { id, .. }
+    | Block::Check { id, .. }) = block;
+    id.as_str()
+}
+
+fn scene<'a>(project: &'a Project, story: &Story, scene: usize) -> &'a Scene {
+    &project.scenes[story.scene_id(scene)]
+}
+
+fn play_everything(project: &Project, story: &Story) -> Option<Playthroughs> {
+    let start = story.start();
+    let mut seen = HashMap::from([(start.clone(), 0)]);
+    let mut all = Playthroughs {
+        moments: vec![story.moment(&start)],
+        states: vec![start],
+        steps: vec![],
+        decisions: vec![],
+    };
+    let mut from = 0;
+    while from < all.states.len() {
+        let actions: Vec<(Action, String)> = match &all.moments[from] {
+            Moment::Line { scene: s, block } => {
+                let id = block_id(&scene(project, story, *s).blocks[*block]);
+                vec![(Action::Continue, id.into())]
+            }
+            Moment::Choice {
+                scene: s,
+                block,
+                options: offered,
+            } => {
+                let Block::Choice { options, .. } = &scene(project, story, *s).blocks[*block]
+                else {
+                    unreachable!()
+                };
+                let action = |&i: &usize| (Action::Pick(i), options[i].id.to_string());
+                offered.iter().map(action).collect()
+            }
+            Moment::Roaming { scenes } => {
+                let action = |&s: &usize| (Action::Enter(s), story.scene_id(s).to_string());
+                scenes.iter().map(action).collect()
+            }
+            Moment::Ended { .. } | Moment::Stuck(_) => vec![],
+        };
+        for (action, id) in actions {
+            let state = story.act(&all.states[from], action).unwrap();
+            let to = *seen.entry(state.clone()).or_insert_with(|| {
+                all.moments.push(story.moment(&state));
+                all.states.push(state);
+                all.states.len() - 1
+            });
+            all.steps.push((from, to, id));
+        }
+        from += 1;
+        if all.states.len() > MOST_STATES {
+            return None;
+        }
+    }
+    all.decisions = vec![usize::MAX; all.states.len()];
+    all.decisions[0] = 0;
+    loop {
+        let mut changed = false;
+        for (from, to, _) in &all.steps {
+            if all.decisions[*from] == usize::MAX {
+                continue;
+            }
+            // Reading on after a line is not a decision.
+            let decision = !matches!(all.moments[*from], Moment::Line { .. });
+            let decisions = all.decisions[*from] + usize::from(decision);
+            if decisions < all.decisions[*to] {
+                all.decisions[*to] = decisions;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    Some(all)
+}
+
+/// Whether a condition ever holds when a block is reached. Found by swapping
+/// the block for a check that leads to an ending of its own.
+fn ever_true(project: &Project, id: &SceneBlock, before: &[Branch], when: &Condition) -> bool {
+    let mut project = project.clone();
+    let probe: SceneId = "scn_probe".parse().unwrap();
+    let mut ending = Scene::new("Probe");
+    ending.next = Next::Ending;
+    project.scenes.insert(probe.clone(), ending);
+
+    let mut branches: Vec<_> = before.to_vec();
+    branches.push(Branch {
+        id: "brn_probe".parse().unwrap(),
+        when: when.clone(),
+        to: Destination::Scene(probe.clone()),
+    });
+    let block = &mut project.scenes.get_mut(&id.0).unwrap().blocks[id.1];
+    let otherwise = match block {
+        Block::Check { .. } => Destination::Unset,
+        _ => Destination::Continue,
+    };
+    // Only the first arrival matters, so it is safe that what comes after
+    // this block has changed.
+    let original = block.clone();
+    *block = Block::Check {
+        id: "blk_probe".parse().unwrap(),
+        branches,
+        otherwise,
+    };
+    if let Block::Check {
+        branches,
+        otherwise,
+        ..
+    } = original
+        && let Block::Check {
+            branches: probing,
+            otherwise: after,
+            ..
+        } = block
+    {
+        probing.extend(branches.into_iter().skip(before.len() + 1));
+        *after = otherwise;
+    }
+    let story = Story::new(&project);
+    play_everything(&project, &story)
+        .expect("a probe only makes a story smaller")
+        .moments
+        .iter()
+        .any(|m| matches!(m, Moment::Ended { scene } if *story.scene_id(*scene) == probe))
+}
+
+type SceneBlock = (SceneId, usize);
+
+/// The moves that put every ending out of reach.
+fn soft_locks(project: &Project, all: &Playthroughs, found: &mut Results) {
+    let mut can_finish: Vec<bool> = all
+        .moments
+        .iter()
+        .map(|m| matches!(m, Moment::Ended { .. }))
+        .collect();
+    loop {
+        let before = can_finish.iter().filter(|&&c| c).count();
+        for &(from, to, _) in all.steps.iter().rev() {
+            can_finish[from] |= can_finish[to];
+        }
+        if can_finish.iter().filter(|&&c| c).count() == before {
+            break;
+        }
+    }
+    if !can_finish[0] {
+        let start = project.settings.start.as_ref().unwrap();
+        found.insert(format!("softLock {start}"), Some(0));
+    }
+    for (from, to, id) in &all.steps {
+        if can_finish[*from] && !can_finish[*to] {
+            fewest(found, format!("softLock {id}"), all.decisions[*from] + 1);
+        }
+    }
+}
+
+fn ghosts(project: &Project, story: &Story, all: &Playthroughs, found: &mut Results) {
+    for (index, (state, moment)) in all.states.iter().zip(&all.moments).enumerate() {
+        if let Moment::Line { scene: s, block } = moment
+            && let Some(problem) = story.speaker_problem(state)
+        {
+            let id = block_id(&scene(project, story, *s).blocks[*block]);
+            let problem = problem_name(problem);
+            let result = format!("ghostSpeaker {id} {problem}");
+            fewest(found, result, all.decisions[index]);
+        }
+    }
+}
+
+/// What no playthrough ever gets to. The contents of a scene are only listed
+/// when the scene itself can be reached.
+fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut Results) {
+    let ever = |subject: Subject, value: i32| {
+        let variable = story.variable(&subject).unwrap();
+        all.states.iter().any(|s| s.value(variable) == value)
+    };
+    let mut lines_and_options = BTreeSet::new();
+    let mut stopped_in = BTreeSet::new();
+    for moment in &all.moments {
+        match moment {
+            Moment::Line { scene: s, block } => {
+                stopped_in.insert(*s);
+                lines_and_options.insert(block_id(&scene(project, story, *s).blocks[*block]));
+            }
+            Moment::Choice { scene: s, .. }
+            | Moment::Stuck(
+                Stuck::NoDestination { scene: s, .. }
+                | Stuck::NoOption { scene: s, .. }
+                | Stuck::Loop { scene: s },
+            ) => {
+                stopped_in.insert(*s);
+            }
+            _ => {}
+        }
+    }
+    lines_and_options.extend(all.steps.iter().map(|(_, _, id)| id.as_str()));
+
+    for (index, (id, scene)) in project.scenes.iter().enumerate() {
+        if !stopped_in.contains(&index) && !ever(Subject::ScenePlayed(id.clone()), 1) {
+            found.insert(format!("unreachable {id}"), None);
+            continue;
+        }
+        for (position, block) in scene.blocks.iter().enumerate() {
+            let here = (id.clone(), position);
+            match block {
+                Block::Dialogue { id, .. } if !lines_and_options.contains(id.as_str()) => {
+                    found.insert(format!("unreachable {id}"), None);
+                }
+                Block::Choice { options, .. } => {
+                    for option in options {
+                        if !lines_and_options.contains(option.id.as_str()) {
+                            found.insert(format!("unreachable {}", option.id), None);
+                        }
+                    }
+                }
+                Block::Trigger { id, when, .. }
+                    if !ever_true(
+                        project,
+                        &here,
+                        &[],
+                        when.as_ref().unwrap_or(&Condition::All { of: vec![] }),
+                    ) =>
+                {
+                    found.insert(format!("unreachable {id}"), None);
+                }
+                Block::Check { branches, .. } => {
+                    for (i, branch) in branches.iter().enumerate() {
+                        if !ever_true(project, &here, &branches[..i], &branch.when) {
+                            found.insert(format!("unreachable {}", branch.id), None);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let completed = quest_status_value(QuestStatus::Completed);
+    for quest in &project.world.quests {
+        if !ever(Subject::QuestStatus(quest.id.clone()), completed) {
+            found.insert(format!("unreachable {}", quest.id), None);
+        }
+    }
+}
+
+fn fewest(found: &mut Results, result: String, decisions: usize) {
+    let best = found.entry(result).or_insert(Some(decisions));
+    *best = (*best).min(Some(decisions));
+}

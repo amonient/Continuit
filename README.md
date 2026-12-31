@@ -28,8 +28,9 @@ cargo test --workspace
 
 ## Story files
 
-Projects are folders of plain JSON. See [the story format](docs/story-format.md) and
-[how a story plays](docs/story-rules.md). There are four in [`samples`](samples/README.md).
+Projects are folders of plain JSON. See [the story format](docs/story-format.md),
+[how a story plays](docs/story-rules.md), and
+[how it is checked](docs/deep-checks.md). There are four in [`samples`](samples/README.md).
 
 ## Licence
 

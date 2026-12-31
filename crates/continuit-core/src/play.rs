@@ -15,12 +15,12 @@ const AUTOMATIC_LIMIT: usize = 10_000;
 /// futures.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct State {
-    values: Box<[i32]>,
-    at: At,
+    pub(crate) values: Box<[i32]>,
+    pub(crate) at: At,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum At {
+pub(crate) enum At {
     Block { scene: usize, block: usize },
     Roaming,
     Ended { scene: usize },
@@ -77,6 +77,22 @@ pub enum Action {
     Enter(usize),
 }
 
+/// Something passed while blocks run by themselves.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Passed {
+    Scene(usize),
+    /// A line was shown, or a trigger's effects happened.
+    Step {
+        scene: usize,
+        block: usize,
+    },
+    Branch {
+        scene: usize,
+        block: usize,
+        branch: usize,
+    },
+}
+
 /// The action is not possible at this moment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotPossible;
@@ -100,6 +116,10 @@ impl State {
 impl Story {
     /// A new game, at the first thing that waits for the player.
     pub fn start(&self) -> State {
+        self.start_watched(&mut |_| {})
+    }
+
+    pub(crate) fn start_watched(&self, passed: &mut impl FnMut(Passed)) -> State {
         let mut state = State {
             values: self.variables.iter().map(|v| v.start).collect(),
             at: At::Stuck(Stuck::NoStart),
@@ -107,7 +127,7 @@ impl Story {
         self.expire(&mut state);
         if let Some(scene) = self.start {
             state.at = At::Block { scene, block: 0 };
-            self.run(&mut state);
+            self.run(&mut state, passed);
         }
         state
     }
@@ -149,35 +169,45 @@ impl Story {
     /// Does what the player chose, then carries on to the next thing that
     /// waits for them.
     pub fn act(&self, state: &State, action: Action) -> Result<State, NotPossible> {
+        let possible = match (self.moment(state), action) {
+            (Moment::Line { .. }, Action::Continue) => true,
+            (Moment::Choice { options, .. }, Action::Pick(option)) => options.contains(&option),
+            (Moment::Roaming { scenes }, Action::Enter(scene)) => scenes.contains(&scene),
+            _ => false,
+        };
+        if !possible {
+            return Err(NotPossible);
+        }
         let mut next = state.clone();
-        match (self.moment(state), action) {
-            (Moment::Line { scene, block }, Action::Continue) => {
-                next.at = At::Block {
+        self.perform(&mut next, action, &mut |_| {});
+        Ok(next)
+    }
+
+    /// Does an action that is known to be possible.
+    pub(crate) fn perform(
+        &self,
+        state: &mut State,
+        action: Action,
+        passed: &mut impl FnMut(Passed),
+    ) {
+        match (state.at, action) {
+            (At::Block { scene, block }, Action::Continue) => {
+                state.at = At::Block {
                     scene,
                     block: block + 1,
                 };
             }
-            (
-                Moment::Choice {
-                    scene,
-                    block,
-                    options,
-                },
-                Action::Pick(option),
-            ) if options.contains(&option) => {
+            (At::Block { scene, block }, Action::Pick(option)) => {
                 let Step::Choice(choices) = &self.scenes[scene].steps[block] else {
-                    return Err(NotPossible);
+                    unreachable!("only choices have options");
                 };
-                self.apply(&choices[option].changes, &mut next);
-                self.go(choices[option].to, scene, Some(block), &mut next);
+                self.apply(&choices[option].changes, state);
+                self.go(choices[option].to, scene, Some(block), state);
             }
-            (Moment::Roaming { scenes }, Action::Enter(scene)) if scenes.contains(&scene) => {
-                next.at = At::Block { scene, block: 0 };
-            }
-            _ => return Err(NotPossible),
+            (At::Roaming, Action::Enter(scene)) => state.at = At::Block { scene, block: 0 },
+            (at, action) => unreachable!("{action:?} at {at:?}"),
         }
-        self.run(&mut next);
-        Ok(next)
+        self.run(state, passed);
     }
 
     /// Whether the line being spoken is impossible for its speaker.
@@ -206,21 +236,26 @@ impl Story {
     }
 
     /// Runs blocks that need nothing from the player.
-    fn run(&self, state: &mut State) {
+    fn run(&self, state: &mut State, passed: &mut impl FnMut(Passed)) {
         for _ in 0..AUTOMATIC_LIMIT {
             let At::Block { scene, block } = state.at else {
                 return;
             };
+            passed(Passed::Scene(scene));
             let Some(step) = self.scenes[scene].steps.get(block) else {
                 self.go(self.scenes[scene].next, scene, None, state);
                 continue;
             };
             let to = match step {
-                Step::Line { when, .. } if holds_or_none(when, state) => return,
+                Step::Line { when, .. } if holds_or_none(when, state) => {
+                    passed(Passed::Step { scene, block });
+                    return;
+                }
                 Step::Choice(_) => return,
                 Step::Line { .. } => Go::Continue,
                 Step::Trigger { when, changes } => {
                     if holds_or_none(when, state) {
+                        passed(Passed::Step { scene, block });
                         self.apply(changes, state);
                     }
                     Go::Continue
@@ -228,10 +263,17 @@ impl Story {
                 Step::Check {
                     branches,
                     otherwise,
-                } => branches
-                    .iter()
-                    .find(|(when, _)| holds(when, state))
-                    .map_or(*otherwise, |(_, to)| *to),
+                } => match branches.iter().position(|(when, _)| holds(when, state)) {
+                    Some(branch) => {
+                        passed(Passed::Branch {
+                            scene,
+                            block,
+                            branch,
+                        });
+                        branches[branch].1
+                    }
+                    None => *otherwise,
+                },
             };
             self.go(to, scene, Some(block), state);
         }
@@ -303,7 +345,7 @@ impl Story {
         }
     }
 
-    fn is_open(&self, scene: usize, state: &State) -> bool {
+    pub(crate) fn is_open(&self, scene: usize, state: &State) -> bool {
         let scene = &self.scenes[scene];
         let Some(open) = &scene.open else {
             return false;
@@ -325,7 +367,7 @@ impl Story {
     }
 }
 
-fn holds_or_none(condition: &Option<Cond>, state: &State) -> bool {
+pub(crate) fn holds_or_none(condition: &Option<Cond>, state: &State) -> bool {
     condition.as_ref().is_none_or(|c| holds(c, state))
 }
 

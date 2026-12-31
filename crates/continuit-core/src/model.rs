@@ -1,0 +1,521 @@
+//! What a story is made of.
+//!
+//! These types are also the file format: see `docs/story-format.md`. Fields
+//! left at their default are not written, and unknown fields are rejected so
+//! that saving can never silently drop something Continuit did not understand.
+
+use crate::id::*;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// The format version this build reads and writes.
+pub const FORMAT_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Project {
+    pub settings: Settings,
+    pub world: World,
+    pub scenes: BTreeMap<SceneId, Scene>,
+    pub layout: Layout,
+}
+
+impl Project {
+    pub fn new(name: impl Into<String>) -> Self {
+        Self {
+            settings: Settings {
+                format: FORMAT_VERSION,
+                name: name.into(),
+                start: None,
+                last_day: None,
+            },
+            world: World::default(),
+            scenes: BTreeMap::new(),
+            layout: Layout::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Settings {
+    pub format: u32,
+    pub name: String,
+    /// The scene a new game opens with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<SceneId>,
+    /// Turns on the day counter, which runs from day 1 to this day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_day: Option<u32>,
+}
+
+/// Where scenes sit on the map. Kept apart from the scenes themselves so that
+/// tidying the map never shows up as a change to the story.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Layout {
+    #[serde(default)]
+    pub scenes: BTreeMap<SceneId, Position>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Position {
+    pub x: i32,
+    pub y: i32,
+}
+
+/// Everything in the story that is not a scene, in the order the author chose.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct World {
+    pub chapters: Vec<Chapter>,
+    pub quests: Vec<Quest>,
+    pub npcs: Vec<Npc>,
+    pub items: Vec<Item>,
+    pub factions: Vec<Faction>,
+    pub stats: Vec<Stat>,
+    pub areas: Vec<Area>,
+    pub flags: Vec<Flag>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Chapter {
+    pub id: ChapterId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Quest {
+    pub id: QuestId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    /// When the quest can be begun, and when it expires if unfinished.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub availability: Availability,
+    /// Stages in order. A stage condition compares positions in this list.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub stages: Vec<Stage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Stage {
+    pub id: StageId,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Npc {
+    pub id: NpcId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    /// Where they are at the start. `None` means nowhere the player can go.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<AreaId>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub status: NpcStatus,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NpcStatus {
+    #[default]
+    Alive,
+    Dead,
+    Missing,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Item {
+    pub id: ItemId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    /// How many the player starts with.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub start: u32,
+    /// The most the player can hold.
+    pub max: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Faction {
+    pub id: FactionId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    pub min: i32,
+    pub start: i32,
+    pub max: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Stat {
+    pub id: StatId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    pub min: i32,
+    pub start: i32,
+    pub max: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Area {
+    pub id: AreaId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    /// Whether the player can go there from the start.
+    pub unlocked: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Flag {
+    pub id: FlagId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub start: bool,
+}
+
+/// A window of time described by conditions.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Availability {
+    /// Opens when this holds. `None` means from the start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<Condition>,
+    /// Closes for good once this holds. `None` means never.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<Condition>,
+}
+
+/// A scene's ID is its file name, so it is not repeated here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Scene {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chapter: Option<ChapterId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest: Option<QuestId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<AreaId>,
+    /// Lets the player walk into this scene while it is available. `None`
+    /// means it can only be reached by a link from another scene.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open: Option<Availability>,
+    /// Whether the scene can be played more than once.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub repeatable: bool,
+    /// How speakers take part, unless a line says otherwise.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub presence: Presence,
+    #[serde(default)]
+    pub blocks: Vec<Block>,
+    /// What happens after the last block.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub next: Next,
+}
+
+impl Scene {
+    pub fn new(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            notes: String::new(),
+            chapter: None,
+            quest: None,
+            area: None,
+            open: None,
+            repeatable: false,
+            presence: Presence::Here,
+            blocks: Vec::new(),
+            next: Next::Unset,
+        }
+    }
+}
+
+/// How a speaker takes part, which decides what the ghost NPC check expects.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Presence {
+    /// Must be alive and in the scene's area.
+    #[default]
+    Here,
+    /// A call or letter: must be alive, but can be anywhere.
+    Remote,
+    /// A flashback, dream or recording: no expectations.
+    Flashback,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Next {
+    /// Not decided yet.
+    #[default]
+    Unset,
+    Scene(SceneId),
+    /// Back to free roam, where any open scene can be entered.
+    Leave,
+    /// The story ends here.
+    Ending,
+}
+
+/// Where a choice or check leads.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Destination {
+    /// Not decided yet.
+    #[default]
+    Unset,
+    Scene(SceneId),
+    /// On to the next block of this scene.
+    Continue,
+    /// Back to free roam, where any open scene can be entered.
+    Leave,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum Block {
+    Dialogue {
+        id: BlockId,
+        speaker: Speaker,
+        #[serde(default, skip_serializing_if = "is_default")]
+        emotion: String,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        when: Option<Condition>,
+        /// Overrides the scene's presence for this line.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        presence: Option<Presence>,
+    },
+    Choice {
+        id: BlockId,
+        #[serde(default, skip_serializing_if = "is_default")]
+        prompt: String,
+        options: Vec<ChoiceOption>,
+    },
+    Trigger {
+        id: BlockId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        when: Option<Condition>,
+        effects: Vec<Effect>,
+    },
+    /// Takes the first branch whose condition holds.
+    Check {
+        id: BlockId,
+        branches: Vec<Branch>,
+        #[serde(default, skip_serializing_if = "is_default")]
+        otherwise: Destination,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Speaker {
+    Narrator,
+    Player,
+    Npc(NpcId),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ChoiceOption {
+    pub id: OptionId,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<Condition>,
+    /// Applied when the player picks this, before moving on.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub effects: Vec<Effect>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub to: Destination,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Branch {
+    pub id: BranchId,
+    pub when: Condition,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub to: Destination,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum QuestStatus {
+    NotStarted,
+    Active,
+    Completed,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum Effect {
+    SetFlag {
+        flag: FlagId,
+        value: bool,
+    },
+    GiveItem {
+        item: ItemId,
+        count: u32,
+    },
+    TakeItem {
+        item: ItemId,
+        count: u32,
+    },
+    AdjustStat {
+        stat: StatId,
+        by: i32,
+    },
+    AdjustFaction {
+        faction: FactionId,
+        by: i32,
+    },
+    /// Without `to`, takes the NPC off the map.
+    MoveNpc {
+        npc: NpcId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<AreaId>,
+    },
+    SetNpcStatus {
+        npc: NpcId,
+        status: NpcStatus,
+    },
+    SetAreaUnlocked {
+        area: AreaId,
+        unlocked: bool,
+    },
+    SetQuestStatus {
+        quest: QuestId,
+        status: QuestStatus,
+    },
+    /// Also makes the quest active.
+    SetQuestStage {
+        quest: QuestId,
+        stage: StageId,
+    },
+    AdvanceDay {
+        by: u32,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Compare {
+    #[serde(rename = "==")]
+    Equal,
+    #[serde(rename = "!=")]
+    NotEqual,
+    #[serde(rename = "<")]
+    Less,
+    #[serde(rename = "<=")]
+    AtMost,
+    #[serde(rename = ">")]
+    Greater,
+    #[serde(rename = ">=")]
+    AtLeast,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum Condition {
+    All {
+        of: Vec<Condition>,
+    },
+    Any {
+        of: Vec<Condition>,
+    },
+    /// Holds when `count` or more of the list hold: "any two of these quests".
+    AtLeast {
+        count: u32,
+        of: Vec<Condition>,
+    },
+    Not {
+        of: Box<Condition>,
+    },
+    Flag {
+        flag: FlagId,
+        is: bool,
+    },
+    Item {
+        item: ItemId,
+        compare: Compare,
+        value: u32,
+    },
+    Stat {
+        stat: StatId,
+        compare: Compare,
+        value: i32,
+    },
+    Faction {
+        faction: FactionId,
+        compare: Compare,
+        value: i32,
+    },
+    NpcStatus {
+        npc: NpcId,
+        is: NpcStatus,
+    },
+    NpcIn {
+        npc: NpcId,
+        area: AreaId,
+    },
+    AreaUnlocked {
+        area: AreaId,
+        is: bool,
+    },
+    QuestStatus {
+        quest: QuestId,
+        is: QuestStatus,
+    },
+    /// Only holds while the quest is active.
+    QuestStage {
+        quest: QuestId,
+        compare: Compare,
+        stage: StageId,
+    },
+    Day {
+        compare: Compare,
+        value: u32,
+    },
+    ScenePlayed {
+        scene: SceneId,
+        is: bool,
+    },
+}
+
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}

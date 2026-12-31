@@ -1,0 +1,103 @@
+{
+  "name": "The vault",
+  "quest": "qst_bell",
+  "area": "are_vault",
+  "open": {
+    "when": {
+      "type": "all",
+      "of": [
+        {
+          "type": "atLeast",
+          "count": 2,
+          "of": [
+            {
+              "type": "questStatus",
+              "quest": "qst_nets",
+              "is": "completed"
+            },
+            {
+              "type": "areaUnlocked",
+              "area": "are_vault",
+              "is": true
+            },
+            {
+              "type": "npcStatus",
+              "npc": "npc_mara",
+              "is": "alive"
+            }
+          ]
+        },
+        {
+          "type": "any",
+          "of": [
+            {
+              "type": "npcIn",
+              "npc": "npc_mara",
+              "area": "are_vault"
+            },
+            {
+              "type": "stat",
+              "stat": "stt_nerve",
+              "compare": "<",
+              "value": 9
+            }
+          ]
+        }
+      ]
+    },
+    "until": {
+      "type": "day",
+      "compare": "==",
+      "value": 5
+    }
+  },
+  "presence": "remote",
+  "blocks": [
+    {
+      "type": "check",
+      "id": "blk_6",
+      "branches": [
+        {
+          "id": "brn_a",
+          "when": {
+            "type": "questStage",
+            "quest": "qst_bell",
+            "compare": "!=",
+            "stage": "stg_find"
+          },
+          "to": {
+            "scene": "scn_end"
+          }
+        },
+        {
+          "id": "brn_b",
+          "when": {
+            "type": "faction",
+            "faction": "fac_divers",
+            "compare": "<=",
+            "value": -1
+          }
+        },
+        {
+          "id": "brn_c",
+          "when": {
+            "type": "questStatus",
+            "quest": "qst_bell",
+            "is": "failed"
+          },
+          "to": "leave"
+        }
+      ],
+      "otherwise": "continue"
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_7",
+      "speaker": "player",
+      "text": "Mara, can you hear me?"
+    }
+  ],
+  "next": {
+    "scene": "scn_end"
+  }
+}

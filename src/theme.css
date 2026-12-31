@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Barlow", "Segoe UI", sans-serif;
+
+  --color-navy: #152240;
+  --color-navy-hover: #24365f;
+  --color-ink: #181f2c;
+  --color-muted: #545a5f;
+  --color-line: #d5d9dd;
+  --color-control: #b2b8bb;
+  --color-field: #eef1f7;
+  --color-canvas-top: #d6dde6;
+  --color-canvas-bottom: #eef2f5;
+
+  /* Story lines on the map. */
+  --color-story: #2b5db0;
+  --color-quest: #168949;
+
+  /* Reserved for continuity alerts. Never use these as category colours. */
+  --color-warning: #b86e00;
+  --color-broken: #d51f2f;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: 16px;
+    line-height: 1.35;
+    user-select: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-story);
+    outline-offset: 2px;
+  }
+}

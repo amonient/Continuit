@@ -1,0 +1,11 @@
+[
+  {
+    "id": "flg_met_mara",
+    "name": "Met Mara"
+  },
+  {
+    "id": "flg_storm",
+    "name": "Storm is coming",
+    "start": true
+  }
+]

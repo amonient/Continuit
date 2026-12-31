@@ -1,0 +1,18 @@
+[
+  {
+    "id": "npc_mara",
+    "name": "Mara",
+    "area": "are_harbour"
+  },
+  {
+    "id": "npc_tomas",
+    "name": "Tomás",
+    "notes": "Lost at sea before the story starts.",
+    "status": "missing"
+  },
+  {
+    "id": "npc_keeper",
+    "name": "The keeper",
+    "status": "dead"
+  }
+]

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "fac_divers",
+    "name": "Divers' guild",
+    "min": -5,
+    "start": 0,
+    "max": 5
+  }
+]

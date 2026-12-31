@@ -1,0 +1,18 @@
+[package]
+name = "continuit"
+description = "Write branching game stories with automatic continuity checks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+# The suffix keeps the library name distinct from the binary on Windows.
+name = "continuit_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+continuit-core = { path = "../crates/continuit-core" }
+tauri = { version = "2", features = [] }

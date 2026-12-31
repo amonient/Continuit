@@ -1,0 +1,32 @@
+[
+  {
+    "id": "qst_bell",
+    "name": "Raise the bell",
+    "availability": {
+      "when": {
+        "type": "flag",
+        "flag": "flg_met_mara",
+        "is": true
+      },
+      "until": {
+        "type": "day",
+        "compare": ">",
+        "value": 4
+      }
+    },
+    "stages": [
+      {
+        "id": "stg_find",
+        "name": "Find the bell"
+      },
+      {
+        "id": "stg_raise",
+        "name": "Raise it"
+      }
+    ]
+  },
+  {
+    "id": "qst_nets",
+    "name": "Mend the nets"
+  }
+]

@@ -1,0 +1,153 @@
+{
+  "name": "Harbour at dawn",
+  "notes": "Hub for the first chapter.",
+  "chapter": "chp_one",
+  "area": "are_harbour",
+  "open": {},
+  "repeatable": true,
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_1",
+      "speaker": "narrator",
+      "text": "Gulls. Salt. A bell, somewhere under the water."
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_2",
+      "speaker": {
+        "npc": "npc_mara"
+      },
+      "emotion": "wary",
+      "text": "You said \"never again\".\nYet here you are.",
+      "when": {
+        "type": "not",
+        "of": {
+          "type": "flag",
+          "flag": "flg_met_mara",
+          "is": true
+        }
+      }
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_3",
+      "speaker": {
+        "npc": "npc_keeper"
+      },
+      "text": "Do not ring it.",
+      "presence": "flashback"
+    },
+    {
+      "type": "trigger",
+      "id": "blk_4",
+      "when": {
+        "type": "scenePlayed",
+        "scene": "scn_harbour",
+        "is": false
+      },
+      "effects": [
+        {
+          "type": "setFlag",
+          "flag": "flg_met_mara",
+          "value": true
+        },
+        {
+          "type": "giveItem",
+          "item": "itm_key",
+          "count": 1
+        },
+        {
+          "type": "takeItem",
+          "item": "itm_rope",
+          "count": 1
+        },
+        {
+          "type": "adjustStat",
+          "stat": "stt_nerve",
+          "by": -1
+        },
+        {
+          "type": "adjustFaction",
+          "faction": "fac_divers",
+          "by": 2
+        },
+        {
+          "type": "moveNpc",
+          "npc": "npc_mara",
+          "to": "are_vault"
+        },
+        {
+          "type": "moveNpc",
+          "npc": "npc_tomas"
+        },
+        {
+          "type": "setNpcStatus",
+          "npc": "npc_tomas",
+          "status": "alive"
+        },
+        {
+          "type": "setAreaUnlocked",
+          "area": "are_vault",
+          "unlocked": true
+        },
+        {
+          "type": "setQuestStatus",
+          "quest": "qst_nets",
+          "status": "active"
+        },
+        {
+          "type": "setQuestStage",
+          "quest": "qst_bell",
+          "stage": "stg_find"
+        },
+        {
+          "type": "advanceDay",
+          "by": 1
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "id": "blk_5",
+      "prompt": "Where to?",
+      "options": [
+        {
+          "id": "opt_dive",
+          "text": "Dive",
+          "when": {
+            "type": "item",
+            "item": "itm_key",
+            "compare": ">=",
+            "value": 1
+          },
+          "effects": [
+            {
+              "type": "takeItem",
+              "item": "itm_key",
+              "count": 1
+            }
+          ],
+          "to": {
+            "scene": "scn_vault"
+          }
+        },
+        {
+          "id": "opt_wait",
+          "text": "Wait",
+          "to": "continue"
+        },
+        {
+          "id": "opt_go",
+          "text": "Walk away",
+          "to": "leave"
+        },
+        {
+          "id": "opt_todo",
+          "text": "Something else"
+        }
+      ]
+    }
+  ],
+  "next": "leave"
+}

@@ -1,0 +1,13 @@
+[
+  {
+    "id": "itm_rope",
+    "name": "Rope",
+    "start": 1,
+    "max": 3
+  },
+  {
+    "id": "itm_key",
+    "name": "Vault key",
+    "max": 1
+  }
+]

@@ -1,0 +1,460 @@
+//! Reading and writing a project folder.
+//!
+//! Saving touches only files whose content changed, and stops before writing
+//! anything if a file it would change has been edited by someone else since it
+//! was read.
+
+use crate::id::SceneId;
+use crate::model::*;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use std::collections::{BTreeMap, HashSet};
+use std::fmt;
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+const SETTINGS_FILE: &str = "continuit.json";
+const LAYOUT_FILE: &str = "layout.json";
+const SCENES_DIR: &str = "scenes";
+
+/// Something wrong with one file, worded for the author.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Problem {
+    /// Path inside the project folder, always with forward slashes.
+    pub file: String,
+    pub message: String,
+}
+
+#[derive(Debug)]
+pub enum StoreError {
+    /// The folder has no `continuit.json`.
+    NotAProject(PathBuf),
+    /// Made by a later Continuit that this one cannot read safely.
+    NewerFormat {
+        found: u32,
+    },
+    /// Every problem found. Nothing was loaded, or nothing was written.
+    Invalid(Vec<Problem>),
+    /// These files changed on disk since they were read. Nothing was written.
+    ChangedOnDisk(Vec<String>),
+    Io {
+        file: String,
+        source: io::Error,
+    },
+}
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotAProject(path) => {
+                write!(f, "{} has no {SETTINGS_FILE}", path.display())
+            }
+            Self::NewerFormat { found } => write!(
+                f,
+                "this project uses format {found}, but this version of Continuit only reads up to {FORMAT_VERSION}; update Continuit to open it"
+            ),
+            Self::Invalid(problems) => {
+                let lines: Vec<_> = problems
+                    .iter()
+                    .map(|p| format!("{}: {}", p.file, p.message))
+                    .collect();
+                f.write_str(&lines.join("\n"))
+            }
+            Self::ChangedOnDisk(files) => {
+                write!(f, "changed outside Continuit: {}", files.join(", "))
+            }
+            Self::Io { file, source } => write!(f, "{file}: {source}"),
+        }
+    }
+}
+
+impl std::error::Error for StoreError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+/// What is known about a file on disk.
+struct Known {
+    /// Its bytes when last read or written.
+    bytes: Vec<u8>,
+    /// How Continuit would write the same content. Differs from `bytes` when
+    /// the file was formatted by hand or by Git's line-ending conversion.
+    rendered: String,
+}
+
+/// A project folder, and what was in it when last read or saved.
+pub struct Store {
+    root: PathBuf,
+    known: BTreeMap<String, Known>,
+}
+
+impl Store {
+    /// Starts a project in a folder that does not hold one yet. Nothing is
+    /// written until the first save.
+    pub fn create(root: impl Into<PathBuf>) -> Self {
+        Self {
+            root: root.into(),
+            known: BTreeMap::new(),
+        }
+    }
+
+    pub fn open(root: impl Into<PathBuf>) -> Result<(Self, Project), StoreError> {
+        let mut reader = Reader {
+            root: root.into(),
+            known: BTreeMap::new(),
+            problems: Vec::new(),
+        };
+        let Some(bytes) = read(&reader.root, SETTINGS_FILE)? else {
+            return Err(StoreError::NotAProject(reader.root));
+        };
+        check_format(&bytes)?;
+
+        let settings = reader.parse(SETTINGS_FILE, bytes);
+        let world = World {
+            chapters: reader.optional("world/chapters.json")?,
+            quests: reader.optional("world/quests.json")?,
+            npcs: reader.optional("world/npcs.json")?,
+            items: reader.optional("world/items.json")?,
+            factions: reader.optional("world/factions.json")?,
+            stats: reader.optional("world/stats.json")?,
+            areas: reader.optional("world/areas.json")?,
+            flags: reader.optional("world/flags.json")?,
+        };
+        let layout = reader.optional(LAYOUT_FILE)?;
+        let scenes = reader.scenes()?;
+
+        let Some(settings) = settings.filter(|_| reader.problems.is_empty()) else {
+            return Err(StoreError::Invalid(reader.problems));
+        };
+        let project = Project {
+            settings,
+            world,
+            scenes,
+            layout,
+        };
+        reject_repeated_ids(&project)?;
+        Ok((
+            Self {
+                root: reader.root,
+                known: reader.known,
+            },
+            project,
+        ))
+    }
+
+    pub fn save(&mut self, project: &Project) -> Result<(), StoreError> {
+        reject_repeated_ids(project)?;
+        let files = render_project(project)?;
+
+        let changed: Vec<_> = files
+            .iter()
+            .filter(|(file, text)| self.known.get(*file).is_none_or(|k| k.rendered != **text))
+            .collect();
+        let removed: Vec<_> = self
+            .known
+            .keys()
+            .filter(|file| !files.contains_key(*file))
+            .cloned()
+            .collect();
+
+        let mut conflicts = Vec::new();
+        for file in changed.iter().map(|(file, _)| *file).chain(&removed) {
+            let on_disk = read(&self.root, file)?;
+            let expected = self.known.get(file).map(|k| k.bytes.as_slice());
+            let wanted = files.get(file).map(String::as_bytes);
+            // Someone else having already made the same change is no conflict.
+            if on_disk.as_deref() != expected && on_disk.as_deref() != wanted {
+                conflicts.push(file.clone());
+            }
+        }
+        if !conflicts.is_empty() {
+            return Err(StoreError::ChangedOnDisk(conflicts));
+        }
+
+        // Each file is recorded as soon as it is done, so a save that fails
+        // part-way can simply be tried again.
+        for (file, text) in changed {
+            write(&self.root.join(file), text).map_err(|e| io_error(file, e))?;
+            self.known.insert(
+                file.clone(),
+                Known {
+                    bytes: text.clone().into_bytes(),
+                    rendered: text.clone(),
+                },
+            );
+        }
+        for file in removed {
+            match fs::remove_file(self.root.join(&file)) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(io_error(&file, e)),
+                _ => {}
+            }
+            self.known.remove(&file);
+        }
+        Ok(())
+    }
+}
+
+struct Reader {
+    root: PathBuf,
+    known: BTreeMap<String, Known>,
+    problems: Vec<Problem>,
+}
+
+impl Reader {
+    /// Parses a file, noting a problem instead of stopping so that the author
+    /// sees everything that needs fixing at once.
+    fn parse<T: Serialize + DeserializeOwned>(&mut self, file: &str, bytes: Vec<u8>) -> Option<T> {
+        let parsed = parse_json::<T>(&bytes).and_then(|value| Ok((render(&value)?, value)));
+        match parsed {
+            Ok((rendered, value)) => {
+                self.known.insert(file.into(), Known { bytes, rendered });
+                Some(value)
+            }
+            Err(error) => {
+                self.problems.push(Problem {
+                    file: file.into(),
+                    message: describe_json_error(&bytes, &error),
+                });
+                None
+            }
+        }
+    }
+
+    fn optional<T>(&mut self, file: &str) -> Result<T, StoreError>
+    where
+        T: Serialize + DeserializeOwned + Default,
+    {
+        let bytes = read(&self.root, file)?;
+        Ok(bytes
+            .and_then(|bytes| self.parse(file, bytes))
+            .unwrap_or_default())
+    }
+
+    fn scenes(&mut self) -> Result<BTreeMap<SceneId, Scene>, StoreError> {
+        let mut scenes = BTreeMap::new();
+        let entries = match fs::read_dir(self.root.join(SCENES_DIR)) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(scenes),
+            Err(e) => return Err(io_error(SCENES_DIR, e)),
+        };
+        let mut names = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(|e| io_error(SCENES_DIR, e))?;
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+        names.sort();
+
+        for name in names {
+            let Some(stem) = name.strip_suffix(".json") else {
+                continue;
+            };
+            let file = format!("{SCENES_DIR}/{name}");
+            let id = match stem.parse::<SceneId>() {
+                Ok(id) => id,
+                Err(error) => {
+                    let message = format!("the file name is the scene's ID, but {error}");
+                    self.problems.push(Problem { file, message });
+                    continue;
+                }
+            };
+            if let Some(bytes) = read(&self.root, &file)?
+                && let Some(scene) = self.parse(&file, bytes)
+            {
+                scenes.insert(id, scene);
+            }
+        }
+        Ok(scenes)
+    }
+}
+
+/// Checks the version before anything else, because a newer file would
+/// otherwise be reported as a confusing list of unknown fields.
+fn check_format(bytes: &[u8]) -> Result<(), StoreError> {
+    #[derive(serde::Deserialize)]
+    struct Version {
+        format: u32,
+    }
+    match parse_json::<Version>(bytes) {
+        Ok(Version { format }) if format > FORMAT_VERSION => {
+            Err(StoreError::NewerFormat { found: format })
+        }
+        Ok(Version { format: 0 }) => Err(StoreError::Invalid(vec![Problem {
+            file: SETTINGS_FILE.into(),
+            message: "format 0 does not exist; the first format is 1".into(),
+        }])),
+        // Anything else wrong is reported by the full parse.
+        _ => Ok(()),
+    }
+}
+
+fn render_project(project: &Project) -> Result<BTreeMap<String, String>, StoreError> {
+    let mut files = BTreeMap::new();
+    let mut add = |file: String, text: Result<String, StoreError>| {
+        text.map(|text| {
+            files.insert(file, text);
+        })
+    };
+    add(
+        SETTINGS_FILE.into(),
+        render_checked(SETTINGS_FILE, &project.settings),
+    )?;
+
+    let world = &project.world;
+    macro_rules! world_files {
+        ($($field:ident),*) => {$(
+            // An empty list has no file, which keeps new projects small.
+            if !world.$field.is_empty() {
+                let file = concat!("world/", stringify!($field), ".json");
+                add(file.into(), render_checked(file, &world.$field))?;
+            }
+        )*};
+    }
+    world_files!(chapters, quests, npcs, items, factions, stats, areas, flags);
+
+    for (id, scene) in &project.scenes {
+        let file = format!("{SCENES_DIR}/{id}.json");
+        let text = render_checked(&file, scene);
+        add(file, text)?;
+    }
+
+    // Positions of deleted scenes are dropped.
+    let mut layout = project.layout.clone();
+    layout
+        .scenes
+        .retain(|id, _| project.scenes.contains_key(id));
+    if !layout.scenes.is_empty() {
+        add(LAYOUT_FILE.into(), render_checked(LAYOUT_FILE, &layout))?;
+    }
+    Ok(files)
+}
+
+/// Renders a file and proves it can be read back, so that a save can never
+/// produce a project that will not open.
+fn render_checked<T>(file: &str, value: &T) -> Result<String, StoreError>
+where
+    T: Serialize + DeserializeOwned + PartialEq,
+{
+    let problem = |message: String| {
+        StoreError::Invalid(vec![Problem {
+            file: file.into(),
+            message,
+        }])
+    };
+    let text = render(value).map_err(|e| problem(e.to_string()))?;
+    match serde_json::from_str::<T>(&text) {
+        Ok(back) if back == *value => Ok(text),
+        Ok(_) => Err(problem("would not read back the same".into())),
+        Err(e) => Err(problem(format!("would not read back: {e}"))),
+    }
+}
+
+fn render<T: Serialize>(value: &T) -> serde_json::Result<String> {
+    let mut text = serde_json::to_string_pretty(value)?;
+    text.push('\n');
+    Ok(text)
+}
+
+fn parse_json<T: DeserializeOwned>(bytes: &[u8]) -> serde_json::Result<T> {
+    // Some Windows editors add a byte-order mark.
+    serde_json::from_slice(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes))
+}
+
+fn describe_json_error(bytes: &[u8], error: &serde_json::Error) -> String {
+    if bytes
+        .split(|b| *b == b'\n')
+        .any(|line| line.starts_with(b"<<<<<<< "))
+    {
+        return "has unresolved Git merge conflicts".into();
+    }
+    error.to_string()
+}
+
+/// Every ID must be unique in the project. A repeat usually means a scene file
+/// was copied by hand, which would make translations and links ambiguous.
+fn reject_repeated_ids(project: &Project) -> Result<(), StoreError> {
+    let mut seen = HashSet::new();
+    let mut problems = Vec::new();
+    let mut check = |file: &str, id: &str| {
+        if !seen.insert(id.to_owned()) {
+            problems.push(Problem {
+                file: file.into(),
+                message: format!("the ID \"{id}\" is already used elsewhere in the project"),
+            });
+        }
+    };
+
+    let world = &project.world;
+    macro_rules! world_ids {
+        ($($field:ident),*) => {$(
+            for entry in &world.$field {
+                check(concat!("world/", stringify!($field), ".json"), entry.id.as_str());
+            }
+        )*};
+    }
+    world_ids!(chapters, quests, npcs, items, factions, stats, areas, flags);
+    for stage in world.quests.iter().flat_map(|quest| &quest.stages) {
+        check("world/quests.json", stage.id.as_str());
+    }
+    for (id, scene) in &project.scenes {
+        let file = format!("{SCENES_DIR}/{id}.json");
+        for block in &scene.blocks {
+            match block {
+                Block::Dialogue { id, .. } | Block::Trigger { id, .. } => check(&file, id.as_str()),
+                Block::Choice { id, options, .. } => {
+                    check(&file, id.as_str());
+                    options.iter().for_each(|o| check(&file, o.id.as_str()));
+                }
+                Block::Check { id, branches, .. } => {
+                    check(&file, id.as_str());
+                    branches.iter().for_each(|b| check(&file, b.id.as_str()));
+                }
+            }
+        }
+    }
+
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(StoreError::Invalid(problems))
+    }
+}
+
+fn read(root: &Path, file: &str) -> Result<Option<Vec<u8>>, StoreError> {
+    match fs::read(root.join(file)) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(io_error(file, e)),
+    }
+}
+
+/// Writes beside the target and then swaps it in, so a crash or full disk
+/// leaves the old file intact.
+fn write(path: &Path, text: &str) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let temporary = path.with_extension("json.tmp");
+    let result = fs::File::create(&temporary)
+        .and_then(|mut file| {
+            file.write_all(text.as_bytes())?;
+            file.sync_all()
+        })
+        .and_then(|()| fs::rename(&temporary, path));
+    if result.is_err() {
+        // The original error matters more than a leftover temporary file.
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}
+
+fn io_error(file: &str, source: io::Error) -> StoreError {
+    StoreError::Io {
+        file: file.into(),
+        source,
+    }
+}

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "are_harbour",
+    "name": "Harbour",
+    "unlocked": true
+  },
+  {
+    "id": "are_vault",
+    "name": "Flooded vault",
+    "unlocked": false
+  }
+]

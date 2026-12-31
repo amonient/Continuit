@@ -147,7 +147,20 @@ impl Store {
         ))
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub fn save(&mut self, project: &Project) -> Result<(), StoreError> {
+        self.write_changes(project, false)
+    }
+
+    /// Saves even over files that were edited outside Continuit.
+    pub fn overwrite(&mut self, project: &Project) -> Result<(), StoreError> {
+        self.write_changes(project, true)
+    }
+
+    fn write_changes(&mut self, project: &Project, overwrite: bool) -> Result<(), StoreError> {
         reject_repeated_ids(project)?;
         let files = render_project(project)?;
 
@@ -172,7 +185,7 @@ impl Store {
                 conflicts.push(file.clone());
             }
         }
-        if !conflicts.is_empty() {
+        if !conflicts.is_empty() && !overwrite {
             return Err(StoreError::ChangedOnDisk(conflicts));
         }
 

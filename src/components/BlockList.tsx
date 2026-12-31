@@ -1,0 +1,400 @@
+import { useEffect, useRef, useState } from "react";
+import { newBlock, newBranch, newOption } from "../story/create";
+import type { Block, CheckBlock, ChoiceBlock, DialogueBlock, Presence } from "../story/model";
+import { ConditionField, OptionalCondition } from "./ConditionEditor";
+import { EffectList } from "./EffectList";
+import {
+  AddButton,
+  Icon,
+  IconButton,
+  Select,
+  TextArea,
+  TextInput,
+  Titled,
+  type Change,
+} from "./fields";
+import { DestinationPicker, SpeakerPicker } from "./references";
+
+const blockNames: Record<Block["type"], string> = {
+  dialogue: "Dialogue",
+  choice: "Choice",
+  trigger: "Trigger",
+  check: "Check",
+};
+
+/** Moves an item so that it ends up at an index of the shortened list. */
+export function moved<T>(list: T[], from: number, to: number): T[] {
+  return list.toSpliced(from, 1).toSpliced(to, 0, list[from]!);
+}
+
+interface Props {
+  value: Block[];
+  onChange: Change<Block[]>;
+}
+
+export function BlockList({ value, onChange }: Props) {
+  /** A block just added, which takes the focus. */
+  const [added, setAdded] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<number | null>(null);
+  /** The gap a dragged block would drop into. */
+  const [gap, setGap] = useState<number | null>(null);
+
+  function add(type: Block["type"]) {
+    const block = newBlock(type);
+    setAdded(block.id);
+    onChange([...value, block]);
+  }
+
+  function drop() {
+    if (dragged !== null && gap !== null) {
+      const to = gap > dragged ? gap - 1 : gap;
+      if (to !== dragged) onChange(moved(value, dragged, to));
+    }
+    setDragged(null);
+    setGap(null);
+  }
+
+  return (
+    <div>
+      <ol
+        aria-label="Blocks"
+        onDragOver={(event) => {
+          if (dragged !== null) event.preventDefault();
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          drop();
+        }}
+      >
+        {value.map((block, index) => (
+          <li
+            key={block.id}
+            aria-label={`${blockNames[block.type]}, block ${index + 1}`}
+            className="relative pb-3"
+            onDragOver={(event) => {
+              if (dragged === null) return;
+              const { top, height } = event.currentTarget.getBoundingClientRect();
+              setGap(event.clientY < top + height / 2 ? index : index + 1);
+            }}
+          >
+            {gap === index && <DropLine className="-top-2" />}
+            {gap === value.length && index === value.length - 1 && (
+              <DropLine className="bottom-1" />
+            )}
+            <BlockEditor
+              block={block}
+              takesFocus={block.id === added}
+              isDragged={dragged === index}
+              onDragStart={() => setDragged(index)}
+              onDragEnd={() => {
+                setDragged(null);
+                setGap(null);
+              }}
+              onUp={index > 0 ? () => onChange(moved(value, index, index - 1)) : undefined}
+              onDown={
+                index < value.length - 1
+                  ? () => onChange(moved(value, index, index + 1))
+                  : undefined
+              }
+              onRemove={() => onChange(value.toSpliced(index, 1))}
+              onChange={(next, merge) => onChange(value.with(index, next), merge)}
+            />
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-wrap" role="group" aria-label="Add a block">
+        {(Object.keys(blockNames) as Block["type"][]).map((type) => (
+          <AddButton key={type} aria-label={`Add ${blockNames[type].toLowerCase()}`} onClick={() => add(type)}>
+            {blockNames[type]}
+          </AddButton>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DropLine({ className }: { className: string }) {
+  return <div className={`absolute inset-x-0 h-0.5 bg-story ${className}`} />;
+}
+
+interface BlockProps {
+  block: Block;
+  takesFocus: boolean;
+  isDragged: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onUp?: () => void;
+  onDown?: () => void;
+  onRemove: () => void;
+  onChange: Change<Block>;
+}
+
+function BlockEditor(props: BlockProps) {
+  const { block, takesFocus, isDragged, onDragStart, onDragEnd, onUp, onDown, onRemove, onChange } =
+    props;
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!takesFocus) return;
+    card.current?.scrollIntoView?.({ block: "nearest" });
+    card.current?.querySelector<HTMLElement>("textarea, [data-body] input")?.focus();
+  }, [takesFocus]);
+
+  return (
+    <div
+      ref={card}
+      className={`rounded-[3px] border border-line ${isDragged ? "opacity-40" : ""}`}
+    >
+      <div className="flex items-center border-b border-line pr-1">
+        <span
+          draggable
+          title="Drag to move"
+          className="grid h-9 w-7 cursor-grab place-items-center text-control"
+          onDragStart={(event) => {
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", "");
+            if (card.current) event.dataTransfer.setDragImage(card.current, 12, 12);
+            onDragStart();
+          }}
+          onDragEnd={onDragEnd}
+        >
+          <Icon name="grip" />
+        </span>
+        <h4 className="flex-1 font-semibold">{blockNames[block.type]}</h4>
+        <IconButton icon="up" label="Move up" disabled={!onUp} onClick={onUp} />
+        <IconButton icon="down" label="Move down" disabled={!onDown} onClick={onDown} />
+        <IconButton icon="delete" label="Delete block" onClick={onRemove} />
+      </div>
+      <div data-body className="space-y-2.5 p-2.5">
+        <Body block={block} onChange={onChange} />
+      </div>
+    </div>
+  );
+}
+
+function Body({ block, onChange }: { block: Block; onChange: Change<Block> }) {
+  switch (block.type) {
+    case "dialogue":
+      return <Dialogue block={block} onChange={onChange} />;
+    case "choice":
+      return <Choice block={block} onChange={onChange} />;
+    case "trigger":
+      return (
+        <>
+          <EffectList
+            value={block.effects}
+            onChange={(effects, merge) => onChange({ ...block, effects }, merge)}
+          />
+          <OptionalCondition
+            label="Only if"
+            add="Add a condition for this trigger"
+            value={block.when}
+            onChange={(when, merge) => onChange({ ...block, when }, merge)}
+          />
+        </>
+      );
+    case "check":
+      return <Check block={block} onChange={onChange} />;
+  }
+}
+
+const linePresence: ["scene" | Presence, string][] = [
+  ["scene", "As the scene says"],
+  ["here", "In person"],
+  ["remote", "From elsewhere"],
+  ["flashback", "Flashback"],
+];
+
+function Dialogue({ block, onChange }: { block: DialogueBlock; onChange: Change<Block> }) {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        <SpeakerPicker
+          value={block.speaker}
+          onChange={(speaker, merge) => onChange({ ...block, speaker }, merge)}
+        />
+        <TextInput
+          label="Emotion"
+          placeholder="Emotion"
+          value={block.emotion ?? ""}
+          onChange={(emotion, merge) => onChange({ ...block, emotion }, merge)}
+        />
+      </div>
+      <TextArea
+        label="Line"
+        placeholder="What is said"
+        value={block.text}
+        onChange={(text, merge) => onChange({ ...block, text }, merge)}
+      />
+      {typeof block.speaker === "object" && (
+        <Titled title="How they take part">
+          <Select
+            label="How they take part"
+            value={block.presence ?? "scene"}
+            options={linePresence}
+            onChange={(presence) =>
+              onChange({ ...block, presence: presence === "scene" ? undefined : presence })
+            }
+          />
+        </Titled>
+      )}
+      <OptionalCondition
+        label="Only if"
+        add="Add a condition for this line"
+        value={block.when}
+        onChange={(when, merge) => onChange({ ...block, when }, merge)}
+      />
+    </>
+  );
+}
+
+function Choice({ block, onChange }: { block: ChoiceBlock; onChange: Change<Block> }) {
+  const { options } = block;
+  return (
+    <>
+      <TextArea
+        label="Prompt"
+        placeholder="What the player is asked (optional)"
+        value={block.prompt ?? ""}
+        onChange={(prompt, merge) => onChange({ ...block, prompt }, merge)}
+      />
+      <ol className="space-y-3" aria-label="Options">
+        {options.map((option, index) => {
+          const change: Change<typeof option> = (next, merge) =>
+            onChange({ ...block, options: options.with(index, next) }, merge);
+          return (
+            <li key={option.id} className="border-t border-line pt-2.5">
+              <PartHeader
+                name={`Option ${index + 1}`}
+                index={index}
+                list={options}
+                onChange={(options) => onChange({ ...block, options })}
+              />
+              <div className="space-y-2">
+                <TextInput
+                  label={`Option ${index + 1}`}
+                  placeholder="What the player can pick"
+                  value={option.text}
+                  onChange={(text, merge) => change({ ...option, text }, merge)}
+                />
+                <LeadsTo>
+                  <DestinationPicker
+                    label="Leads to"
+                    value={option.to}
+                    onChange={(to, merge) => change({ ...option, to }, merge)}
+                  />
+                </LeadsTo>
+                <OptionalCondition
+                  label="Only offered if"
+                  add="Add a condition"
+                  value={option.when}
+                  onChange={(when, merge) => change({ ...option, when }, merge)}
+                />
+                {option.effects?.length ? <p className="mb-1 font-medium">When picked</p> : null}
+                <EffectList
+                  value={option.effects ?? []}
+                  onChange={(effects, merge) => change({ ...option, effects }, merge)}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <AddButton onClick={() => onChange({ ...block, options: [...options, newOption()] })}>
+        Add option
+      </AddButton>
+    </>
+  );
+}
+
+function Check({ block, onChange }: { block: CheckBlock; onChange: Change<Block> }) {
+  const { branches } = block;
+  return (
+    <>
+      <p className="text-muted">The first branch that holds decides where play goes.</p>
+      <ol className="space-y-3" aria-label="Branches">
+        {branches.map((branch, index) => {
+          const change: Change<typeof branch> = (next, merge) =>
+            onChange({ ...block, branches: branches.with(index, next) }, merge);
+          return (
+            <li key={branch.id} className="border-t border-line pt-2.5">
+              <PartHeader
+                name={`Branch ${index + 1}`}
+                index={index}
+                list={branches}
+                onChange={(branches) => onChange({ ...block, branches })}
+              />
+              <div className="space-y-2">
+                <ConditionField
+                  label="If"
+                  value={branch.when}
+                  onChange={(when, merge) => change({ ...branch, when }, merge)}
+                />
+                <LeadsTo>
+                  <DestinationPicker
+                    label="Leads to"
+                    value={branch.to}
+                    onChange={(to, merge) => change({ ...branch, to }, merge)}
+                  />
+                </LeadsTo>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <AddButton onClick={() => onChange({ ...block, branches: [...branches, newBranch()] })}>
+        Add branch
+      </AddButton>
+      <div className="border-t border-line pt-2.5">
+        <Titled title="Otherwise">
+          <DestinationPicker
+            label="Otherwise"
+            value={block.otherwise}
+            onChange={(otherwise, merge) => onChange({ ...block, otherwise }, merge)}
+          />
+        </Titled>
+      </div>
+    </>
+  );
+}
+
+function LeadsTo({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+      <span className="text-muted">Leads to</span>
+      {children}
+    </div>
+  );
+}
+
+interface PartHeaderProps<T> {
+  name: string;
+  index: number;
+  list: T[];
+  onChange: (list: T[]) => void;
+}
+
+/** The title of an option or branch, with ways to move and remove it. */
+export function PartHeader<T>({ name, index, list, onChange }: PartHeaderProps<T>) {
+  return (
+    <div className="mb-1 flex items-center">
+      <span className="flex-1 font-medium">{name}</span>
+      <IconButton
+        icon="up"
+        label={`Move ${name.toLowerCase()} up`}
+        disabled={index === 0}
+        onClick={() => onChange(moved(list, index, index - 1))}
+      />
+      <IconButton
+        icon="down"
+        label={`Move ${name.toLowerCase()} down`}
+        disabled={index === list.length - 1}
+        onClick={() => onChange(moved(list, index, index + 1))}
+      />
+      <IconButton
+        icon="remove"
+        label={`Remove ${name.toLowerCase()}`}
+        onClick={() => onChange(list.toSpliced(index, 1))}
+      />
+    </div>
+  );
+}

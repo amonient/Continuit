@@ -1,30 +1,217 @@
-import { worldSections, type WorldSectionId } from "../world";
+import { memo, useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import { editor, useEditor, useProject, type Selection } from "../editor/editor";
+import { addEntity, addScene, kindNames, type WorldKind } from "../story/create";
+import { byName } from "../story/uses";
+import { AddButton, Icon } from "./fields";
 
-interface Props {
-  selected: WorldSectionId;
-  onSelect: (id: WorldSectionId) => void;
+type Kind = WorldKind | "scenes";
+
+interface Row {
+  kind: Kind;
+  id: string;
+  name: string;
+  /** Scenes under their chapter or quest. */
+  indented?: boolean;
 }
 
-export function WorldDrawer({ selected, onSelect }: Props) {
+interface Section {
+  id: string;
+  label: string;
+  rows: Row[];
+  /** How many there are, before searching. */
+  count: number;
+  creates: Kind[];
+}
+
+const plainSections: [WorldKind, string][] = [
+  ["npcs", "NPCs"],
+  ["items", "Items"],
+  ["factions", "Factions"],
+  ["stats", "Stats"],
+  ["areas", "Areas"],
+  ["flags", "Global flags"],
+];
+
+/** Lists everything in the project. Choosing something opens it for editing. */
+export function WorldDrawer() {
+  const [search, setSearch] = useState("");
+  const [closed, setClosed] = useState<ReadonlySet<string>>(
+    () => new Set(plainSections.map(([kind]) => kind)),
+  );
+  const selection = useEditor((s) => s.selection);
+  const selectedId = selection && "id" in selection ? selection.id : null;
+  const sections = useSections(useDeferredValue(search));
+  const searching = search.trim() !== "";
+
+  function toggle(id: string) {
+    setClosed((before) => {
+      const next = new Set(before);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  function create(section: string, kind: Kind) {
+    let id = "";
+    editor.edit((p) => {
+      const name = `New ${kindNames[kind]}`;
+      id = kind === "scenes" ? addScene(p, name, besideSelection(selection)) : addEntity(p, kind, name);
+    });
+    setSearch("");
+    setClosed((before) => {
+      const next = new Set(before);
+      next.delete(section);
+      return next;
+    });
+    editor.select({ kind, id }, { naming: true });
+  }
+
   return (
-    <nav
-      aria-label="Project and world"
-      className="overflow-y-auto border-r border-line pt-2.5"
-    >
-      <ul>
-        {worldSections.map(({ id, label }) => (
-          <li key={id}>
-            <button
-              type="button"
-              aria-current={id === selected}
-              onClick={() => onSelect(id)}
-              className="h-[42px] w-full px-4 text-left font-medium -outline-offset-2 hover:bg-field aria-[current=true]:bg-navy aria-[current=true]:text-white"
-            >
-              {label}
-            </button>
-          </li>
+    <nav aria-label="Project and world" className="flex min-h-0 flex-col border-r border-line bg-white">
+      <div className="p-2.5">
+        <input
+          type="search"
+          aria-label="Search the project"
+          placeholder="Search"
+          className="h-9 w-full rounded-[3px] bg-field px-2.5 hover:bg-field-hover focus:bg-white focus:outline-2 focus:-outline-offset-2 focus:outline-navy placeholder:text-muted"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+        {sections.map((section) => (
+          <SectionList
+            key={section.id}
+            section={section}
+            open={searching ? section.rows.length > 0 : !closed.has(section.id)}
+            onToggle={() => toggle(section.id)}
+          >
+            {section.rows.map((row) => (
+              <RowButton key={row.id} {...row} selected={row.id === selectedId} />
+            ))}
+            {!searching && (
+              <div className="flex flex-wrap pl-3">
+                {section.creates.map((kind) => (
+                  <AddButton key={kind} onClick={() => create(section.id, kind)}>
+                    New {kindNames[kind]}
+                  </AddButton>
+                ))}
+              </div>
+            )}
+          </SectionList>
         ))}
-      </ul>
+      </div>
     </nav>
   );
 }
+
+/** A new scene joins the chapter or quest being looked at. */
+function besideSelection(selection: Selection | null) {
+  if (selection?.kind === "chapters") return { chapter: selection.id };
+  if (selection?.kind !== "scenes") return {};
+  const { chapter } = editor.state.project!.scenes[selection.id]!;
+  return chapter ? { chapter } : {};
+}
+
+function useSections(search: string): Section[] {
+  const world = useProject((p) => p.world);
+  const scenes = useProject((p) => p.scenes);
+  return useMemo(() => {
+    const wanted = search.trim().toLowerCase();
+    const matching = (rows: Row[]) =>
+      wanted ? rows.filter((row) => row.name.toLowerCase().includes(wanted)) : rows;
+
+    const inChapter = new Map<string, Row[]>();
+    const inQuest = new Map<string, Row[]>();
+    const loose: Row[] = [];
+    const chapters = new Set(world.chapters.map((c) => c.id));
+    const quests = new Set(world.quests.map((q) => q.id));
+    for (const [id, { name, chapter, quest }] of Object.entries(scenes)) {
+      const row: Row = { kind: "scenes", id, name, indented: true };
+      if (quest && quests.has(quest)) add(inQuest, quest, row);
+      else if (chapter && chapters.has(chapter)) add(inChapter, chapter, row);
+      else loose.push({ ...row, indented: false });
+    }
+    const grouped = (kind: "chapters" | "quests", groups: Map<string, Row[]>) =>
+      world[kind].flatMap(({ id, name }): Row[] => [
+        { kind, id, name },
+        ...(groups.get(id) ?? []).sort(byName),
+      ]);
+
+    const section = (id: string, label: string, rows: Row[], creates: Kind[]): Section => ({
+      id,
+      label,
+      rows: matching(rows),
+      count: rows.filter((row) => id !== "story" || row.kind === "scenes").length,
+      creates,
+    });
+    const questRows = grouped("quests", inQuest);
+    return [
+      section(
+        "story",
+        "Main story",
+        [...grouped("chapters", inChapter), ...loose.sort(byName)],
+        ["scenes", "chapters"],
+      ),
+      { ...section("quests", "Side quests", questRows, ["quests"]), count: world.quests.length },
+      ...plainSections.map(([kind, label]) =>
+        section(
+          kind,
+          label,
+          world[kind].map(({ id, name }) => ({ kind, id, name })),
+          [kind],
+        ),
+      ),
+    ];
+  }, [world, scenes, search]);
+}
+
+function add(groups: Map<string, Row[]>, key: string, row: Row) {
+  const group = groups.get(key);
+  if (group) group.push(row);
+  else groups.set(key, [row]);
+}
+
+interface SectionProps {
+  section: Section;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}
+
+function SectionList({ section, open, onToggle, children }: SectionProps) {
+  return (
+    <section>
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onToggle}
+          className="flex h-[38px] w-full items-center gap-1.5 pr-4 pl-2.5 text-left font-medium -outline-offset-2 hover:bg-field"
+        >
+          <Icon name={open ? "down" : "right"} />
+          <span className="flex-1">{section.label}</span>
+          <span className="text-[15px] font-normal text-muted">{section.count}</span>
+        </button>
+      </h2>
+      {open && <div className="pb-2">{children}</div>}
+    </section>
+  );
+}
+
+const RowButton = memo(function RowButton(props: Row & { selected: boolean }) {
+  const { kind, id, name, indented, selected } = props;
+  const isGroup = kind === "chapters" || kind === "quests";
+  return (
+    <button
+      type="button"
+      aria-current={selected}
+      data-kind={kind}
+      title={name}
+      onClick={() => editor.select({ kind, id })}
+      className={`block h-8 w-full truncate pr-3 text-left -outline-offset-2 hover:bg-field aria-[current=true]:bg-navy aria-[current=true]:text-white ${indented ? "pl-12" : "pl-8"} ${isGroup ? "font-medium" : ""}`}
+    >
+      {name || "Untitled"}
+    </button>
+  );
+});

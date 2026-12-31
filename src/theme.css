@@ -10,6 +10,7 @@
   --color-line: #d5d9dd;
   --color-control: #b2b8bb;
   --color-field: #eef1f7;
+  --color-field-hover: #e4e9f2;
   --color-canvas-top: #d6dde6;
   --color-canvas-bottom: #eef2f5;
 
@@ -19,6 +20,8 @@
 
   /* Reserved for continuity alerts. Never use these as category colours. */
   --color-warning: #b86e00;
+  /* Dark enough to read as text. */
+  --color-warning-ink: #8f5600;
   --color-broken: #d51f2f;
 }
 
@@ -40,5 +43,64 @@
   :focus-visible {
     outline: 2px solid var(--color-story);
     outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-control) transparent;
+  }
+
+  input,
+  textarea {
+    user-select: text;
+  }
+}
+
+@layer components {
+  /* A small arrow on anything that opens a list. */
+  .select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23545a5f' stroke-width='1.75'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
+    background-position: right 6px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+  }
+
+  .toggle {
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 40px;
+    height: 22px;
+    border-radius: 11px;
+    background: var(--color-control);
+    transition: background 120ms;
+  }
+
+  .toggle::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: white;
+    transition: translate 120ms;
+  }
+
+  .toggle:checked {
+    background: var(--color-navy);
+  }
+
+  .toggle:checked::after {
+    translate: 18px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toggle,
+    .toggle::after {
+      transition: none;
+    }
   }
 }

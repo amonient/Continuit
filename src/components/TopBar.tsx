@@ -1,19 +1,39 @@
+import { editor, useEditor } from "../editor/editor";
+import { close } from "../editor/session";
+import { Button, IconButton, PrimaryButton } from "./fields";
+
 export function TopBar() {
+  const name = useEditor((s) => s.project?.settings.name);
+  const canUndo = useEditor((s) => s.past.length > 0);
+  const canRedo = useEditor((s) => s.future.length > 0);
   return (
-    <header className="col-span-3 flex items-center gap-6 border-b border-line px-4">
-      <div className="flex items-center gap-2.5 text-navy">
+    <header className="flex items-center gap-4 border-b border-line bg-white px-4">
+      <div className="flex shrink-0 items-center gap-2.5 text-navy">
         <Logo />
         <h1 className="text-2xl font-semibold">Continuit</h1>
       </div>
-      <p className="text-muted">No project open</p>
-      <button
-        type="button"
-        disabled
-        title="Open a project to export it"
-        className="ml-auto h-[38px] rounded-[3px] bg-navy px-4 font-semibold text-white hover:bg-navy-hover disabled:bg-field disabled:text-muted"
-      >
-        Export
-      </button>
+      {name !== undefined && (
+        <>
+          <button
+            type="button"
+            title="Project settings"
+            className="h-9 min-w-0 truncate rounded-[3px] px-2.5 font-medium hover:bg-field"
+            onClick={() => editor.select({ kind: "project" })}
+          >
+            {name || "Untitled project"}
+          </button>
+          <div className="flex">
+            <IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={() => editor.undo()} />
+            <IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={() => editor.redo()} />
+          </div>
+          <Button className="ml-auto" onClick={() => void close()}>
+            Close project
+          </Button>
+          <PrimaryButton disabled title="Export is not built yet">
+            Export
+          </PrimaryButton>
+        </>
+      )}
     </header>
   );
 }

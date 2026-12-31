@@ -1,13 +1,608 @@
-import type { WorldSection } from "../world";
+import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { editor, useEditor, useProject, type Selection } from "../editor/editor";
+import { addScene, kindNames, newId, type WorldKind } from "../story/create";
+import type { Area, Block, Flag, Item, Npc, Presence, Project, Quest, Scene, Score } from "../story/model";
+import { byName, findUses } from "../story/uses";
+import { BlockList, moved, PartHeader } from "./BlockList";
+import { npcStatuses, OptionalCondition } from "./ConditionEditor";
+import {
+  AddButton,
+  Button,
+  Dialog,
+  Field,
+  IconButton,
+  NumberInput,
+  PrimaryButton,
+  Select,
+  TextArea,
+  TextInput,
+  Titled,
+  Toggle,
+  type Change,
+} from "./fields";
+import { EntityPicker, NextPicker } from "./references";
 
-export function Inspector({ section }: { section: WorldSection }) {
+/** Edits whatever is selected. */
+export function Inspector() {
+  const selection = useEditor((s) => s.selection);
   return (
-    <aside
-      aria-label="Inspector"
-      className="overflow-y-auto border-l border-line px-[18px] py-5"
-    >
-      <h2 className="text-xl font-semibold">{section.label}</h2>
-      <p className="mt-1 text-muted">{section.description}</p>
+    <aside aria-label="Inspector" className="overflow-y-auto border-l border-line bg-white px-[18px] py-5">
+      {!selection && <p className="text-muted">Choose something on the left to edit it.</p>}
+      {selection?.kind === "project" && <ProjectEditor />}
+      {selection?.kind === "scenes" && <SceneEditor key={selection.id} id={selection.id} />}
+      {selection && selection.kind !== "project" && selection.kind !== "scenes" && (
+        <EntityEditor key={selection.id} kind={selection.kind} id={selection.id} />
+      )}
     </aside>
+  );
+}
+
+// ---- Project ----
+
+function ProjectEditor() {
+  const settings = useProject((p) => p.settings);
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold">Project settings</h2>
+      <Field label="Name">
+        <TextInput
+          value={settings.name}
+          onChange={(name, merge) =>
+            editor.edit(
+              (p) => {
+                p.settings.name = name;
+              },
+              { merge },
+            )
+          }
+        />
+      </Field>
+      <Titled title="Start scene">
+        <EntityPicker
+          kind="scenes"
+          label="Start scene"
+          value={settings.start}
+          none={{
+            name: "Not decided yet",
+            onPick: () =>
+              editor.edit((p) => {
+                delete p.settings.start;
+              }),
+          }}
+          onChange={(start, merge) =>
+            editor.edit(
+              (p) => {
+                p.settings.start = start;
+              },
+              { merge },
+            )
+          }
+        />
+      </Titled>
+      <div>
+        <Toggle
+          checked={settings.lastDay !== undefined}
+          onChange={(on) =>
+            editor.edit((p) => {
+              if (on) p.settings.lastDay = 7;
+              else delete p.settings.lastDay;
+            })
+          }
+        >
+          Day counter
+        </Toggle>
+        <p className="text-muted">Lets quests open and expire on a day.</p>
+      </div>
+      {settings.lastDay !== undefined && (
+        <Field label="Last day">
+          <NumberInput
+            min={1}
+            value={settings.lastDay}
+            onChange={(lastDay, merge) =>
+              editor.edit(
+                (p) => {
+                  p.settings.lastDay = lastDay;
+                },
+                { merge },
+              )
+            }
+          />
+        </Field>
+      )}
+    </div>
+  );
+}
+
+// ---- Scenes ----
+
+const presences: [Presence, string][] = [
+  ["here", "In person"],
+  ["remote", "From elsewhere, such as a call"],
+  ["flashback", "In a flashback, dream or recording"],
+];
+
+/** Whether play can run off the end of the blocks, by the checker's rule. */
+function reachesEnd(blocks: Block[]): boolean {
+  return blocks.every((block) => {
+    if (block.type === "choice") return block.options.some((o) => o.to === "continue");
+    if (block.type !== "check") return true;
+    return [block.otherwise, ...block.branches.map((b) => b.to)].includes("continue");
+  });
+}
+
+function SceneEditor({ id }: { id: string }) {
+  const scene = useProject((p) => p.scenes[id]!);
+  const isStart = useProject((p) => p.settings.start === id);
+  const change: Change<Scene> = (next, merge) =>
+    editor.edit(
+      (p) => {
+        p.scenes[id] = next;
+      },
+      { merge },
+    );
+  return (
+    <div className="space-y-4">
+      <Header kind="scenes" id={id} name={scene.name} onRename={(name, merge) => change({ ...scene, name }, merge)} />
+      {isStart && <p className="text-muted">A new game starts here.</p>}
+
+      <section aria-label="Script">
+        <h3 className="mb-2 text-lg font-semibold">Script</h3>
+        <BlockList
+          value={scene.blocks}
+          onChange={(blocks, merge) => change({ ...scene, blocks }, merge)}
+        />
+        <div className="mt-3">
+          <Titled title="After the last block">
+            <NextPicker
+              label="After the last block"
+              value={scene.next}
+              needed={reachesEnd(scene.blocks)}
+              onChange={(next, merge) => change({ ...scene, next }, merge)}
+            />
+          </Titled>
+          {!reachesEnd(scene.blocks) && (
+            <p className="mt-1 text-muted">Play never gets here: it always leaves before the end.</p>
+          )}
+        </div>
+      </section>
+
+      <section aria-label="Scene details" className="space-y-3 border-t border-line pt-4">
+        <h3 className="text-lg font-semibold">Details</h3>
+        <div className="grid grid-cols-2 gap-3">
+          <Titled title="Chapter">
+            <EntityPicker
+              kind="chapters"
+              value={scene.chapter}
+              none={{ name: "None", onPick: () => change({ ...scene, chapter: undefined }) }}
+              onChange={(chapter, merge) => change({ ...scene, chapter }, merge)}
+            />
+          </Titled>
+          <Titled title="Side quest">
+            <EntityPicker
+              kind="quests"
+              value={scene.quest}
+              none={{ name: "None", onPick: () => change({ ...scene, quest: undefined }) }}
+              onChange={(quest, merge) => change({ ...scene, quest }, merge)}
+            />
+          </Titled>
+        </div>
+        <Titled title="Area">
+          <EntityPicker
+            kind="areas"
+            value={scene.area}
+            none={{ name: "None", onPick: () => change({ ...scene, area: undefined }) }}
+            onChange={(area, merge) => change({ ...scene, area }, merge)}
+          />
+        </Titled>
+        <Titled title="How NPCs take part">
+          <Select
+            label="How NPCs take part"
+            value={scene.presence ?? "here"}
+            options={presences}
+            onChange={(presence) => change({ ...scene, presence })}
+          />
+        </Titled>
+        <div>
+          <Toggle
+            checked={scene.open !== undefined}
+            onChange={(on) => change({ ...scene, open: on ? {} : undefined })}
+          >
+            Player can walk in
+          </Toggle>
+          <p className="text-muted">
+            {scene.open
+              ? "Open from free roam, as well as by links from other scenes."
+              : "Only reached by links from other scenes."}
+          </p>
+        </div>
+        {scene.open && (
+          <>
+            <Toggle
+              checked={scene.repeatable ?? false}
+              onChange={(repeatable) => change({ ...scene, repeatable })}
+            >
+              Can be played again
+            </Toggle>
+            <AvailabilityEditor
+              value={scene.open}
+              onChange={(open, merge) => change({ ...scene, open }, merge)}
+            />
+          </>
+        )}
+        <Notes value={scene.notes} onChange={(notes, merge) => change({ ...scene, notes }, merge)} />
+      </section>
+      <Uses id={id} title="Leads here" />
+    </div>
+  );
+}
+
+function AvailabilityEditor(props: {
+  value: NonNullable<Scene["open"]>;
+  onChange: Change<NonNullable<Scene["open"]>>;
+}) {
+  const { value, onChange } = props;
+  return (
+    <>
+      <OptionalCondition
+        label="Opens when"
+        add="Only open when…"
+        value={value.when}
+        onChange={(when, merge) => onChange({ ...value, when }, merge)}
+      />
+      <OptionalCondition
+        label="Closes for good when"
+        add="Close for good when…"
+        value={value.until}
+        onChange={(until, merge) => onChange({ ...value, until }, merge)}
+      />
+    </>
+  );
+}
+
+// ---- World ----
+
+function EntityEditor({ kind, id }: { kind: WorldKind; id: string }) {
+  const entity = useProject((p) => p.world[kind].find((e) => e.id === id)!);
+  function change<T extends { id: string }>(next: T, merge?: string) {
+    editor.edit(
+      (p) => {
+        const list = p.world[kind] as { id: string }[];
+        list[list.findIndex((e) => e.id === id)] = next;
+      },
+      { merge },
+    );
+  }
+  return (
+    <div className="space-y-4">
+      <Header kind={kind} id={id} name={entity.name} onRename={(name, merge) => change({ ...entity, name }, merge)} />
+      <Specifics kind={kind} entity={entity} onChange={change} />
+      <Notes value={entity.notes} onChange={(notes, merge) => change({ ...entity, notes }, merge)} />
+      {kind === "chapters" || kind === "quests" ? (
+        <Scenes within={kind === "chapters" ? "chapter" : "quest"} id={id} />
+      ) : null}
+      <Uses id={id} title="Used in" />
+    </div>
+  );
+}
+
+interface SpecificsProps {
+  kind: WorldKind;
+  entity: Project["world"][WorldKind][number];
+  onChange: Change<{ id: string }>;
+}
+
+function Specifics({ kind, entity, onChange }: SpecificsProps): ReactNode {
+  switch (kind) {
+    case "chapters":
+      return null;
+    case "quests":
+      return <QuestFields quest={entity as Quest} onChange={onChange} />;
+    case "npcs": {
+      const npc = entity as Npc;
+      return (
+        <>
+          <Titled title="Starts in">
+            <EntityPicker
+              kind="areas"
+              label="Starts in"
+              value={npc.area}
+              none={{ name: "Nowhere", onPick: () => onChange({ ...npc, area: undefined } as Npc) }}
+              onChange={(area, merge) => onChange({ ...npc, area } as Npc, merge)}
+            />
+          </Titled>
+          <Field label="Starts out">
+            <Select
+              value={npc.status ?? "alive"}
+              options={npcStatuses}
+              onChange={(status) => onChange({ ...npc, status } as Npc)}
+            />
+          </Field>
+        </>
+      );
+    }
+    case "items": {
+      const item = entity as Item;
+      return (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Player starts with">
+            <NumberInput
+              min={0}
+              value={item.start ?? 0}
+              onChange={(start, merge) => onChange({ ...item, start } as Item, merge)}
+            />
+          </Field>
+          <Field label="Most they can hold">
+            <NumberInput
+              min={0}
+              value={item.max}
+              onChange={(max, merge) => onChange({ ...item, max } as Item, merge)}
+            />
+          </Field>
+        </div>
+      );
+    }
+    case "factions":
+    case "stats": {
+      const score = entity as Score;
+      return (
+        <div className="grid grid-cols-3 gap-3">
+          {(["min", "start", "max"] as const).map((field) => (
+            <Field key={field} label={{ min: "Lowest", start: "Starts at", max: "Highest" }[field]}>
+              <NumberInput
+                value={score[field]}
+                onChange={(value, merge) => onChange({ ...score, [field]: value } as Score, merge)}
+              />
+            </Field>
+          ))}
+        </div>
+      );
+    }
+    case "areas": {
+      const area = entity as Area;
+      return (
+        <Toggle
+          checked={area.unlocked}
+          onChange={(unlocked) => onChange({ ...area, unlocked } as Area)}
+        >
+          Unlocked from the start
+        </Toggle>
+      );
+    }
+    case "flags": {
+      const flag = entity as Flag;
+      return (
+        <Toggle
+          checked={flag.start ?? false}
+          onChange={(start) => onChange({ ...flag, start } as Flag)}
+        >
+          On from the start
+        </Toggle>
+      );
+    }
+  }
+}
+
+function QuestFields({ quest, onChange }: { quest: Quest; onChange: Change<{ id: string }> }) {
+  const stages = quest.stages ?? [];
+  const change = (next: Partial<Quest>, merge?: string) => onChange({ ...quest, ...next } as Quest, merge);
+  return (
+    <>
+      <AvailabilityEditor
+        value={quest.availability ?? {}}
+        onChange={(availability, merge) => change({ availability }, merge)}
+      />
+      <section aria-label="Stages">
+        <h3 className="mb-1 text-lg font-semibold">Stages</h3>
+        <ol className="space-y-2">
+          {stages.map((stage, index) => (
+            <li key={stage.id}>
+              <PartHeader
+                name={`Stage ${index + 1}`}
+                index={index}
+                list={stages}
+                onChange={(stages) => change({ stages })}
+              />
+              <TextInput
+                label={`Stage ${index + 1}`}
+                placeholder="What the player is doing"
+                value={stage.name}
+                onChange={(name, merge) =>
+                  change({ stages: stages.with(index, { ...stage, name }) }, merge)
+                }
+              />
+            </li>
+          ))}
+        </ol>
+        <AddButton onClick={() => change({ stages: [...stages, { id: newId("stages"), name: "" }] })}>
+          Add stage
+        </AddButton>
+      </section>
+    </>
+  );
+}
+
+// ---- Shared parts ----
+
+interface HeaderProps {
+  kind: WorldKind | "scenes";
+  id: string;
+  name: string;
+  onRename: Change<string>;
+}
+
+function Header({ kind, id, name, onRename }: HeaderProps) {
+  const merge = useId();
+  const noun = kindNames[kind];
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!editor.takeNaming(id)) return;
+    input.current?.focus();
+    input.current?.select();
+  }, [id]);
+  const sameName = useProject((p) => {
+    const others = kind === "scenes" ? Object.entries(p.scenes) : p.world[kind].map((e) => [e.id, e] as const);
+    const own = name.trim().toLowerCase();
+    return own !== "" && others.some(([other, e]) => other !== id && e.name.trim().toLowerCase() === own);
+  });
+  return (
+    <div>
+      <div className="flex items-center">
+        <p className="flex-1 text-muted">{noun[0]!.toUpperCase() + noun.slice(1)}</p>
+        {kind !== "scenes" && <MoveButtons kind={kind} id={id} />}
+        <DeleteButton kind={kind} id={id} name={name} />
+      </div>
+      <input
+        type="text"
+        aria-label="Name"
+        placeholder="Untitled"
+        className="-ml-2 h-10 w-[calc(100%+8px)] rounded-[3px] px-2 text-xl font-semibold hover:bg-field focus:bg-white focus:outline-2 focus:-outline-offset-2 focus:outline-navy"
+        value={name}
+        // Something new is ready for its name to be typed.
+        ref={input}
+        onChange={(event) => onRename(event.target.value, merge)}
+      />
+      {sameName && (
+        <p className="text-warning-ink">Another {noun} has this name, so lists will show both.</p>
+      )}
+    </div>
+  );
+}
+
+function MoveButtons({ kind, id }: { kind: WorldKind; id: string }) {
+  const index = useProject((p) => p.world[kind].findIndex((e) => e.id === id));
+  const count = useProject((p) => p.world[kind].length);
+  const move = (to: number) =>
+    editor.edit((p) => {
+      const world = p.world as Record<WorldKind, { id: string }[]>;
+      world[kind] = moved(world[kind], index, to);
+    });
+  return (
+    <>
+      <IconButton icon="up" label="Move up in the list" disabled={index === 0} onClick={() => move(index - 1)} />
+      <IconButton
+        icon="down"
+        label="Move down in the list"
+        disabled={index === count - 1}
+        onClick={() => move(index + 1)}
+      />
+    </>
+  );
+}
+
+function DeleteButton({ kind, id, name }: { kind: WorldKind | "scenes"; id: string; name: string }) {
+  const [asking, setAsking] = useState(false);
+  const noun = kindNames[kind];
+
+  function remove() {
+    editor.edit((p) => {
+      if (kind === "scenes") {
+        delete p.scenes[id];
+        delete p.layout.scenes[id];
+        if (p.settings.start === id) delete p.settings.start;
+      } else {
+        const world = p.world as Record<WorldKind, { id: string }[]>;
+        world[kind] = world[kind].filter((e) => e.id !== id);
+        // Chapters only sort scenes, so nothing in the story depends on them.
+        if (kind === "chapters") {
+          for (const scene of Object.values(p.scenes)) {
+            if (scene.chapter === id) delete scene.chapter;
+          }
+        }
+      }
+    });
+  }
+
+  const uses = asking ? findUses(editor.state.project!, id) : [];
+  return (
+    <>
+      <IconButton
+        icon="delete"
+        label={`Delete ${noun}`}
+        onClick={() => {
+          if (kind === "chapters" || findUses(editor.state.project!, id).length === 0) remove();
+          else setAsking(true);
+        }}
+      />
+      {asking && (
+        <Dialog title={`Delete ${name || `this ${noun}`}?`} onClose={() => setAsking(false)}>
+          <p className="mt-2">These still use it, and will need fixing:</p>
+          <ul className="mt-1 max-h-48 list-disc overflow-y-auto pl-5">
+            {uses.map((use) => (
+              <li key={`${use.kind}-${use.id}`}>{use.name || "Untitled"}</li>
+            ))}
+          </ul>
+          <p className="mt-2 text-muted">You can undo this.</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setAsking(false)}>Keep it</Button>
+            <PrimaryButton onClick={remove}>Delete {noun}</PrimaryButton>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function Notes({ value, onChange }: { value: string | undefined; onChange: Change<string> }) {
+  return (
+    <Field label="Notes">
+      <TextArea value={value ?? ""} placeholder="Only seen here" onChange={onChange} />
+    </Field>
+  );
+}
+
+function Scenes({ within, id }: { within: "chapter" | "quest"; id: string }) {
+  const all = useProject((p) => p.scenes);
+  const scenes = Object.entries(all)
+    .filter(([, scene]) => scene[within] === id)
+    .map(([sceneId, scene]) => ({ kind: "scenes" as const, id: sceneId, name: scene.name }))
+    .sort(byName);
+  return (
+    <section aria-label="Scenes">
+      <h3 className="mb-1 text-lg font-semibold">Scenes</h3>
+      <Links to={scenes} />
+      <AddButton
+        onClick={() => {
+          let scene = "";
+          editor.edit((p) => {
+            scene = addScene(p, "New scene", { [within]: id });
+          });
+          editor.select({ kind: "scenes", id: scene }, { naming: true });
+        }}
+      >
+        New scene
+      </AddButton>
+    </section>
+  );
+}
+
+function Uses({ id, title }: { id: string; title: string }) {
+  // Typing comes first; this can catch up.
+  const project = useDeferredValue(useEditor((s) => s.project!));
+  // A chapter's scenes are listed already.
+  if (project.world.chapters.some((chapter) => chapter.id === id)) return null;
+  const uses = findUses(project, id).filter((use) => use.id !== id);
+  return (
+    <section aria-label={title} className="border-t border-line pt-4">
+      <h3 className="mb-1 text-lg font-semibold">{title}</h3>
+      {uses.length === 0 ? <p className="text-muted">Nothing yet.</p> : <Links to={uses} />}
+    </section>
+  );
+}
+
+function Links({ to }: { to: { kind: Selection["kind"]; id: string; name: string }[] }) {
+  return (
+    <ul>
+      {to.map((link) => (
+        <li key={`${link.kind}-${link.id}`}>
+          <button
+            type="button"
+            className="-ml-2 max-w-full truncate rounded-[3px] px-2 py-0.5 text-left text-story hover:bg-field"
+            onClick={() => editor.select({ kind: link.kind, id: link.id } as Selection)}
+          >
+            {link.name || "Untitled"}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

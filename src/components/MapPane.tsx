@@ -4,12 +4,12 @@ const views = [
   {
     id: "map",
     label: "Story map",
-    empty: "Scenes and the choices that link them will appear here.",
+    empty: "Scenes and their links will be drawn here. For now, choose a scene from the list on the left.",
   },
   {
     id: "lanes",
     label: "Quest lanes",
-    empty: "Side quests will appear here, from unlock to expiry.",
+    empty: "Side quests will be drawn here, from unlock to expiry. For now, choose one from the list on the left.",
   },
 ] as const;
 
@@ -18,7 +18,7 @@ export function MapPane() {
   const view = views.find((v) => v.id === viewId)!;
 
   return (
-    <main className="relative flex items-center justify-center bg-linear-to-b from-canvas-top to-canvas-bottom p-6">
+    <main className="relative flex min-w-0 items-center justify-center bg-linear-to-b from-canvas-top to-canvas-bottom p-6">
       <div
         role="group"
         aria-label="Map view"

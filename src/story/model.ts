@@ -1,0 +1,179 @@
+/**
+ * What a story is made of, as it travels to and from the Rust core.
+ *
+ * Mirrors crates/continuit-core/src/model.rs, which describes each part. A
+ * field that may be missing is at its default.
+ */
+
+export interface Project {
+  settings: Settings;
+  world: World;
+  scenes: Record<string, Scene>;
+  layout: { scenes: Record<string, { x: number; y: number }> };
+}
+
+export interface Settings {
+  format: number;
+  name: string;
+  start?: string;
+  lastDay?: number;
+}
+
+export interface World {
+  chapters: Chapter[];
+  quests: Quest[];
+  npcs: Npc[];
+  items: Item[];
+  factions: Score[];
+  stats: Score[];
+  areas: Area[];
+  flags: Flag[];
+}
+
+interface Named {
+  id: string;
+  name: string;
+  notes?: string;
+}
+
+export type Chapter = Named;
+
+export interface Quest extends Named {
+  availability?: Availability;
+  stages?: Stage[];
+}
+
+export interface Stage {
+  id: string;
+  name: string;
+}
+
+export interface Npc extends Named {
+  area?: string;
+  status?: NpcStatus;
+}
+
+export interface Item extends Named {
+  start?: number;
+  max: number;
+}
+
+/** A faction or a stat. */
+export interface Score extends Named {
+  min: number;
+  start: number;
+  max: number;
+}
+
+export interface Area extends Named {
+  unlocked: boolean;
+}
+
+export interface Flag extends Named {
+  start?: boolean;
+}
+
+export type NpcStatus = "alive" | "dead" | "missing";
+export type QuestStatus = "notStarted" | "active" | "completed" | "failed";
+export type Presence = "here" | "remote" | "flashback";
+
+export interface Availability {
+  when?: Condition;
+  until?: Condition;
+}
+
+export interface Scene {
+  name: string;
+  notes?: string;
+  chapter?: string;
+  quest?: string;
+  area?: string;
+  open?: Availability;
+  repeatable?: boolean;
+  presence?: Presence;
+  blocks: Block[];
+  next?: Next;
+}
+
+export type Next = "unset" | "leave" | "ending" | { scene: string };
+export type Destination = "unset" | "continue" | "leave" | { scene: string };
+export type Speaker = "narrator" | "player" | { npc: string };
+
+export type Block = DialogueBlock | ChoiceBlock | TriggerBlock | CheckBlock;
+
+export interface DialogueBlock {
+  type: "dialogue";
+  id: string;
+  speaker: Speaker;
+  emotion?: string;
+  text: string;
+  when?: Condition;
+  presence?: Presence;
+}
+
+export interface ChoiceBlock {
+  type: "choice";
+  id: string;
+  prompt?: string;
+  options: ChoiceOption[];
+}
+
+export interface ChoiceOption {
+  id: string;
+  text: string;
+  when?: Condition;
+  effects?: Effect[];
+  to?: Destination;
+}
+
+export interface TriggerBlock {
+  type: "trigger";
+  id: string;
+  when?: Condition;
+  effects: Effect[];
+}
+
+export interface CheckBlock {
+  type: "check";
+  id: string;
+  branches: Branch[];
+  otherwise?: Destination;
+}
+
+export interface Branch {
+  id: string;
+  when: Condition;
+  to?: Destination;
+}
+
+export type Effect =
+  | { type: "setFlag"; flag: string; value: boolean }
+  | { type: "giveItem"; item: string; count: number }
+  | { type: "takeItem"; item: string; count: number }
+  | { type: "adjustStat"; stat: string; by: number }
+  | { type: "adjustFaction"; faction: string; by: number }
+  | { type: "moveNpc"; npc: string; to?: string }
+  | { type: "setNpcStatus"; npc: string; status: NpcStatus }
+  | { type: "setAreaUnlocked"; area: string; unlocked: boolean }
+  | { type: "setQuestStatus"; quest: string; status: QuestStatus }
+  | { type: "setQuestStage"; quest: string; stage: string }
+  | { type: "advanceDay"; by: number };
+
+export type Compare = "==" | "!=" | "<" | "<=" | ">" | ">=";
+
+export type Condition =
+  | { type: "all"; of: Condition[] }
+  | { type: "any"; of: Condition[] }
+  | { type: "atLeast"; count: number; of: Condition[] }
+  | { type: "not"; of: Condition }
+  | { type: "flag"; flag: string; is: boolean }
+  | { type: "item"; item: string; compare: Compare; value: number }
+  | { type: "stat"; stat: string; compare: Compare; value: number }
+  | { type: "faction"; faction: string; compare: Compare; value: number }
+  | { type: "npcStatus"; npc: string; is: NpcStatus }
+  | { type: "npcIn"; npc: string; area: string }
+  | { type: "areaUnlocked"; area: string; is: boolean }
+  | { type: "questStatus"; quest: string; is: QuestStatus }
+  | { type: "questStage"; quest: string; compare: Compare; stage: string }
+  | { type: "day"; compare: Compare; value: number }
+  | { type: "scenePlayed"; scene: string; is: boolean };

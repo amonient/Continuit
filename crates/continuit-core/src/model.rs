@@ -11,7 +11,9 @@ use std::collections::BTreeMap;
 /// The format version this build reads and writes.
 pub const FORMAT_VERSION: u32 = 1;
 
-#[derive(Debug, Clone, PartialEq)]
+/// The whole project in one piece is how the app and its interface exchange it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Project {
     pub settings: Settings,
     pub world: World,
@@ -65,7 +67,8 @@ pub struct Position {
 }
 
 /// Everything in the story that is not a scene, in the order the author chose.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct World {
     pub chapters: Vec<Chapter>,
     pub quests: Vec<Quest>,

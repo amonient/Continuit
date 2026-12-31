@@ -169,6 +169,19 @@ fn a_conflicting_outside_edit_stops_the_whole_save() {
 }
 
 #[test]
+fn overwriting_settles_a_conflict() {
+    let dir = copy();
+    let (mut store, mut project) = Store::open(dir.path()).unwrap();
+    edit(&dir, "scenes/scn_vault.json", "The vault", "Their name");
+    let vault = "scn_vault".parse().unwrap();
+    project.scenes.get_mut(&vault).unwrap().name = "My name".into();
+    store.overwrite(&project).unwrap();
+    assert_eq!(Store::open(dir.path()).unwrap().1, project);
+    project.settings.name = "Renamed".into();
+    store.save(&project).unwrap();
+}
+
+#[test]
 fn outside_changes_to_other_files_survive_a_save() {
     let dir = copy();
     let (mut store, mut project) = Store::open(dir.path()).unwrap();

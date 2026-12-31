@@ -138,7 +138,7 @@ describe("Editing", () => {
 
   it("finds things by name", async () => {
     show(readProject(samples.linear));
-    await userEvent.type(screen.getByRole("searchbox"), "ines");
+    await userEvent.type(drawer().getByRole("searchbox"), "ines");
     expect(await drawer().findByRole("button", { name: "Ines" })).toBeTruthy();
     expect(drawer().queryByRole("button", { name: "Dawn" })).toBeNull();
   });

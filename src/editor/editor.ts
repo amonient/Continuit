@@ -1,5 +1,6 @@
 import { produce } from "immer";
 import { useSyncExternalStore } from "react";
+import { placeAll } from "../story/arrange";
 import type { WorldKind } from "../story/create";
 import type { Project } from "../story/model";
 
@@ -34,6 +35,8 @@ export interface EditorState {
   saved: Project | null;
   save: SaveState;
   selection: Selection | null;
+  /** What the map points out: the last thing chosen that is not a scene. */
+  highlight: { kind: WorldKind; id: string } | null;
   /** Something just made, whose name should be ready to type over. */
   naming: string | null;
   past: Moment[];
@@ -57,6 +60,7 @@ const empty: EditorState = {
   saved: null,
   save: { state: "saved" },
   selection: null,
+  highlight: null,
   naming: null,
   past: [],
   future: [],
@@ -77,7 +81,9 @@ class Editor {
     return () => this.#listeners.delete(listener);
   };
 
-  open(path: string, project: Project) {
+  open(path: string, opened: Project) {
+    // Places on the map that had to be made up are only saved with an edit.
+    const project = placeAll(opened);
     const start = project.settings.start;
     const selection: Selection =
       start && project.scenes[start] ? { kind: "scenes", id: start } : { kind: "project" };
@@ -94,7 +100,15 @@ class Editor {
     // Coming back to a field later starts a new step of undo.
     this.#lastMerge = null;
     const id = selection && "id" in selection ? selection.id : null;
-    this.#set({ ...this.#state, selection, naming: naming ? id : null });
+    let { highlight } = this.#state;
+    if (selection && selection.kind !== "scenes" && selection.kind !== "project") {
+      highlight = selection;
+    }
+    this.#set({ ...this.#state, selection, highlight, naming: naming ? id : null });
+  }
+
+  clearHighlight() {
+    this.#set({ ...this.#state, highlight: null });
   }
 
   /** Whether this was just made. Only true the first time it is asked. */
@@ -165,6 +179,7 @@ class Editor {
     const state = { ...this.#state, ...change };
     // Undoing what made a thing leaves nothing of it to look at.
     if (state.selection && !exists(state.project!, state.selection)) state.selection = null;
+    if (state.highlight && !exists(state.project!, state.highlight)) state.highlight = null;
     // A failed save stays on show until one works.
     if (state.save.state === "saved" || state.save.state === "waiting") {
       state.save = { state: state.project === state.saved ? "saved" : "waiting" };

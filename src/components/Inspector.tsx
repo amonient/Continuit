@@ -1,7 +1,8 @@
 import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { editor, useEditor, useProject, type Selection } from "../editor/editor";
 import { addScene, kindNames, newId, type WorldKind } from "../story/create";
-import type { Area, Block, Flag, Item, Npc, Presence, Project, Quest, Scene, Score } from "../story/model";
+import type { Area, Flag, Item, Npc, Presence, Project, Quest, Scene, Score } from "../story/model";
+import { reachesEnd } from "../story/links";
 import { byName, findUses } from "../story/uses";
 import { BlockList, moved, PartHeader } from "./BlockList";
 import { npcStatuses, OptionalCondition } from "./ConditionEditor";
@@ -120,15 +121,6 @@ const presences: [Presence, string][] = [
   ["remote", "From elsewhere, such as a call"],
   ["flashback", "In a flashback, dream or recording"],
 ];
-
-/** Whether play can run off the end of the blocks, by the checker's rule. */
-function reachesEnd(blocks: Block[]): boolean {
-  return blocks.every((block) => {
-    if (block.type === "choice") return block.options.some((o) => o.to === "continue");
-    if (block.type !== "check") return true;
-    return [block.otherwise, ...block.branches.map((b) => b.to)].includes("continue");
-  });
-}
 
 function SceneEditor({ id }: { id: string }) {
   const scene = useProject((p) => p.scenes[id]!);
@@ -564,7 +556,7 @@ function Scenes({ within, id }: { within: "chapter" | "quest"; id: string }) {
         onClick={() => {
           let scene = "";
           editor.edit((p) => {
-            scene = addScene(p, "New scene", { [within]: id });
+            scene = addScene(p, "New scene", { within: { [within]: id }, near: scenes.at(-1)?.id });
           });
           editor.select({ kind: "scenes", id: scene }, { naming: true });
         }}

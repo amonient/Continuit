@@ -1,3 +1,5 @@
+/* The map library's own styles give way to ours. */
+@layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
 
 @theme {
@@ -64,6 +66,61 @@
     background-position: right 6px center;
     background-repeat: no-repeat;
     background-size: 16px;
+  }
+
+  /* Links start and end at these. The space around them is easier to hit. */
+  .port {
+    width: 12px;
+    height: 12px;
+    border: 2px solid white;
+    border-radius: 50%;
+    /* Stays when the text around it is hidden, far out. */
+    visibility: visible;
+  }
+
+  [data-far] .port {
+    width: 22px;
+    height: 22px;
+    border-width: 4px;
+  }
+
+  [data-far] .react-flow__edge {
+    --xy-edge-stroke-width: 4;
+  }
+
+  .port::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+  }
+
+  .port.connectablestart:hover {
+    outline: 3px solid var(--color-control);
+  }
+
+  .react-flow {
+    --xy-edge-stroke: var(--color-story);
+    --xy-edge-stroke-selected: var(--color-navy);
+    --xy-edge-stroke-width: 2;
+    --xy-connectionline-stroke: var(--color-navy);
+    --xy-connectionline-stroke-width: 2;
+  }
+
+  .react-flow__edge.quest {
+    --xy-edge-stroke: var(--color-quest);
+  }
+
+  .react-flow__edge.selected .react-flow__edge-path {
+    stroke-width: 3;
+  }
+
+  .react-flow__node {
+    cursor: pointer;
+  }
+
+  .dim {
+    opacity: 0.25;
   }
 
   .toggle {

@@ -1,3 +1,4 @@
+import { freeSpot, type Position } from "./arrange";
 import type { Block, Condition, Effect, Project, Scene, World } from "./model";
 
 /** ID prefixes, as listed in docs/story-format.md. */
@@ -71,13 +72,16 @@ export function addEntity(project: Project, kind: WorldKind, name: string): stri
   return id;
 }
 
+interface NewScene {
+  within?: Pick<Scene, "chapter" | "quest">;
+  /** A place on the map, or a scene to put it beside. */
+  near?: Position | string;
+}
+
 /** Adds a scene and returns its ID. The first one becomes the start. */
-export function addScene(
-  project: Project,
-  name: string,
-  within: Pick<Scene, "chapter" | "quest"> = {},
-): string {
+export function addScene(project: Project, name: string, { within, near }: NewScene = {}): string {
   const id = newId("scenes");
+  project.layout.scenes[id] = freeSpot(project, near ?? project.settings.start);
   project.scenes[id] = { name, ...within, blocks: [] };
   project.settings.start ??= id;
   return id;

@@ -25,6 +25,12 @@ function useOptions(kind: Kind): PickerOption[] {
   }, [source]);
 }
 
+/** A scene made while editing another belongs beside it on the map. */
+function selectedScene(): string | undefined {
+  const { selection } = editor.state;
+  return selection?.kind === "scenes" ? selection.id : undefined;
+}
+
 export function article(noun: string): string {
   return /^(a|e|i|o|u|npc)/i.test(noun) ? `an ${noun}` : `a ${noun}`;
 }
@@ -65,7 +71,10 @@ export function EntityPicker(props: EntityPickerProps) {
         let id = "";
         editor.edit(
           (project) => {
-            id = kind === "scenes" ? addScene(project, name) : addEntity(project, kind, name);
+            id =
+              kind === "scenes"
+                ? addScene(project, name, { near: selectedScene() })
+                : addEntity(project, kind, name);
           },
           { merge },
         );
@@ -122,7 +131,7 @@ function LinkPicker<T extends string>(
         let scene = "";
         editor.edit(
           (project) => {
-            scene = addScene(project, name);
+            scene = addScene(project, name, { near: selectedScene() });
           },
           { merge },
         );

@@ -1,0 +1,451 @@
+import "@xyflow/react/dist/base.css";
+import {
+  getViewportForBounds,
+  Panel,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  useViewport,
+  type EdgeChangeset,
+  type FinalConnectionState,
+  type NodeChangeset,
+  type Viewport,
+} from "@xyflow/react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { Icon } from "../components/fields";
+import { editor, useEditor } from "../editor/editor";
+import { arrange, cardHeight, cardWidth, type Position } from "../story/arrange";
+import { addScene } from "../story/create";
+import { setExit } from "../story/links";
+import type { Project } from "../story/model";
+import { scenesUsing, searchScenes } from "../story/usage";
+import { FindBar } from "./FindBar";
+import { drawLinks, drawScenes, type LinkEdge, type SceneNode } from "./graph";
+import { LinkLine } from "./LinkLine";
+import { Overview, sceneAt } from "./Overview";
+import { SceneCard } from "./SceneCard";
+
+const nodeTypes = { scene: SceneCard };
+const edgeTypes = { link: LinkLine };
+
+/** Further out than this, scenes only show their names. */
+const farZoom = 0.45;
+/** Further out than this, the story is drawn as one picture. */
+const overviewZoom = 0.2;
+/** Further out than this, even the names are hard to read. */
+const readableZoom = 0.3;
+const minZoom = 0.03;
+
+const noNodes: SceneNode[] = [];
+const noEdges: LinkEdge[] = [];
+
+interface Props {
+  /** Where the map was left, to come back to. */
+  viewport: RefObject<Viewport | null>;
+  /** The switch between views, which shares the top of the map. */
+  children: ReactNode;
+}
+
+export function StoryMap(props: Props) {
+  return (
+    <ReactFlowProvider>
+      <Map {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function Map({ viewport, children }: Props) {
+  const project = useEditor((s) => s.project!);
+  const selection = useEditor((s) => s.selection);
+  const highlight = useEditor((s) => s.highlight);
+  const selectedId = selection?.kind === "scenes" ? selection.id : null;
+
+  const [search, setSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const wanted = useDeferredValue(search.trim());
+  // Kept while its contents stay the same, so that typing does not redraw the map.
+  const lit = useSteady(
+    useMemo(() => {
+      if (wanted) return searchScenes(project, wanted);
+      return highlight && scenesUsing(project, highlight.id);
+    }, [project, wanted, highlight]),
+  );
+
+  const [nodes, setNodes] = useState(() => drawScenes(project, lit, []));
+  useEffect(() => setNodes((last) => drawScenes(project, lit, last)), [project, lit]);
+  useEffect(() => {
+    setNodes((last) =>
+      last.map((node) => {
+        const selected = node.id === selectedId;
+        return node.selected === selected ? node : { ...node, selected };
+      }),
+    );
+  }, [selectedId]);
+
+  const [selectedLink, setSelectedLink] = useState<string | null>(null);
+  const [drawn, setDrawn] = useState(() => new globalThis.Map<string, LinkEdge>());
+  useEffect(
+    () => setDrawn((last) => drawLinks(project.scenes, lit, selectedLink, last)),
+    [project.scenes, lit, selectedLink],
+  );
+  const edges = useMemo(() => [...drawn.values()], [drawn]);
+
+  const flow = useReactFlow<SceneNode, LinkEdge>();
+  const frame = useRef<HTMLDivElement>(null);
+  const [detail, setDetail] = useState<"full" | "names" | "none">(() =>
+    detailAt(viewport.current?.zoom ?? 1),
+  );
+  const isOverview = detail === "none";
+
+  /**
+   * Where to look from to see some scenes. The library can only do this for
+   * scenes it has drawn, which leaves out those off the screen.
+   */
+  function viewOf(ids: string[], min: number, max: number): Viewport {
+    const { layout, scenes } = editor.state.project!;
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const id of ids) {
+      const place = layout.scenes[id];
+      if (!place || !scenes[id]) continue;
+      left = Math.min(left, place.x);
+      top = Math.min(top, place.y);
+      right = Math.max(right, place.x + cardWidth);
+      bottom = Math.max(bottom, place.y + cardHeight(scenes[id]));
+    }
+    const { width, height } = frame.current!.getBoundingClientRect();
+    // Nothing to see, or nowhere to see it, as in a minimised window.
+    if (left === Infinity || width === 0 || height === 0) return flow.getViewport();
+    const bounds = { x: left, y: top, width: right - left, height: bottom - top };
+    // Room for what floats along the edges.
+    const padding = { x: "32px", top: "84px", bottom: "64px" } as const;
+    return getViewportForBounds(bounds, width, height, min, max, padding);
+  }
+
+  function show(ids: string[], min: number, max: number) {
+    void flow.setViewport(viewOf(ids, min, max), { duration: glide() });
+  }
+
+  /** Brings scenes into view, unless they are there already. */
+  function reveal(ids: string[]) {
+    const { layout, scenes } = editor.state.project!;
+    const bounds = frame.current!.getBoundingClientRect();
+    const outside = ids.filter((id) => {
+      const { x, y } = layout.scenes[id]!;
+      const middle = { x: x + cardWidth / 2, y: y + cardHeight(scenes[id]!) / 2 };
+      const at = flow.flowToScreenPosition(middle);
+      const { left, right, top, bottom } = bounds;
+      return at.x < left || at.x > right || at.y < top || at.y > bottom;
+    });
+    if (outside.length === 0) return;
+    const closest = Math.max(flow.getZoom(), 0.6);
+    if (ids.length === 1) show(ids, closest, closest);
+    else show(ids, minZoom, 1);
+  }
+
+  const isReady = useRef(false);
+  useEffect(() => {
+    if (isReady.current && selectedId) reveal([selectedId]);
+  }, [selectedId]);
+  useEffect(() => {
+    if (isReady.current && highlight) {
+      reveal([...scenesUsing(editor.state.project!, highlight.id).keys()]);
+    }
+  }, [highlight]);
+
+  function onInit() {
+    // This comes a moment late, when the map may be gone already.
+    if (!frame.current) return;
+    isReady.current = true;
+    if (!viewport.current) showStart();
+  }
+
+  /** Shows the whole story, or its start when that would be too small to read. */
+  function showStart() {
+    const { layout, settings } = editor.state.project!;
+    const whole = viewOf(Object.keys(layout.scenes), minZoom, 1);
+    const start = settings.start && layout.scenes[settings.start];
+    if (whole.zoom >= readableZoom || !start) return void flow.setViewport(whole);
+    const { width, height } = frame.current!.getBoundingClientRect();
+    void flow.setViewport({
+      x: Math.min(width * 0.15, 120) - start.x * 0.8,
+      y: height / 2 - (start.y + 60) * 0.8,
+      zoom: 0.8,
+    });
+  }
+
+  function onNodesChange(changes: NodeChangeset<SceneNode>) {
+    setNodes((last) => changes.applyTo(last));
+
+    const chosen = changes.getByType("select").filter((change) => change.selected);
+    if (chosen.length === 1) editor.select({ kind: "scenes", id: chosen[0]!.id });
+
+    const moves = changes
+      .getByType("position")
+      .flatMap(({ id, position, dragging }) => (position && !dragging ? [{ id, to: position }] : []));
+    if (moves.length > 0) {
+      editor.edit(
+        (p) => {
+          for (const { id, to } of moves) {
+            const place = p.layout.scenes[id];
+            if (!place) continue;
+            place.x = Math.round(to.x);
+            place.y = Math.round(to.y);
+          }
+        },
+        // Nudges with the arrow keys add up to one step of undo.
+        { merge: `move ${moves.map((m) => m.id).join(" ")}` },
+      );
+    }
+  }
+
+  function onEdgesChange(changes: EdgeChangeset<LinkEdge>) {
+    for (const { id, selected } of changes.getByType("select")) {
+      setSelectedLink((last) => (selected ? id : last === id ? null : last));
+    }
+    for (const { id } of changes.getByType("remove")) {
+      const link = drawn.get(id)?.data;
+      if (link) editor.edit((p) => setExit(p, link.scene, link.exit, "unset"));
+    }
+  }
+
+  function link(from: string, exit: string, scene: string) {
+    editor.edit((p) => setExit(p, from, exit, { scene }));
+  }
+
+  /** Links can end anywhere on a scene, or make a new one on empty ground. */
+  function onConnectEnd(event: MouseEvent | TouchEvent, state: FinalConnectionState) {
+    const from = state.fromHandle;
+    if (state.isValid || !from?.id) return;
+    const { clientX, clientY } = "changedTouches" in event ? event.changedTouches[0]! : event;
+    const under = document.elementFromPoint(clientX, clientY);
+    const scene = under?.closest<HTMLElement>(".react-flow__node")?.dataset.id;
+    if (scene) return link(from.nodeId, from.id, scene);
+    if (!under?.classList.contains("react-flow__pane")) return;
+    const { x, y } = flow.screenToFlowPosition({ x: clientX, y: clientY });
+    const { chapter, quest } = editor.state.project!.scenes[from.nodeId]!;
+    const exit = from.id;
+    create({ x, y: y - 29 }, { ...(chapter && { chapter }), ...(quest && { quest }) }, (p, id) =>
+      setExit(p, from.nodeId, exit, { scene: id }),
+    );
+  }
+
+  function create(
+    near: Position,
+    within: { chapter?: string; quest?: string },
+    then?: (project: Project, id: string) => void,
+  ) {
+    let id = "";
+    editor.edit((p) => {
+      id = addScene(p, "New scene", { near, within });
+      then?.(p, id);
+    });
+    editor.select({ kind: "scenes", id }, { naming: true });
+  }
+
+  function onPaneClick(event: ReactMouseEvent) {
+    const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const id = isOverview && sceneAt(project, at);
+    if (id) return editor.select({ kind: "scenes", id });
+    editor.select(null);
+    editor.clearHighlight();
+  }
+
+  function onDoubleClick(event: ReactMouseEvent) {
+    if (!(event.target as Element).classList.contains("react-flow__pane")) return;
+    const { x, y } = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const id = isOverview && sceneAt(project, { x, y });
+    if (id) return show([id], 0.8, 0.8);
+    create({ x: x - cardWidth / 2, y: y - 29 }, {});
+  }
+
+  function tidy() {
+    editor.edit((p) => {
+      p.layout.scenes = Object.fromEntries(arrange(editor.state.project!));
+    });
+    showStart();
+  }
+
+  /** Goes to the next scene that is pointed out, from left to right. */
+  function step(by: 1 | -1) {
+    const { layout } = editor.state.project!;
+    const place = (id: string) => layout.scenes[id]!;
+    const ids = [...(lit?.keys() ?? [])].sort(
+      (a, b) => place(a).x - place(b).x || place(a).y - place(b).y,
+    );
+    if (ids.length === 0) return;
+    const at = selectedId ? ids.indexOf(selectedId) : -1;
+    const next = at < 0 ? (by > 0 ? 0 : ids.length - 1) : (at + by + ids.length) % ids.length;
+    const id = ids[next]!;
+    if (id === selectedId) reveal([id]);
+    else editor.select({ kind: "scenes", id });
+  }
+
+  function clear() {
+    setSearch("");
+    if (!search) editor.clearHighlight();
+  }
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        searchInput.current?.focus();
+        searchInput.current?.select();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const count = lit?.size ?? 0;
+  const scenes = `${count.toLocaleString()} ${count === 1 ? "scene" : "scenes"}`;
+  const highlighted = useEditor((s) => {
+    const list = s.highlight && s.project?.world[s.highlight.kind];
+    return list?.find((entity) => entity.id === s.highlight!.id)?.name ?? "";
+  });
+  const found = wanted
+    ? scenes
+    : highlight
+      ? `${highlighted || "Untitled"}: ${count === 0 ? "no scenes" : scenes}`
+      : "";
+
+  return (
+    <div
+      ref={frame}
+      data-far={detail === "names" || undefined}
+      className="group/map @container h-full"
+      onDoubleClick={onDoubleClick}
+    >
+      <ReactFlow
+        forceColorMode="light"
+        nodes={isOverview ? noNodes : nodes}
+        edges={isOverview ? noEdges : edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={({ source, sourceHandle, target }) => {
+          if (sourceHandle) link(source, sourceHandle, target);
+        }}
+        onConnectEnd={onConnectEnd}
+        onPaneClick={onPaneClick}
+        onInit={onInit}
+        onMove={(_, { zoom }) => setDetail(detailAt(zoom))}
+        onMoveEnd={(_, at) => {
+          viewport.current = at;
+        }}
+        defaultViewport={viewport.current ?? undefined}
+        minZoom={minZoom}
+        maxZoom={2}
+        onlyRenderVisibleElements
+        zoomOnDoubleClick={false}
+        edgesFocusable={false}
+        nodeDragThreshold={3}
+        deleteKeyCode={["Delete", "Backspace"]}
+        attributionPosition="bottom-center"
+      >
+        {isOverview && (
+          <Overview project={project} lit={lit} selected={selectedId} frame={frame} />
+        )}
+        <Panel position="top-left" className="right-0 flex flex-wrap items-start justify-between gap-2">
+          <FindBar
+            input={searchInput}
+            search={search}
+            onSearch={setSearch}
+            found={found}
+            count={count}
+            onStep={step}
+            onClear={clear}
+          />
+          {children}
+        </Panel>
+        <Panel position="bottom-left" className="@max-xl:hidden">
+          <Legend />
+        </Panel>
+        <Panel position="bottom-right">
+          <Controls onFit={() => show(Object.keys(editor.state.project!.scenes), minZoom, 1)} onTidy={tidy} />
+        </Panel>
+      </ReactFlow>
+    </div>
+  );
+}
+
+function detailAt(zoom: number) {
+  return zoom < overviewZoom ? "none" : zoom < farZoom ? "names" : "full";
+}
+
+function glide(): number {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 250;
+}
+
+/** The last map with the same contents, if there is one. */
+function useSteady<T extends ReadonlyMap<string, string> | null>(next: T): T {
+  const [kept, setKept] = useState(next);
+  const isSame =
+    kept === next ||
+    (kept && next && kept.size === next.size && [...next].every(([k, v]) => kept.get(k) === v));
+  if (!isSame) setKept(next);
+  return isSame ? kept : next;
+}
+
+function Legend() {
+  return (
+    <div className="max-w-60 rounded-[3px] border border-line bg-white px-3 py-2 text-[15px]">
+      <ul>
+        <Key className="bg-story">Main story</Key>
+        <Key className="bg-quest">Side quest</Key>
+        <Key className="border-2 border-warning bg-white">Link to decide</Key>
+      </ul>
+      <p className="mt-1.5 text-muted">
+        Drag from a dot to link scenes. Double-click to add one.
+      </p>
+    </div>
+  );
+}
+
+function Key({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-2">
+      <span className={`size-3 rounded-full ${className}`} />
+      {children}
+    </li>
+  );
+}
+
+function Controls({ onFit, onTidy }: { onFit: () => void; onTidy: () => void }) {
+  const flow = useReactFlow();
+  const { zoom } = useViewport();
+  const button = "grid h-8 place-items-center px-2 font-medium hover:bg-field";
+  return (
+    <div
+      role="group"
+      aria-label="Map controls"
+      className="flex divide-x divide-line rounded-[3px] border border-control bg-white"
+    >
+      <button type="button" className={button} aria-label="Zoom out" title="Zoom out" onClick={() => void flow.zoomOut()}>
+        <Icon name="minus" />
+      </button>
+      <span className="grid w-13 place-items-center text-[15px] tabular-nums">
+        {Math.round(zoom * 100)}%
+      </span>
+      <button type="button" className={button} aria-label="Zoom in" title="Zoom in" onClick={() => void flow.zoomIn()}>
+        <Icon name="plus" />
+      </button>
+      <button type="button" className={button} title="Show the whole story" onClick={onFit}>
+        Fit
+      </button>
+      <button type="button" className={button} title="Arrange every scene from left to right" onClick={onTidy}>
+        Tidy
+      </button>
+    </div>
+  );
+}

@@ -105,12 +105,12 @@ export function WorldDrawer() {
   );
 }
 
-/** A new scene joins the chapter or quest being looked at. */
+/** A new scene joins the chapter being looked at. */
 function besideSelection(selection: Selection | null) {
-  if (selection?.kind === "chapters") return { chapter: selection.id };
+  if (selection?.kind === "chapters") return { within: { chapter: selection.id } };
   if (selection?.kind !== "scenes") return {};
   const { chapter } = editor.state.project!.scenes[selection.id]!;
-  return chapter ? { chapter } : {};
+  return { within: chapter ? { chapter } : {}, near: selection.id };
 }
 
 function useSections(search: string): Section[] {

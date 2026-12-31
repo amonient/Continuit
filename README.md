@@ -1,8 +1,8 @@
 # Continuit
 
 A local desktop app for writing branching game stories, with automatic
-continuity checks. Early development: you can write a whole story in the editor.
-The map, live alerts and export are still to come.
+continuity checks. Early development: you can write a whole story in the editor
+and see it on a map. Live alerts and export are still to come.
 
 ## Run it
 
@@ -42,6 +42,20 @@ Projects are folders of plain JSON. See [the story format](docs/story-format.md)
 - Type a new name in any list to make that thing on the spot.
 - Links that still need deciding are shown in amber.
 
+## The map
+
+- Drag empty ground to move around, and use the wheel to zoom. "Fit" shows the
+  whole story; "Tidy" arranges it from left to right.
+- Drag from a dot to a scene to link them, or to empty ground to make a new
+  scene there. Click a link and press Delete to remove it.
+- Double-click empty ground to add a scene.
+- Choose an NPC, item, flag or anything else on the left to point out every
+  scene that uses it, and how.
+- Ctrl+F searches names and script. Enter goes to the next scene found.
+- Far out, the story is drawn as one picture. Point at a scene for its name,
+  click to open it, or double-click to zoom in on it.
+
 ## Licence
 
 MIT. The bundled Barlow font uses the SIL Open Font License.
+The map is built with [React Flow](https://reactflow.dev) (MIT).

@@ -195,6 +195,7 @@ export function AddButton({ children, className = "", ...props }: ButtonProps) {
 
 const icons = {
   plus: "M8 3v10M3 8h10",
+  minus: "M3 8h10",
   remove: "M4 4l8 8M12 4l-8 8",
   up: "M4 10l4-4 4 4",
   down: "M4 6l4 4 4-4",

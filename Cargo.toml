@@ -7,6 +7,10 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 
+# The checks try a great many routes, which is too slow without this.
+[profile.dev.package.continuit-core]
+opt-level = 3
+
 [profile.release]
 codegen-units = 1
 lto = true

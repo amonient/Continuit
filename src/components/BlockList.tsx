@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { AlertIcon } from "../alerts/AlertIcon";
+import type { Marks } from "../alerts/alerts";
+import type { Severity } from "../alerts/model";
 import { newBlock, newBranch, newOption } from "../story/create";
 import type { Block, CheckBlock, ChoiceBlock, DialogueBlock, Presence } from "../story/model";
 import { ConditionField, OptionalCondition } from "./ConditionEditor";
@@ -22,6 +25,11 @@ const blockNames: Record<Block["type"], string> = {
   check: "Check",
 };
 
+const borders: Record<Severity, string> = {
+  broken: "border-broken",
+  warning: "border-warning",
+};
+
 /** Moves an item so that it ends up at an index of the shortened list. */
 export function moved<T>(list: T[], from: number, to: number): T[] {
   return list.toSpliced(from, 1).toSpliced(to, 0, list[from]!);
@@ -29,10 +37,12 @@ export function moved<T>(list: T[], from: number, to: number): T[] {
 
 interface Props {
   value: Block[];
+  /** Which blocks, options and branches have alerts. */
+  marks: Marks;
   onChange: Change<Block[]>;
 }
 
-export function BlockList({ value, onChange }: Props) {
+export function BlockList({ value, marks, onChange }: Props) {
   /** A block just added, which takes the focus. */
   const [added, setAdded] = useState<string | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
@@ -83,6 +93,7 @@ export function BlockList({ value, onChange }: Props) {
             )}
             <BlockEditor
               block={block}
+              marks={marks}
               takesFocus={block.id === added}
               isDragged={dragged === index}
               onDragStart={() => setDragged(index)}
@@ -119,6 +130,7 @@ function DropLine({ className }: { className: string }) {
 
 interface BlockProps {
   block: Block;
+  marks: Marks;
   takesFocus: boolean;
   isDragged: boolean;
   onDragStart: () => void;
@@ -130,8 +142,9 @@ interface BlockProps {
 }
 
 function BlockEditor(props: BlockProps) {
-  const { block, takesFocus, isDragged, onDragStart, onDragEnd, onUp, onDown, onRemove, onChange } =
-    props;
+  const { block, marks, takesFocus, isDragged, onUp, onDown, onRemove, onChange } = props;
+  const { onDragStart, onDragEnd } = props;
+  const mark = marks.get(block.id);
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!takesFocus) return;
@@ -142,7 +155,8 @@ function BlockEditor(props: BlockProps) {
   return (
     <div
       ref={card}
-      className={`rounded-[3px] border border-line ${isDragged ? "opacity-40" : ""}`}
+      data-block={block.id}
+      className={`rounded-[3px] border ${mark ? borders[mark] : "border-line"} ${isDragged ? "opacity-40" : ""}`}
     >
       <div className="flex items-center border-b border-line pr-1">
         <span
@@ -159,24 +173,33 @@ function BlockEditor(props: BlockProps) {
         >
           <Icon name="grip" />
         </span>
-        <h4 className="flex-1 font-semibold">{blockNames[block.type]}</h4>
+        <h4 className="flex flex-1 items-center gap-1.5 font-semibold">
+          {blockNames[block.type]}
+          {mark && <AlertIcon kind={mark} label="Has an alert" />}
+        </h4>
         <IconButton icon="up" label="Move up" disabled={!onUp} onClick={onUp} />
         <IconButton icon="down" label="Move down" disabled={!onDown} onClick={onDown} />
         <IconButton icon="delete" label="Delete block" onClick={onRemove} />
       </div>
       <div data-body className="space-y-2.5 p-2.5">
-        <Body block={block} onChange={onChange} />
+        <Body block={block} marks={marks} onChange={onChange} />
       </div>
     </div>
   );
 }
 
-function Body({ block, onChange }: { block: Block; onChange: Change<Block> }) {
+interface BodyProps<T extends Block> {
+  block: T;
+  marks: Marks;
+  onChange: Change<Block>;
+}
+
+function Body({ block, marks, onChange }: BodyProps<Block>) {
   switch (block.type) {
     case "dialogue":
       return <Dialogue block={block} onChange={onChange} />;
     case "choice":
-      return <Choice block={block} onChange={onChange} />;
+      return <Choice block={block} marks={marks} onChange={onChange} />;
     case "trigger":
       return (
         <>
@@ -193,7 +216,7 @@ function Body({ block, onChange }: { block: Block; onChange: Change<Block> }) {
         </>
       );
     case "check":
-      return <Check block={block} onChange={onChange} />;
+      return <Check block={block} marks={marks} onChange={onChange} />;
   }
 }
 
@@ -247,7 +270,7 @@ function Dialogue({ block, onChange }: { block: DialogueBlock; onChange: Change<
   );
 }
 
-function Choice({ block, onChange }: { block: ChoiceBlock; onChange: Change<Block> }) {
+function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
   const { options } = block;
   return (
     <>
@@ -265,6 +288,7 @@ function Choice({ block, onChange }: { block: ChoiceBlock; onChange: Change<Bloc
             <li key={option.id} className="border-t border-line pt-2.5">
               <PartHeader
                 name={`Option ${index + 1}`}
+                mark={marks.get(option.id)}
                 index={index}
                 list={options}
                 onChange={(options) => onChange({ ...block, options })}
@@ -306,7 +330,7 @@ function Choice({ block, onChange }: { block: ChoiceBlock; onChange: Change<Bloc
   );
 }
 
-function Check({ block, onChange }: { block: CheckBlock; onChange: Change<Block> }) {
+function Check({ block, marks, onChange }: BodyProps<CheckBlock>) {
   const { branches } = block;
   return (
     <>
@@ -319,6 +343,7 @@ function Check({ block, onChange }: { block: CheckBlock; onChange: Change<Block>
             <li key={branch.id} className="border-t border-line pt-2.5">
               <PartHeader
                 name={`Branch ${index + 1}`}
+                mark={marks.get(branch.id)}
                 index={index}
                 list={branches}
                 onChange={(branches) => onChange({ ...block, branches })}
@@ -368,16 +393,20 @@ function LeadsTo({ children }: { children: React.ReactNode }) {
 
 interface PartHeaderProps<T> {
   name: string;
+  mark?: Severity;
   index: number;
   list: T[];
   onChange: (list: T[]) => void;
 }
 
 /** The title of an option or branch, with ways to move and remove it. */
-export function PartHeader<T>({ name, index, list, onChange }: PartHeaderProps<T>) {
+export function PartHeader<T>({ name, mark, index, list, onChange }: PartHeaderProps<T>) {
   return (
     <div className="mb-1 flex items-center">
-      <span className="flex-1 font-medium">{name}</span>
+      <span className="flex flex-1 items-center gap-1.5 font-medium">
+        {name}
+        {mark && <AlertIcon kind={mark} label="Has an alert" />}
+      </span>
       <IconButton
         icon="up"
         label={`Move ${name.toLowerCase()} up`}

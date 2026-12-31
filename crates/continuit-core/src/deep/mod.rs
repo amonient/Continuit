@@ -7,11 +7,12 @@
 mod search;
 mod slice;
 
+use crate::checks::possible;
 use crate::model::*;
 use crate::play::{Action, SpeakerProblem};
 use crate::story::*;
 use indexmap::IndexMap;
-use search::{Doom, DoomedBy, Goal, Items, Met, Search};
+use search::{Doom, DoomedBy, Goal, Items, Met, Prospects, Search};
 use slice::{BitSet, Slice, Structure};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,6 +52,9 @@ pub struct Finding {
     /// decisions as possible. Empty for something unreachable, which no moves
     /// can show.
     pub path: Vec<Action>,
+    /// Play can get to links that are not decided yet, and deciding them could
+    /// put this right.
+    pub unfinished: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -135,7 +139,7 @@ struct Checker<'a> {
     met: Met,
     /// Groups of scenes that a complete search has covered.
     settled: BitSet,
-    soft_locks: IndexMap<Option<DoomedBy>, Vec<Action>>,
+    soft_locks: IndexMap<(Option<DoomedBy>, Prospects), Vec<Action>>,
     ghosts: IndexMap<(usize, usize, SpeakerProblem), Vec<Action>>,
     soft_locks_open: bool,
 }
@@ -235,13 +239,30 @@ impl Checker<'_> {
 
     fn add_soft_locks(&mut self, dooms: Vec<Doom>) {
         for doom in dooms {
-            keep_shorter(&mut self.soft_locks, doom.at, doom.path);
+            keep_shorter(&mut self.soft_locks, (doom.at, doom.prospects), doom.path);
         }
     }
 
     fn report(self) -> Report {
         let mut findings = Vec::new();
-        for (at, path) in &self.soft_locks {
+        // A search that was cut short may not have got to them yet.
+        let everywhere = (0..self.structure.groups.len()).all(|g| self.settled.contains(g));
+        let undecided = self.met.undecided || (!everywhere && has_undecided(self.story));
+
+        // One move can be a mistake in some situations and only unfinished in
+        // others. The mistake is what matters.
+        let mut soft_locks: [IndexMap<Option<DoomedBy>, Vec<Action>>; 2] = Default::default();
+        for ((at, prospects), path) in &self.soft_locks {
+            let unfinished = prospects.undecided || (prospects.roaming && undecided);
+            keep_shorter(&mut soft_locks[usize::from(unfinished)], *at, path.clone());
+        }
+        let [mistakes, unfinished] = &soft_locks;
+        let unfinished = unfinished
+            .iter()
+            .filter(|(at, _)| !mistakes.contains_key(*at));
+        let soft_locks =
+            (mistakes.iter().map(|lock| (lock, false))).chain(unfinished.map(|lock| (lock, true)));
+        for ((at, path), unfinished) in soft_locks {
             let place = match *at {
                 None => self.scene(self.start),
                 Some(DoomedBy::Enter(scene)) => self.scene(scene),
@@ -255,6 +276,7 @@ impl Checker<'_> {
                 place,
                 kind: FindingKind::SoftLock,
                 path: path.clone(),
+                unfinished,
             });
         }
         for (&(scene, block, problem), path) in &self.ghosts {
@@ -262,6 +284,7 @@ impl Checker<'_> {
                 place: self.block(scene, block),
                 kind: FindingKind::GhostSpeaker(problem),
                 path: path.clone(),
+                unfinished: false,
             });
         }
 
@@ -275,6 +298,7 @@ impl Checker<'_> {
                     place,
                     kind: FindingKind::Unreachable,
                     path: Vec::new(),
+                    unfinished: undecided,
                 });
             } else {
                 not_proven.unreachable.push(place);
@@ -372,10 +396,7 @@ impl Checker<'_> {
     }
 
     fn block(&self, scene: usize, block: usize) -> Place {
-        let (Block::Dialogue { id, .. }
-        | Block::Choice { id, .. }
-        | Block::Trigger { id, .. }
-        | Block::Check { id, .. }) = self.source(scene, block);
+        let id = self.source(scene, block).id();
         Place::Block(self.story.scene_id(scene).clone(), id.clone())
     }
 
@@ -392,6 +413,34 @@ impl Checker<'_> {
             _ => unreachable!("only choices and checks have parts"),
         }
     }
+}
+
+/// Whether any link or choice in the story is still to be written, leaving out
+/// those that play can never get to. The instant checks say where they are.
+fn has_undecided(story: &Story) -> bool {
+    let is = |to: &Go| matches!(to, Go::Undecided);
+    let goes_on = |to: &Go| matches!(to, Go::Continue);
+    story.scenes.iter().any(|scene| {
+        let mut reaches_end = true;
+        let in_steps = scene.steps.iter().any(|step| match step {
+            Step::Choice(choices) => {
+                reaches_end &= choices.iter().any(|c| goes_on(&c.to));
+                choices.is_empty() || choices.iter().any(|c| is(&c.to))
+            }
+            Step::Check {
+                branches,
+                otherwise,
+            } => {
+                let whens = branches.iter().map(|(when, _)| when.clone()).collect();
+                let needed = possible(&Cond::Not(Box::new(Cond::Any(whens))), story);
+                reaches_end &=
+                    needed && goes_on(otherwise) || branches.iter().any(|(_, to)| goes_on(to));
+                needed && is(otherwise) || branches.iter().any(|(_, to)| is(to))
+            }
+            Step::Line { .. } | Step::Trigger { .. } => false,
+        });
+        in_steps || reaches_end && is(&scene.next)
+    })
 }
 
 fn keep_shorter<K: std::hash::Hash + Eq>(

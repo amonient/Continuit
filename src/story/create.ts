@@ -53,6 +53,12 @@ export const kindNames: Record<WorldKind | "scenes", string> = {
   flags: "flag",
 };
 
+/** What an ID is for, from how it starts. */
+export function kindOf(id: string): WorldKind | "scenes" | null {
+  const kinds = Object.keys(kindNames) as (WorldKind | "scenes")[];
+  return kinds.find((kind) => id.startsWith(`${prefixes[kind]}_`)) ?? null;
+}
+
 const defaults: { [K in WorldKind]: Omit<World[K][number], "id" | "name"> } = {
   chapters: {},
   quests: {},

@@ -1,4 +1,6 @@
-import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { AlertsHere, AllAlerts } from "../alerts/AlertList";
+import { marksOf, useAlerts } from "../alerts/alerts";
 import { editor, useEditor, useProject, type Selection } from "../editor/editor";
 import { addScene, kindNames, newId, type WorldKind } from "../story/create";
 import type { Area, Flag, Item, Npc, Presence, Project, Quest, Scene, Score } from "../story/model";
@@ -31,7 +33,8 @@ export function Inspector() {
       {!selection && <p className="text-muted">Choose something on the left to edit it.</p>}
       {selection?.kind === "project" && <ProjectEditor />}
       {selection?.kind === "scenes" && <SceneEditor key={selection.id} id={selection.id} />}
-      {selection && selection.kind !== "project" && selection.kind !== "scenes" && (
+      {selection?.kind === "alerts" && <AllAlerts />}
+      {selection && "id" in selection && selection.kind !== "scenes" && (
         <EntityEditor key={selection.id} kind={selection.kind} id={selection.id} />
       )}
     </aside>
@@ -45,6 +48,7 @@ function ProjectEditor() {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold">Project settings</h2>
+      <AlertsHere id="settings" />
       <Field label="Name">
         <TextInput
           value={settings.name}
@@ -125,6 +129,8 @@ const presences: [Presence, string][] = [
 function SceneEditor({ id }: { id: string }) {
   const scene = useProject((p) => p.scenes[id]!);
   const isStart = useProject((p) => p.settings.start === id);
+  const alerts = useAlerts((s) => s.byId.get(id));
+  const marks = useMemo(() => marksOf(alerts), [alerts]);
   const change: Change<Scene> = (next, merge) =>
     editor.edit(
       (p) => {
@@ -136,11 +142,13 @@ function SceneEditor({ id }: { id: string }) {
     <div className="space-y-4">
       <Header kind="scenes" id={id} name={scene.name} onRename={(name, merge) => change({ ...scene, name }, merge)} />
       {isStart && <p className="text-muted">A new game starts here.</p>}
+      <AlertsHere id={id} />
 
       <section aria-label="Script">
         <h3 className="mb-2 text-lg font-semibold">Script</h3>
         <BlockList
           value={scene.blocks}
+          marks={marks}
           onChange={(blocks, merge) => change({ ...scene, blocks }, merge)}
         />
         <div className="mt-3">
@@ -267,6 +275,7 @@ function EntityEditor({ kind, id }: { kind: WorldKind; id: string }) {
   return (
     <div className="space-y-4">
       <Header kind={kind} id={id} name={entity.name} onRename={(name, merge) => change({ ...entity, name }, merge)} />
+      <AlertsHere id={id} />
       <Specifics kind={kind} entity={entity} onChange={change} />
       <Notes value={entity.notes} onChange={(notes, merge) => change({ ...entity, notes }, merge)} />
       {kind === "chapters" || kind === "quests" ? (

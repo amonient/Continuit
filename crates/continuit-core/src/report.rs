@@ -1,0 +1,438 @@
+//! What the checks found, put together for the interface.
+//!
+//! The instant and deep checks each describe one thing at a time. Here, what
+//! they say about the same mistake becomes one alert, and each alert is given a
+//! severity. The interface puts them into words.
+
+use crate::checks::{self, AlertKind};
+use crate::deep::{self, FindingKind, Limits};
+use crate::id::SceneId;
+use crate::model::*;
+use crate::play::{Action, At, Exit, Moment, Passed, SpeakerProblem, State, Stuck};
+use crate::story::*;
+use serde::Serialize;
+use std::collections::{HashSet, VecDeque};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Alert {
+    pub place: Spot,
+    pub severity: Severity,
+    pub problem: Problem,
+    /// Pass this to [`Routes::route`] for the way there. `None` when there is
+    /// no way there to show.
+    pub route: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Severity {
+    /// Players would meet this, or miss what they should meet.
+    Broken,
+    /// Left over or not finished.
+    Warning,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Problem {
+    /// Refers to something that is not in the project.
+    Missing {
+        id: String,
+    },
+    /// Refers to something the author has not chosen yet.
+    NotChosen,
+    Limits,
+    NoDayCounter,
+    Unfinished,
+    NeverSet,
+    NeverChecked,
+    Unused,
+    Contradiction,
+    NeverExpires,
+    /// This move puts every ending out of reach.
+    SoftLock,
+    /// No ending can be reached at all.
+    NeverEnds,
+    GhostSpeaker {
+        because: SpeakerProblem,
+    },
+    /// `unfinished` when deciding the links that are still open could help.
+    Unreachable {
+        unfinished: bool,
+    },
+}
+
+/// The part of a project that something is about. `kind` is the list it is in,
+/// or `project` for the settings.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Spot {
+    pub kind: &'static str,
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub block: Option<String>,
+    /// An option or branch in the block.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
+}
+
+impl From<&Place> for Spot {
+    fn from(place: &Place) -> Self {
+        let (kind, scene, block, part) = match place {
+            Place::Settings => ("project", None, None, None),
+            Place::Quest(_) => ("quests", None, None, None),
+            Place::Npc(_) => ("npcs", None, None, None),
+            Place::Item(_) => ("items", None, None, None),
+            Place::Faction(_) => ("factions", None, None, None),
+            Place::Stat(_) => ("stats", None, None, None),
+            Place::Area(_) => ("areas", None, None, None),
+            Place::Flag(_) => ("flags", None, None, None),
+            Place::Scene(scene) => ("scenes", Some(scene), None, None),
+            Place::Block(scene, block) => ("scenes", Some(scene), Some(block), None),
+            Place::Option(scene, block, part) => {
+                ("scenes", Some(scene), Some(block), Some(part.to_string()))
+            }
+            Place::Branch(scene, block, part) => {
+                ("scenes", Some(scene), Some(block), Some(part.to_string()))
+            }
+        };
+        Self {
+            kind,
+            id: scene.map_or_else(|| place.id().to_owned(), ToString::to_string),
+            block: block.map(ToString::to_string),
+            part,
+        }
+    }
+}
+
+/// The alerts that need no playthrough. `story` must be compiled from
+/// `project`.
+pub fn instant(project: &Project, story: &Story) -> Vec<Alert> {
+    use Severity::{Broken, Warning};
+    checks::check(project, story)
+        .into_iter()
+        .map(|alert| {
+            let (severity, problem) = match alert.kind {
+                // What the interface puts in place of a choice still to be made.
+                AlertKind::Missing(id) if id.ends_with("_unset") => (Warning, Problem::NotChosen),
+                AlertKind::Missing(id) => (Broken, Problem::Missing { id }),
+                AlertKind::Limits => (Warning, Problem::Limits),
+                AlertKind::NoDayCounter => (Broken, Problem::NoDayCounter),
+                AlertKind::Unfinished => (Warning, Problem::Unfinished),
+                AlertKind::NeverSet => (Warning, Problem::NeverSet),
+                AlertKind::NeverChecked => (Warning, Problem::NeverChecked),
+                AlertKind::Unused => (Warning, Problem::Unused),
+                AlertKind::Contradiction => (Broken, Problem::Contradiction),
+                AlertKind::NeverExpires => (Warning, Problem::NeverExpires),
+            };
+            Alert {
+                place: Spot::from(&alert.place),
+                severity,
+                problem,
+                route: None,
+            }
+        })
+        .collect()
+}
+
+/// What trying every route found, on top of the instant alerts.
+#[derive(Debug, Clone)]
+pub struct Routes {
+    pub alerts: Vec<Alert>,
+    pub not_proven: NotProven,
+    paths: Vec<Vec<Action>>,
+}
+
+/// What there were too many routes to be sure about.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotProven {
+    /// There may be more moves that put every ending out of reach.
+    pub soft_locks: bool,
+    /// Things no route has got to yet.
+    pub unreached: Vec<Spot>,
+    /// Lines whose speaker has not been a problem yet.
+    pub speakers: Vec<Spot>,
+}
+
+/// Tries every route, within the limits. `instant` is what [`instant`] said
+/// about the same story.
+pub fn routes(project: &Project, story: &Story, instant: &[Alert], limits: Limits) -> Routes {
+    let report = deep::check(project, story, limits);
+    let has_loose_ends = instant.iter().any(|a| a.problem == Problem::Unfinished);
+    // These are reason enough for something to be out of reach. For a whole
+    // scene, something missing could be about where it leads instead.
+    let explained: HashSet<&Spot> = instant
+        .iter()
+        .filter(|alert| match alert.problem {
+            Problem::Contradiction => true,
+            Problem::Missing { .. } | Problem::NotChosen | Problem::NoDayCounter => {
+                alert.place.block.is_some()
+            }
+            _ => false,
+        })
+        .map(|alert| &alert.place)
+        .collect();
+
+    let mut alerts = Vec::new();
+    let mut paths = Vec::new();
+    for finding in report.findings {
+        let place = Spot::from(&finding.place);
+        let is_unreachable = finding.kind == FindingKind::Unreachable;
+        let is_covered = if is_unreachable {
+            explained.contains(&place)
+        } else {
+            // The link that is not decided has an alert of its own.
+            finding.unfinished && has_loose_ends
+        };
+        if is_covered {
+            continue;
+        }
+        let problem = match finding.kind {
+            FindingKind::SoftLock if finding.path.is_empty() => Problem::NeverEnds,
+            FindingKind::SoftLock => Problem::SoftLock,
+            FindingKind::GhostSpeaker(because) => Problem::GhostSpeaker { because },
+            FindingKind::Unreachable => Problem::Unreachable {
+                unfinished: finding.unfinished,
+            },
+        };
+        let route = (!is_unreachable).then(|| {
+            paths.push(finding.path);
+            paths.len() - 1
+        });
+        alerts.push(Alert {
+            place,
+            severity: if finding.unfinished {
+                Severity::Warning
+            } else {
+                Severity::Broken
+            },
+            problem,
+            route,
+        });
+    }
+    let spots = |places: &[Place]| places.iter().map(Spot::from).collect();
+    Routes {
+        alerts,
+        not_proven: NotProven {
+            soft_locks: report.not_proven.soft_locks,
+            unreached: spots(&report.not_proven.unreachable),
+            speakers: spots(&report.not_proven.speakers),
+        },
+        paths,
+    }
+}
+
+/// The shortest way from a new game to a problem.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Route {
+    pub steps: Vec<RouteStep>,
+    /// How play can end up afterwards.
+    pub after: After,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum RouteStep {
+    /// A new game begins in this scene.
+    Start { scene: String },
+    /// The player picks an option.
+    Pick {
+        scene: String,
+        block: String,
+        option: String,
+    },
+    /// The player walks into a scene from free roam.
+    Enter { scene: String },
+    /// Play leaves a scene. `exit` is the option or branch,
+    /// `<check block>:otherwise`, or `next`. `to` is `None` for free roam, or
+    /// when the link leads nowhere.
+    Out {
+        scene: String,
+        exit: String,
+        to: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum After {
+    /// Play goes on, though not to an ending when that is the problem.
+    GoesOn,
+    /// Every option of a choice is ruled out by its condition.
+    NoOption { scene: String },
+    /// In free roam, with no scene open.
+    NothingOpen,
+    /// A link that leads nowhere, or is not decided.
+    NoDestination { scene: String },
+    /// Scenes that lead to each other without stopping for the player.
+    Loop { scene: String },
+}
+
+/// How many moments to look at for a place where play gets stuck.
+const LOOK_AHEAD: usize = 500;
+
+impl Routes {
+    /// Plays the way to an alert. `project` and `story` must be the ones these
+    /// routes came from.
+    pub fn route(&self, project: &Project, story: &Story, index: usize) -> Option<Route> {
+        let path = self.paths.get(index)?;
+        let id = |scene: usize| story.scene_id(scene).to_string();
+        let mut steps = Vec::new();
+        let out = |steps: &mut Vec<RouteStep>, passed: Passed| {
+            if let Passed::Out { scene, exit, to } = passed {
+                steps.push(RouteStep::Out {
+                    scene: id(scene),
+                    exit: exit_id(project, story.scene_id(scene), exit),
+                    to: match to {
+                        Go::Scene(scene) => Some(id(scene)),
+                        _ => None,
+                    },
+                });
+            }
+        };
+        let mut opening = Vec::new();
+        let mut state = story.start_watched(&mut |passed| out(&mut opening, passed));
+        steps.push(RouteStep::Start {
+            scene: id(story.start?),
+        });
+        steps.append(&mut opening);
+        for &action in path {
+            match (state.at, action) {
+                (At::Block { scene, block }, Action::Pick(option)) => {
+                    let scene_id = story.scene_id(scene);
+                    let source = &project.scenes[scene_id].blocks[block];
+                    steps.push(RouteStep::Pick {
+                        scene: scene_id.to_string(),
+                        block: source.id().to_string(),
+                        option: part_id(source, option),
+                    });
+                }
+                (_, Action::Enter(scene)) => steps.push(RouteStep::Enter { scene: id(scene) }),
+                _ => {}
+            }
+            story.perform(&mut state, action, &mut |passed| out(&mut steps, passed));
+        }
+        Some(Route {
+            steps,
+            after: after(story, state),
+        })
+    }
+}
+
+/// The nearest way that play can get stuck from here.
+fn after(story: &Story, state: State) -> After {
+    let id = |scene: usize| story.scene_id(scene).to_string();
+    let mut seen = HashSet::from([state.clone()]);
+    let mut waiting = VecDeque::from([state]);
+    while let Some(state) = waiting.pop_front() {
+        let actions: Vec<_> = match story.moment(&state) {
+            Moment::Stuck(stuck) => {
+                return match stuck {
+                    Stuck::NoOption { scene, .. } => After::NoOption { scene: id(scene) },
+                    Stuck::NothingOpen | Stuck::NoStart => After::NothingOpen,
+                    Stuck::Undecided { scene, .. } | Stuck::NoDestination { scene, .. } => {
+                        After::NoDestination { scene: id(scene) }
+                    }
+                    Stuck::Loop { scene } => After::Loop { scene: id(scene) },
+                };
+            }
+            Moment::Ended { .. } => vec![],
+            Moment::Line { .. } => vec![Action::Continue],
+            Moment::Choice { options, .. } => options.into_iter().map(Action::Pick).collect(),
+            Moment::Roaming { scenes } => scenes.into_iter().map(Action::Enter).collect(),
+        };
+        for action in actions {
+            let mut next = state.clone();
+            story.perform(&mut next, action, &mut |_| {});
+            if seen.len() < LOOK_AHEAD && seen.insert(next.clone()) {
+                waiting.push_back(next);
+            }
+        }
+    }
+    After::GoesOn
+}
+
+fn exit_id(project: &Project, scene: &SceneId, exit: Exit) -> String {
+    let blocks = &project.scenes[scene].blocks;
+    match exit {
+        Exit::Part { block, part } => part_id(&blocks[block], part),
+        Exit::Otherwise { block } => format!("{}:otherwise", blocks[block].id()),
+        Exit::Next => "next".into(),
+    }
+}
+
+/// The ID of an option or branch.
+fn part_id(block: &Block, part: usize) -> String {
+    match block {
+        Block::Choice { options, .. } => options[part].id.to_string(),
+        Block::Check { branches, .. } => branches[part].id.to_string(),
+        _ => unreachable!("only choices and checks have parts"),
+    }
+}
+
+/// The same story without the author's words, or where scenes are on the map.
+/// Two drafts that agree in this have the same alerts.
+pub fn without_words(mut project: Project) -> Project {
+    let world = &mut project.world;
+    let named = (world
+        .chapters
+        .iter_mut()
+        .map(|x| (&mut x.name, &mut x.notes)))
+    .chain(world.quests.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
+    .chain(world.npcs.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
+    .chain(world.items.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
+    .chain(
+        world
+            .factions
+            .iter_mut()
+            .map(|x| (&mut x.name, &mut x.notes)),
+    )
+    .chain(world.stats.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
+    .chain(world.areas.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
+    .chain(world.flags.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
+    .chain(
+        project
+            .scenes
+            .values_mut()
+            .map(|x| (&mut x.name, &mut x.notes)),
+    );
+    for (name, notes) in named {
+        name.clear();
+        notes.clear();
+    }
+    for stage in world.quests.iter_mut().flat_map(|quest| &mut quest.stages) {
+        stage.name.clear();
+    }
+    for block in project.scenes.values_mut().flat_map(|s| &mut s.blocks) {
+        match block {
+            Block::Dialogue { emotion, text, .. } => {
+                emotion.clear();
+                text.clear();
+            }
+            Block::Choice {
+                prompt, options, ..
+            } => {
+                prompt.clear();
+                options.iter_mut().for_each(|option| option.text.clear());
+            }
+            Block::Trigger { .. } | Block::Check { .. } => {}
+        }
+    }
+    project.settings.name.clear();
+    project.layout = Layout::default();
+    project
+}

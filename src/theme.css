@@ -25,6 +25,8 @@
   /* Dark enough to read as text. */
   --color-warning-ink: #8f5600;
   --color-broken: #d51f2f;
+  --color-warning-tint: #fdf5e8;
+  --color-broken-tint: #fdeff0;
 }
 
 @layer base {
@@ -109,6 +111,78 @@
 
   .react-flow__edge.quest {
     --xy-edge-stroke: var(--color-quest);
+  }
+
+  .react-flow__edge.warning {
+    --xy-edge-stroke: var(--color-warning);
+  }
+
+  .react-flow__edge.broken {
+    --xy-edge-stroke: var(--color-broken);
+  }
+
+  /* The way to a fault. */
+  .react-flow__edge.glow {
+    --xy-edge-stroke-width: 3.5;
+  }
+
+  [data-far] .react-flow__edge.glow {
+    --xy-edge-stroke-width: 7;
+  }
+
+  .react-flow__edge.walk .react-flow__edge-path {
+    stroke-dasharray: 8 7;
+    stroke-linecap: round;
+  }
+
+  .halo {
+    fill: none;
+    stroke: var(--xy-edge-stroke);
+    stroke-width: 14;
+    stroke-linecap: round;
+    animation: glow 1.8s ease-in-out infinite alternate;
+  }
+
+  [data-far] .halo {
+    stroke-width: 26;
+  }
+
+  .react-flow__node.glow {
+    --glow: var(--color-broken);
+  }
+
+  .react-flow__node.glow.warning {
+    --glow: var(--color-warning);
+  }
+
+  .react-flow__node.glow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 3px;
+    box-shadow: 0 0 0 5px var(--glow), 0 0 26px 8px var(--glow);
+    animation: glow 1.8s ease-in-out infinite alternate;
+  }
+
+  [data-far] .react-flow__node.glow::before {
+    box-shadow: 0 0 0 10px var(--glow), 0 0 50px 20px var(--glow);
+  }
+
+  @keyframes glow {
+    from {
+      opacity: 0.2;
+    }
+    to {
+      opacity: 0.45;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .halo,
+    .react-flow__node.glow::before {
+      animation: none;
+      opacity: 0.35;
+    }
   }
 
   .react-flow__edge.selected .react-flow__edge-path {

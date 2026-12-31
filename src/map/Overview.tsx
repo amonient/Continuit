@@ -3,11 +3,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { cardHeight, cardWidth, headHeight, rowHeight, type Position } from "../story/arrange";
 import { exits } from "../story/links";
 import type { Project } from "../story/model";
-import type { Lit } from "./graph";
+import { worst } from "../alerts/alerts";
+import type { Severity } from "../alerts/model";
+import type { Checked, Lit } from "./graph";
+import type { Glow } from "./way";
 
 interface Props {
   project: Project;
   lit: Lit;
+  checked: Checked;
   selected: string | null;
   frame: RefObject<HTMLDivElement | null>;
 }
@@ -16,7 +20,7 @@ interface Props {
  * The whole story from far away, as one picture. Thousands of separate scenes
  * would be too slow to move, and too small to read or link anyway.
  */
-export function Overview({ project, lit, selected, frame }: Props) {
+export function Overview({ project, lit, checked, selected, frame }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useViewport();
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -32,7 +36,12 @@ export function Overview({ project, lit, selected, frame }: Props) {
     return () => observer.disconnect();
   }, []);
 
-  const picture = useMemo(() => sketch(scenes, layout, lit), [scenes, layout, lit]);
+  const picture = useMemo(
+    () => sketch(scenes, layout, lit, checked.byId),
+    [scenes, layout, lit, checked.byId],
+  );
+  const { glow } = checked;
+  const wayThere = useMemo(() => glow && sketchWay(scenes, layout, glow), [scenes, layout, glow]);
 
   useLayoutEffect(() => {
     const element = canvas.current!;
@@ -59,6 +68,18 @@ export function Overview({ project, lit, selected, frame }: Props) {
       pen.fillStyle = color(kind);
       pen.fill(cards);
     }
+    if (wayThere && glow) {
+      pen.lineCap = "round";
+      pen.strokeStyle = pen.fillStyle = color(glow.severity);
+      pen.globalAlpha = 0.25;
+      pen.lineWidth = 9 / view.zoom;
+      pen.stroke(wayThere.lines);
+      pen.stroke(wayThere.cards);
+      pen.globalAlpha = 1;
+      pen.lineWidth = 2.5 / view.zoom;
+      pen.stroke(wayThere.lines);
+      pen.fill(wayThere.cards);
+    }
     const place = selected && layout.scenes[selected];
     if (place && scenes[selected]) {
       const gap = 3 / view.zoom;
@@ -68,7 +89,7 @@ export function Overview({ project, lit, selected, frame }: Props) {
       const tall = cardHeight(scenes[selected]);
       pen.strokeRect(place.x - gap, place.y - gap, cardWidth + gap * 2, tall + gap * 2);
     }
-  }, [picture, view, size, selected, scenes, layout]);
+  }, [picture, wayThere, glow, view, size, selected, scenes, layout]);
 
   // The picture lets the mouse through, so that the map underneath can be moved.
   useEffect(() => {
@@ -120,39 +141,74 @@ export function sceneAt({ scenes, layout }: Project, { x, y }: Position): string
 }
 
 interface Layer {
-  kind: "story" | "quest";
+  kind: "story" | "quest" | Severity;
   dim: boolean;
   links: Path2D;
   cards: Path2D;
 }
 
+const kinds: Layer["kind"][] = ["story", "quest", "warning", "broken"];
+
+/** A line from one of the ways out of a scene to another scene. */
+function drawLine(path: Path2D, from: Position, exit: number, to: Position | undefined) {
+  if (!to) return;
+  const x = from.x + cardWidth;
+  const y = from.y + headHeight + (exit + 0.5) * rowHeight;
+  const endY = to.y + headHeight / 2;
+  const bend = Math.max(60, Math.abs(to.x - x) / 2);
+  path.moveTo(x, y);
+  path.bezierCurveTo(x + bend, y, to.x - bend, endY, to.x, endY);
+}
+
+function sketchWay(scenes: Project["scenes"], layout: Project["layout"], glow: Glow) {
+  const cards = new Path2D();
+  const lines = new Path2D();
+  for (const id of glow.scenes) {
+    const [scene, place] = [scenes[id], layout.scenes[id]];
+    if (!scene || !place) continue;
+    cards.rect(place.x, place.y, cardWidth, cardHeight(scene));
+    exits(scene).forEach((exit, index) => {
+      const { to } = exit;
+      if (glow.links.has(`${id}:${exit.id}`) && typeof to === "object") {
+        drawLine(lines, place, index, layout.scenes[to.scene]);
+      }
+      for (const walk of glow.walks) {
+        if (walk.from === id && walk.exit === exit.id) {
+          drawLine(lines, place, index, layout.scenes[walk.to]);
+        }
+      }
+    });
+  }
+  return { cards, lines };
+}
+
 /** Shapes of the same colour are drawn together, which is much faster. */
-function sketch(scenes: Project["scenes"], layout: Project["layout"], lit: Lit): Layer[] {
+function sketch(
+  scenes: Project["scenes"],
+  layout: Project["layout"],
+  lit: Lit,
+  byId: Checked["byId"],
+): Layer[] {
   const layers: Layer[] = [true, false].flatMap((dim) =>
-    (["story", "quest"] as const).map((kind) => ({
+    kinds.map((kind) => ({
       kind,
       dim,
       links: new Path2D(),
       cards: new Path2D(),
     })),
   );
-  const layer = (isQuest: boolean, isDim: boolean) => layers[(isDim ? 0 : 2) + (isQuest ? 1 : 0)]!;
+  const layer = (kind: Layer["kind"], isDim: boolean) =>
+    layers[(isDim ? 0 : kinds.length) + kinds.indexOf(kind)]!;
   for (const [id, scene] of Object.entries(scenes)) {
     const from = layout.scenes[id];
     if (!from) continue;
-    const isQuest = scene.quest !== undefined;
+    const kind = scene.quest === undefined ? "story" : "quest";
     const isDim = lit !== null && !lit.has(id);
-    layer(isQuest, isDim).cards.rect(from.x, from.y, cardWidth, cardHeight(scene));
+    layer(worst(byId.get(id)) ?? kind, isDim).cards.rect(from.x, from.y, cardWidth, cardHeight(scene));
     exits(scene).forEach(({ to }, index) => {
-      const target = typeof to === "object" && scenes[to.scene] ? layout.scenes[to.scene] : null;
-      if (typeof to !== "object" || !target) return;
-      const { links } = layer(isQuest, isDim || (lit !== null && !lit.has(to.scene)));
-      const x = from.x + cardWidth;
-      const y = from.y + headHeight + (index + 0.5) * rowHeight;
-      const endY = target.y + headHeight / 2;
-      const bend = Math.max(60, Math.abs(target.x - x) / 2);
-      links.moveTo(x, y);
-      links.bezierCurveTo(x + bend, y, target.x - bend, endY, target.x, endY);
+      if (typeof to !== "object" || !scenes[to.scene]) return;
+      const { links } = layer(kind, isDim || (lit !== null && !lit.has(to.scene)));
+      drawLine(links, from, index, layout.scenes[to.scene]);
     });
   }
   return layers;

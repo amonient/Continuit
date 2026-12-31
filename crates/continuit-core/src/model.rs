@@ -335,6 +335,16 @@ pub enum Block {
     },
 }
 
+impl Block {
+    pub fn id(&self) -> &BlockId {
+        let (Self::Dialogue { id, .. }
+        | Self::Choice { id, .. }
+        | Self::Trigger { id, .. }
+        | Self::Check { id, .. }) = self;
+        id
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Speaker {

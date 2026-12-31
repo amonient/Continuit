@@ -8,6 +8,7 @@ pub mod deep;
 pub mod id;
 pub mod model;
 pub mod play;
+pub mod report;
 pub mod store;
 pub mod story;
 

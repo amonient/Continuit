@@ -10,6 +10,7 @@ export const LinkLine = memo(function LinkLine(props: EdgeProps<LinkEdge>) {
   const { data, selected } = props;
   return (
     <>
+      {data?.glows && <path d={path} className="halo" />}
       <BaseEdge path={path} interactionWidth={16} />
       {selected && data && (
         <EdgeLabelRenderer>

@@ -4,7 +4,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { documentDir } from "@tauri-apps/api/path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
+import type { Alert, NotProven, Route } from "./alerts/model";
 import type { Failure } from "./editor/editor";
+import { pack } from "./pack";
 import type { Project } from "./story/model";
 
 export interface Opened {
@@ -21,7 +23,28 @@ export function openProject(path: string): Promise<Opened> {
 }
 
 export function saveProject(path: string, project: Project, overwrite: boolean): Promise<void> {
-  return invoke("save_project", { path, project, overwrite });
+  return invoke("save_project", pack({ path, overwrite }, project));
+}
+
+/** Checks a draft, and stops trying routes for the one before. */
+export function checkStory(project: Project): Promise<{ number: number; alerts: Alert[] }> {
+  return invoke("check_story", pack({}, project));
+}
+
+/** Tries every route through a draft. Gives `null` once there is a newer one. */
+export function checkRoutes(
+  number: number,
+): Promise<{ alerts: Alert[]; notProven: NotProven } | null> {
+  return invoke("check_routes", { number });
+}
+
+/** The way to an alert that `checkRoutes` gave for the same draft. */
+export function alertRoute(number: number, route: number): Promise<Route | null> {
+  return invoke("alert_route", { number, route });
+}
+
+export async function stopChecks(): Promise<void> {
+  return invoke("stop_checks");
 }
 
 export function documentsFolder(): Promise<string> {

@@ -60,6 +60,8 @@ pub(super) struct Met {
     /// Scenes first, then [`Items`].
     pub items: BitSet,
     pub quests_completed: BitSet,
+    /// A link that is not decided yet.
+    pub undecided: bool,
 }
 
 impl Met {
@@ -67,6 +69,7 @@ impl Met {
         Self {
             items: BitSet::new(items.count),
             quests_completed: BitSet::new(story.quests.len()),
+            undecided: false,
         }
     }
 }
@@ -92,7 +95,18 @@ pub(super) struct Ghost {
 pub(super) struct Doom {
     /// `None` when it was never possible at all.
     pub at: Option<DoomedBy>,
+    pub prospects: Prospects,
     pub path: Vec<Action>,
+}
+
+/// What is still possible after a [`Doom`], which says whether finishing the
+/// draft could put it right.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct Prospects {
+    /// Getting to a link that is not decided yet.
+    pub undecided: bool,
+    /// Getting out to free roam.
+    pub roaming: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -195,6 +209,7 @@ impl<'a> Search<'a> {
     fn explore(&mut self, from: u32, waiting: &mut VecDeque<u32>, met: &mut Met) {
         let state = self.unpack(from);
         let story = self.story;
+        met.undecided |= self.is_undecided(from);
         let decisions = self.decisions[from as usize];
         match state.at {
             At::Block { scene, block } => match &story.scenes[scene].steps[block] {
@@ -350,8 +365,12 @@ impl<'a> Search<'a> {
                 words[0] = blocks + 1;
                 return words;
             }
-            At::Stuck(_) => {
+            At::Stuck(Stuck::Undecided { .. }) => {
                 words[0] = blocks + 2;
+                return words;
+            }
+            At::Stuck(_) => {
+                words[0] = blocks + 3;
                 return words;
             }
         };
@@ -372,9 +391,26 @@ impl<'a> Search<'a> {
             Some(block) => match self.items.places.get(block) {
                 Some(&(scene, block)) => At::Block { scene, block },
                 // Which ending or problem no longer matters.
-                None if block == self.items.places.len() => At::Ended { scene: 0 },
-                None => At::Stuck(Stuck::NothingOpen),
+                None => match block - self.items.places.len() {
+                    0 => At::Ended { scene: 0 },
+                    1 => At::Stuck(Stuck::Undecided {
+                        scene: 0,
+                        block: None,
+                    }),
+                    _ => At::Stuck(Stuck::NothingOpen),
+                },
             },
+        }
+    }
+
+    /// Whether play waits here for a link or option that is still to be written.
+    fn is_undecided(&self, state: u32) -> bool {
+        match self.place(state) {
+            At::Stuck(Stuck::Undecided { .. }) => true,
+            At::Block { scene, block } => {
+                matches!(&self.story.scenes[scene].steps[block], Step::Choice(c) if c.is_empty())
+            }
+            _ => false,
         }
     }
 
@@ -419,14 +455,29 @@ impl<'a> Search<'a> {
     /// The moves after which the goal can never be met. When the search is not
     /// complete, only the ones that are certain.
     pub fn dooms(&self, goal: Goal) -> Vec<Doom> {
-        let hopeful = self.can_reach(goal);
+        let reach = Reach::new(self);
+        let hopeful = reach.any(self, |state| match self.place(state) {
+            At::Ended { .. } => true,
+            At::Roaming => goal == Goal::GetOut,
+            _ => false,
+        });
+        if hopeful.iter().all(|&h| h) {
+            return Vec::new();
+        }
+        let undecided = reach.any(self, |state| self.is_undecided(state));
+        let roaming = reach.any(self, |state| self.place(state) == At::Roaming);
+        let prospects = |state: usize| Prospects {
+            undecided: undecided[state],
+            roaming: roaming[state],
+        };
         if !hopeful[0] {
             return vec![Doom {
                 at: None,
+                prospects: prospects(0),
                 path: Vec::new(),
             }];
         }
-        let mut found = indexmap::IndexMap::<DoomedBy, &Edge>::new();
+        let mut found = indexmap::IndexMap::<(DoomedBy, Prospects), &Edge>::new();
         for edge in &self.edges {
             if !hopeful[edge.from as usize] || hopeful[edge.to as usize] {
                 continue;
@@ -440,62 +491,27 @@ impl<'a> Search<'a> {
                 },
                 _ => DoomedBy::Enter(index),
             };
-            let best = found.entry(by).or_insert(edge);
+            let key = (by, prospects(edge.to as usize));
+            let best = found.entry(key).or_insert(edge);
             if self.decisions[edge.from as usize] < self.decisions[best.from as usize] {
                 *best = edge;
             }
         }
         found
             .into_iter()
-            .map(|(by, edge)| {
+            .map(|((by, prospects), edge)| {
                 let mut path = self.play(&self.moves_to(edge.from), |_| false);
                 path.push(match by {
                     DoomedBy::Option { option, .. } => Action::Pick(option),
                     DoomedBy::Enter(scene) => Action::Enter(scene),
                 });
-                Doom { at: Some(by), path }
+                Doom {
+                    at: Some(by),
+                    prospects,
+                    path,
+                }
             })
             .collect()
-    }
-
-    /// Which states can still meet the goal. States that were never explored
-    /// are given the benefit of the doubt.
-    fn can_reach(&self, goal: Goal) -> Vec<bool> {
-        // Sorted by where they lead, so that each state's are together.
-        let mut first = vec![0_usize; self.states.len() + 1];
-        for edge in &self.edges {
-            first[edge.to as usize + 1] += 1;
-        }
-        for i in 1..first.len() {
-            first[i] += first[i - 1];
-        }
-        let mut next = first.clone();
-        let mut led_from = vec![0_u32; self.edges.len()];
-        for edge in &self.edges {
-            let slot = &mut next[edge.to as usize];
-            led_from[*slot] = edge.from;
-            *slot += 1;
-        }
-
-        let mut can: Vec<bool> = (0..self.states.len())
-            .map(|state| {
-                !self.explored[state]
-                    || match self.place(state as u32) {
-                        At::Ended { .. } => true,
-                        At::Roaming => goal == Goal::GetOut,
-                        _ => false,
-                    }
-            })
-            .collect();
-        let mut waiting: Vec<usize> = (0..can.len()).filter(|&state| can[state]).collect();
-        while let Some(state) = waiting.pop() {
-            for &from in &led_from[first[state]..first[state + 1]] {
-                if !std::mem::replace(&mut can[from as usize], true) {
-                    waiting.push(from as usize);
-                }
-            }
-        }
-        can
     }
 
     fn moves_to(&self, mut state: u32) -> Vec<Action> {
@@ -550,6 +566,50 @@ impl<'a> Search<'a> {
     }
 }
 
+/// The moves of a search, sorted by where they lead.
+struct Reach {
+    /// Where each state's moves start in `led_from`.
+    first: Vec<usize>,
+    led_from: Vec<u32>,
+}
+
+impl Reach {
+    fn new(search: &Search) -> Self {
+        let mut first = vec![0_usize; search.states.len() + 1];
+        for edge in &search.edges {
+            first[edge.to as usize + 1] += 1;
+        }
+        for i in 1..first.len() {
+            first[i] += first[i - 1];
+        }
+        let mut next = first.clone();
+        let mut led_from = vec![0_u32; search.edges.len()];
+        for edge in &search.edges {
+            let slot = &mut next[edge.to as usize];
+            led_from[*slot] = edge.from;
+            *slot += 1;
+        }
+        Self { first, led_from }
+    }
+
+    /// Which states can still get to one that `is_goal`. States that were
+    /// never explored are given the benefit of the doubt.
+    fn any(&self, search: &Search, is_goal: impl Fn(u32) -> bool) -> Vec<bool> {
+        let mut can: Vec<bool> = (0..search.states.len())
+            .map(|state| !search.explored[state] || is_goal(state as u32))
+            .collect();
+        let mut waiting: Vec<usize> = (0..can.len()).filter(|&state| can[state]).collect();
+        while let Some(state) = waiting.pop() {
+            for &from in &self.led_from[self.first[state]..self.first[state + 1]] {
+                if !std::mem::replace(&mut can[from as usize], true) {
+                    waiting.push(from as usize);
+                }
+            }
+        }
+        can
+    }
+}
+
 fn met_on_the_way(passed: Passed, items: &Items, met: &mut Met) {
     met.items.insert(match passed {
         Passed::Scene(scene) => scene,
@@ -559,5 +619,6 @@ fn met_on_the_way(passed: Passed, items: &Items, met: &mut Met) {
             block,
             branch,
         } => items.part(scene, block, branch),
+        Passed::Out { .. } => return,
     });
 }

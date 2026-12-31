@@ -22,7 +22,7 @@ pub fn deep_findings(project: &Project) -> Option<Results> {
     let story = Story::new(project);
     let all = play_everything(project, &story)?;
     let mut found = Results::new();
-    soft_locks(project, &all, &mut found);
+    soft_locks(project, &story, &all, &mut found);
     ghosts(project, &story, &all, &mut found);
     unreachable(project, &story, &all, &mut found);
     Some(found)
@@ -34,6 +34,11 @@ fn problem_name(problem: SpeakerProblem) -> &'static str {
         SpeakerProblem::Missing => "missing",
         SpeakerProblem::Elsewhere => "elsewhere",
     }
+}
+
+/// Marks what may only be wrong because a link is not decided yet.
+fn unfinished(unfinished: bool) -> &'static str {
+    if unfinished { " unfinished" } else { "" }
 }
 
 /// Runs the real deep checks, and plays every path to see that it does show
@@ -53,7 +58,7 @@ pub fn deep_checks(project: &Project, limits: Limits) -> (Results, NotProven) {
         let result = match finding.kind {
             FindingKind::SoftLock => {
                 assert!(!can_finish(&story, &state), "softLock {place}");
-                format!("softLock {place}")
+                format!("softLock {place}{}", unfinished(finding.unfinished))
             }
             FindingKind::GhostSpeaker(problem) => {
                 assert_eq!(story.speaker_problem(&state), Some(problem), "{place}");
@@ -65,7 +70,7 @@ pub fn deep_checks(project: &Project, limits: Limits) -> (Results, NotProven) {
             }
             FindingKind::Unreachable => {
                 decisions = None;
-                format!("unreachable {place}")
+                format!("unreachable {place}{}", unfinished(finding.unfinished))
             }
         };
         assert!(results.insert(result, decisions).is_none(), "repeated");
@@ -240,29 +245,62 @@ fn ever_true(project: &Project, id: &SceneBlock, before: &[Branch], when: &Condi
 
 type SceneBlock = (SceneId, usize);
 
-/// The moves that put every ending out of reach.
-fn soft_locks(project: &Project, all: &Playthroughs, found: &mut Results) {
-    let mut can_finish: Vec<bool> = all
-        .moments
-        .iter()
-        .map(|m| matches!(m, Moment::Ended { .. }))
-        .collect();
+/// Which states can get to a moment like this.
+fn can_reach(all: &Playthroughs, is_goal: impl Fn(&Moment) -> bool) -> Vec<bool> {
+    let mut can: Vec<bool> = all.moments.iter().map(is_goal).collect();
     loop {
-        let before = can_finish.iter().filter(|&&c| c).count();
+        let before = can.iter().filter(|&&c| c).count();
         for &(from, to, _) in all.steps.iter().rev() {
-            can_finish[from] |= can_finish[to];
+            can[from] |= can[to];
         }
-        if can_finish.iter().filter(|&&c| c).count() == before {
-            break;
+        if can.iter().filter(|&&c| c).count() == before {
+            return can;
         }
     }
+}
+
+fn is_undecided(project: &Project, story: &Story, moment: &Moment) -> bool {
+    match moment {
+        Moment::Stuck(Stuck::Undecided { .. }) => true,
+        Moment::Stuck(Stuck::NoOption { scene: s, block }) => {
+            let block = &scene(project, story, *s).blocks[*block];
+            matches!(block, Block::Choice { options, .. } if options.is_empty())
+        }
+        _ => false,
+    }
+}
+
+/// The moves that put every ending out of reach.
+fn soft_locks(project: &Project, story: &Story, all: &Playthroughs, found: &mut Results) {
+    let can_finish = can_reach(all, |m| matches!(m, Moment::Ended { .. }));
+    let can_roam = can_reach(all, |m| {
+        matches!(
+            m,
+            Moment::Roaming { .. } | Moment::Stuck(Stuck::NothingOpen)
+        )
+    });
+    let to_decide = can_reach(all, |m| is_undecided(project, story, m));
+    let is_unfinished = |state: usize| to_decide[state] || (can_roam[state] && to_decide[0]);
+
     if !can_finish[0] {
         let start = project.settings.start.as_ref().unwrap();
-        found.insert(format!("softLock {start}"), Some(0));
+        let result = format!("softLock {start}{}", unfinished(is_unfinished(0)));
+        found.insert(result, Some(0));
     }
+    let mut maybe = Results::new();
     for (from, to, id) in &all.steps {
         if can_finish[*from] && !can_finish[*to] {
-            fewest(found, format!("softLock {id}"), all.decisions[*from] + 1);
+            let into = if is_unfinished(*to) {
+                &mut maybe
+            } else {
+                &mut *found
+            };
+            fewest(into, format!("softLock {id}"), all.decisions[*from] + 1);
+        }
+    }
+    for (result, decisions) in maybe {
+        if !found.contains_key(&result) {
+            found.insert(format!("{result} unfinished"), decisions);
         }
     }
 }
@@ -283,6 +321,8 @@ fn ghosts(project: &Project, story: &Story, all: &Playthroughs, found: &mut Resu
 /// What no playthrough ever gets to. The contents of a scene are only listed
 /// when the scene itself can be reached.
 fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut Results) {
+    let to_decide = all.moments.iter().any(|m| is_undecided(project, story, m));
+    let mark = unfinished(to_decide);
     let ever = |subject: Subject, value: i32| {
         let variable = story.variable(&subject).unwrap();
         all.states.iter().any(|s| s.value(variable) == value)
@@ -297,7 +337,8 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
             }
             Moment::Choice { scene: s, .. }
             | Moment::Stuck(
-                Stuck::NoDestination { scene: s, .. }
+                Stuck::Undecided { scene: s, .. }
+                | Stuck::NoDestination { scene: s, .. }
                 | Stuck::NoOption { scene: s, .. }
                 | Stuck::Loop { scene: s },
             ) => {
@@ -310,19 +351,19 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
 
     for (index, (id, scene)) in project.scenes.iter().enumerate() {
         if !stopped_in.contains(&index) && !ever(Subject::ScenePlayed(id.clone()), 1) {
-            found.insert(format!("unreachable {id}"), None);
+            found.insert(format!("unreachable {id}{mark}"), None);
             continue;
         }
         for (position, block) in scene.blocks.iter().enumerate() {
             let here = (id.clone(), position);
             match block {
                 Block::Dialogue { id, .. } if !lines_and_options.contains(id.as_str()) => {
-                    found.insert(format!("unreachable {id}"), None);
+                    found.insert(format!("unreachable {id}{mark}"), None);
                 }
                 Block::Choice { options, .. } => {
                     for option in options {
                         if !lines_and_options.contains(option.id.as_str()) {
-                            found.insert(format!("unreachable {}", option.id), None);
+                            found.insert(format!("unreachable {}{mark}", option.id), None);
                         }
                     }
                 }
@@ -334,12 +375,12 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
                         when.as_ref().unwrap_or(&Condition::All { of: vec![] }),
                     ) =>
                 {
-                    found.insert(format!("unreachable {id}"), None);
+                    found.insert(format!("unreachable {id}{mark}"), None);
                 }
                 Block::Check { branches, .. } => {
                     for (i, branch) in branches.iter().enumerate() {
                         if !ever_true(project, &here, &branches[..i], &branch.when) {
-                            found.insert(format!("unreachable {}", branch.id), None);
+                            found.insert(format!("unreachable {}{mark}", branch.id), None);
                         }
                     }
                 }
@@ -350,7 +391,7 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
     let completed = quest_status_value(QuestStatus::Completed);
     for quest in &project.world.quests {
         if !ever(Subject::QuestStatus(quest.id.clone()), completed) {
-            found.insert(format!("unreachable {}", quest.id), None);
+            found.insert(format!("unreachable {}{mark}", quest.id), None);
         }
     }
 }

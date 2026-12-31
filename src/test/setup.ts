@@ -12,6 +12,8 @@ globalThis.DOMMatrixReadOnly ??= class {
   m22 = 1;
 } as unknown as typeof DOMMatrixReadOnly;
 
+globalThis.CSS ??= { escape: (text: string) => text } as typeof CSS;
+
 afterEach(() => {
   cleanup();
   clearMocks();

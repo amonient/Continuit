@@ -1,4 +1,7 @@
-import { useEditor, type SaveState } from "../editor/editor";
+import { AlertIcon } from "../alerts/AlertIcon";
+import { hasStartScene } from "../alerts/AlertList";
+import { useAlerts, type AlertState } from "../alerts/alerts";
+import { editor, useEditor, type SaveState } from "../editor/editor";
 import { save } from "../editor/session";
 import type { EngineStatus } from "../engine";
 
@@ -14,6 +17,7 @@ export function StatusBar({ engine }: { engine: EngineStatus }) {
             {scenes === 1 ? "scene" : "scenes"}
           </span>
           <SaveStatus save={saving} />
+          <AlertStatus />
         </>
       )}
       <span role="status" className="ml-auto shrink-0">
@@ -21,6 +25,65 @@ export function StatusBar({ engine }: { engine: EngineStatus }) {
       </span>
     </footer>
   );
+}
+
+/** What the checks found, in short. Opens the whole list. */
+function AlertStatus() {
+  const alerts = useAlerts((s) => s.alerts);
+  const status = useAlerts((s) => s.status);
+  const isProven = useAlerts(
+    ({ notProven: { softLocks, unreached, speakers } }) =>
+      !softLocks && unreached.length === 0 && speakers.length === 0,
+  );
+  const hasStart = useEditor(hasStartScene);
+  const isOpen = useEditor((s) => s.selection?.kind === "alerts");
+  const broken = alerts.filter((a) => a.severity === "broken").length;
+  const warnings = alerts.length - broken;
+  const summary = summarise(status, { hasStart, isProven, isClean: alerts.length === 0 });
+  if (status === "waiting" && alerts.length === 0) return null;
+  return (
+    <button
+      type="button"
+      aria-pressed={isOpen}
+      title="Show everything the checks found"
+      className="-mx-2 flex h-7 shrink-0 items-center gap-3 rounded-[3px] px-2 hover:bg-field aria-pressed:bg-field"
+      onClick={() => editor.select({ kind: "alerts" })}
+    >
+      {broken > 0 && (
+        <span className="flex items-center gap-1.5">
+          <AlertIcon kind="broken" />
+          <span>
+            <b className="font-semibold text-ink">{broken.toLocaleString()}</b> broken
+          </span>
+        </span>
+      )}
+      {warnings > 0 && (
+        <span className="flex items-center gap-1.5">
+          <AlertIcon kind="warning" />
+          <span>
+            <b className="font-semibold text-ink">{warnings.toLocaleString()}</b> worth a look
+          </span>
+        </span>
+      )}
+      {summary && (
+        <span className="flex items-center gap-1.5">
+          {summary === "Not proven" && <AlertIcon kind="unproven" />}
+          {summary}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function summarise(
+  status: AlertState["status"],
+  story: { hasStart: boolean; isProven: boolean; isClean: boolean },
+): string {
+  if (status === "unavailable") return "Checks have stopped";
+  if (!story.hasStart) return "No start scene";
+  if (status === "checking") return "Checking…";
+  if (!story.isProven) return "Not proven";
+  return story.isClean ? "No faults found" : "";
 }
 
 function SaveStatus({ save: { state, ...rest } }: { save: SaveState }) {

@@ -1,13 +1,15 @@
 //! Commands that let the interface create, open and save projects.
 
+use crate::packed::unpack;
 use continuit_core::id::SceneId;
 use continuit_core::model::{Project, Scene};
 use continuit_core::store::{Store, StoreError};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use tauri::State;
+use tauri::ipc::Request;
 
 /// The project the window has open.
 #[derive(Default)]
@@ -108,16 +110,19 @@ pub fn open_project(open: State<OpenProject>, path: PathBuf) -> Result<Opened, F
     Ok(Opened { path, project })
 }
 
-/// `path` is the project the interface believes is open. Checking it means one
-/// project can never be written into the folder of another.
-#[tauri::command(async)]
-pub fn save_project(
-    open: State<OpenProject>,
+#[derive(Deserialize)]
+struct Save {
+    /// The project the interface believes is open. Checking it means one
+    /// project can never be written into the folder of another.
     path: PathBuf,
     project: Project,
     overwrite: bool,
-) -> Result<(), Failure> {
-    open.save(&path, &project, overwrite)
+}
+
+#[tauri::command(async)]
+pub fn save_project(open: State<OpenProject>, request: Request) -> Result<(), Failure> {
+    let save: Save = unpack(&request).map_err(Failure::new)?;
+    open.save(&save.path, &save.project, save.overwrite)
 }
 
 impl OpenProject {

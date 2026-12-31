@@ -1,8 +1,9 @@
 # Continuit
 
 A local desktop app for writing branching game stories, with automatic
-continuity checks. Early development: you can write a whole story in the editor
-and see it on a map. Live alerts and export are still to come.
+continuity checks. Early development: you can write a whole story, see it on a
+map, and be told about faults as you write. The simulator and export are still
+to come.
 
 ## Run it
 
@@ -54,6 +55,21 @@ Projects are folders of plain JSON. See [the story format](docs/story-format.md)
 - Ctrl+F searches names and script. Enter goes to the next scene found.
 - Far out, the story is drawn as one picture. Point at a scene for its name,
   click to open it, or double-click to zoom in on it.
+
+## Alerts
+
+The story is checked in the background after every change. Click the counts at
+the bottom of the window for the whole list.
+
+- **Broken** (red): players would run into it, such as a dead end, a speaker who
+  is dead by then, or a scene no route gets to.
+- **Worth a look** (amber): unfinished or left over, such as a link still to be
+  decided or a flag that nothing checks.
+- **Not proven** (grey): there are too many routes to try them all.
+
+Click an alert to open what it is about. If there is a way to run into it, the
+shortest one glows on the map and is listed step by step. It goes away once the
+fault is fixed. A dashed line is a walk through free roam.
 
 ## Licence
 

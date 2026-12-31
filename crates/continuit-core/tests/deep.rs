@@ -297,13 +297,18 @@ fn running_out_of_time_never_leads_to_a_false_claim() {
         for states in [0, 1, 3, 10, 40] {
             // This also plays the path to every soft-lock and ghost.
             let (found, open) = deep_checks(project, at_most(states));
+            // It may still doubt what a full search is sure is broken, but
+            // not the other way round.
+            let doubted = |result: &str| format!("{result} unfinished");
+            let is_known = |e: &str| found.contains_key(e) || found.contains_key(&doubted(e));
             for (result, decisions) in &found {
                 if !result.starts_with("softLock") {
-                    let fewest = expected.get(result);
+                    let sure = result.trim_end_matches(" unfinished");
+                    let fewest = expected.get(result).or_else(|| expected.get(sure));
                     assert!(fewest.is_some_and(|f| f <= decisions), "{seed}: {result}");
                 }
             }
-            for result in expected.keys().filter(|e| !found.contains_key(*e)) {
+            for result in expected.keys().filter(|e| !is_known(e)) {
                 let mut words = result.split(' ');
                 let (kind, id) = (words.next().unwrap(), words.next().unwrap());
                 let is_open = match kind {

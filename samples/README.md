@@ -37,6 +37,9 @@ project folder.
 The last three need playthroughs, so they come from the deep checks. The rest
 are instant.
 
+A `softLock` or `unreachable` ends in `unfinished` when play can still get to a
+link that is not decided yet, since deciding it could put things right.
+
 Each `ghostSpeaker` and `softLock` comes with the moves that show it. How the
 deep checks work is described in [`docs/deep-checks.md`](../docs/deep-checks.md).
 

@@ -125,6 +125,9 @@ pub(crate) enum Change {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Go {
+    /// Not decided yet.
+    Undecided,
+    /// To a scene that does not exist.
     Nowhere,
     Scene(usize),
     Continue,
@@ -319,7 +322,7 @@ impl<'a> Compiler<'a> {
                 repeatable: scene.repeatable,
             });
             let next = match &scene.next {
-                Next::Unset => Go::Nowhere,
+                Next::Unset => Go::Undecided,
                 Next::Scene(id) => self.link(id),
                 Next::Leave => Go::Leave,
                 Next::Ending => Go::Ending,
@@ -533,7 +536,7 @@ impl<'a> Compiler<'a> {
 
     fn destination(&mut self, to: &Destination) -> Go {
         match to {
-            Destination::Unset => Go::Nowhere,
+            Destination::Unset => Go::Undecided,
             Destination::Scene(id) => self.link(id),
             Destination::Continue => Go::Continue,
             Destination::Leave => Go::Leave,

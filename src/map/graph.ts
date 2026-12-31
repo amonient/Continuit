@@ -1,20 +1,32 @@
 import { Position as Side, type Edge, type Node } from "@xyflow/react";
 import { cardHeight, cardWidth, headHeight, rowHeight } from "../story/arrange";
+import type { Alert } from "../alerts/model";
 import { exits } from "../story/links";
 import type { Project, Scene } from "../story/model";
+import { worst } from "../alerts/alerts";
+import type { Glow } from "./way";
 
 export interface SceneData extends Record<string, unknown> {
   scene: Scene;
   isStart: boolean;
   /** Why the scene is pointed out, if it is. */
   note: string;
+  alerts: readonly Alert[] | undefined;
+  isUnproven: boolean;
 }
 
 export type SceneNode = Node<SceneData, "scene">;
-export type LinkEdge = Edge<{ scene: string; exit: string }, "link">;
+export type LinkEdge = Edge<{ scene: string; exit: string; glows: boolean }, "link">;
 
 /** The scenes pointed out, with why. `null` when nothing is. */
 export type Lit = ReadonlyMap<string, string> | null;
+
+/** What the checks say about the scenes on the map. */
+export interface Checked {
+  byId: ReadonlyMap<string, readonly Alert[]>;
+  unproven: ReadonlySet<string>;
+  glow: Glow | null;
+}
 
 const portSize = 12;
 
@@ -22,19 +34,32 @@ const portSize = 12;
  * Draws the project's scenes. Whatever has not changed is taken from the last
  * drawing, so that only the rest has to be drawn again.
  */
-export function drawScenes(project: Project, lit: Lit, last: SceneNode[]): SceneNode[] {
+export function drawScenes(
+  project: Project,
+  lit: Lit,
+  { byId, unproven, glow }: Checked,
+  last: SceneNode[],
+): SceneNode[] {
   const before = new Map(last.map((node) => [node.id, node]));
   return Object.entries(project.scenes).map(([id, scene]) => {
     const old = before.get(id);
     const position = project.layout.scenes[id] ?? { x: 0, y: 0 };
     const isStart = project.settings.start === id;
     const note = lit?.get(id) ?? "";
-    const className = lit && !lit.has(id) ? "dim" : "";
+    const alerts = byId.get(id);
+    const isUnproven = unproven.has(id);
+    const className = glow?.scenes.has(id)
+      ? `glow ${glow.severity}`
+      : lit && !lit.has(id)
+        ? "dim"
+        : "";
     if (
       old &&
       old.data.scene === scene &&
       old.data.isStart === isStart &&
       old.data.note === note &&
+      old.data.alerts === alerts &&
+      old.data.isUnproven === isUnproven &&
       old.className === className &&
       old.position.x === position.x &&
       old.position.y === position.y
@@ -46,7 +71,7 @@ export function drawScenes(project: Project, lit: Lit, last: SceneNode[]): Scene
       type: "scene",
       position,
       className,
-      data: { scene, isStart, note },
+      data: { scene, isStart, note, alerts, isUnproven },
       selected: old?.selected ?? false,
       // Scenes are deleted in the inspector, which shows what that breaks.
       deletable: false,
@@ -73,16 +98,21 @@ function port(type: "source" | "target", id: string | null, x: number, middle: n
 export function drawLinks(
   scenes: Project["scenes"],
   lit: Lit,
+  { byId, glow }: Checked,
   selected: string | null,
   last: ReadonlyMap<string, LinkEdge>,
 ): Map<string, LinkEdge> {
   const links = new Map<string, LinkEdge>();
   for (const [source, scene] of Object.entries(scenes)) {
+    const alerts = byId.get(source);
     for (const { id: exit, to } of exits(scene)) {
       if (typeof to !== "object" || !scenes[to.scene]) continue;
       const id = `${source}:${exit}`;
       const isDim = lit && !(lit.has(source) && lit.has(to.scene));
-      const className = `${scene.quest ? "quest" : ""} ${isDim ? "dim" : ""}`;
+      const mark = worst(alerts?.filter((alert) => alert.place.part === exit));
+      const className = glow?.links.has(id)
+        ? `glow ${glow.severity}`
+        : [scene.quest && "quest", mark, isDim && "dim"].filter(Boolean).join(" ");
       const ariaLabel = `Link from ${scene.name} to ${scenes[to.scene]!.name}`;
       const old = last.get(id);
       const isSelected = id === selected;
@@ -105,7 +135,7 @@ export function drawLinks(
               className,
               ariaLabel,
               selected: isSelected,
-              data: { scene: source, exit },
+              data: { scene: source, exit, glows: glow?.links.has(id) ?? false },
             },
       );
     }

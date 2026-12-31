@@ -1,4 +1,6 @@
 import { memo, useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import { AlertIcon } from "../alerts/AlertIcon";
+import { useAlerts, worst } from "../alerts/alerts";
 import { editor, useEditor, useProject, type Selection } from "../editor/editor";
 import { addEntity, addScene, kindNames, type WorldKind } from "../story/create";
 import { byName } from "../story/uses";
@@ -180,6 +182,12 @@ interface SectionProps {
 }
 
 function SectionList({ section, open, onToggle, children }: SectionProps) {
+  // Open sections show their alerts on the rows.
+  const mark = useAlerts((s) => {
+    if (open) return null;
+    const marks = section.rows.map((row) => worst(s.byId.get(row.id)));
+    return marks.find((m) => m === "broken") ?? marks.find((m) => m !== null) ?? null;
+  });
   return (
     <section>
       <h2>
@@ -191,6 +199,7 @@ function SectionList({ section, open, onToggle, children }: SectionProps) {
         >
           <Icon name={open ? "down" : "right"} />
           <span className="flex-1">{section.label}</span>
+          {mark && <AlertIcon kind={mark} label="Has alerts" className="size-3.5" />}
           <span className="text-[15px] font-normal text-muted">{section.count}</span>
         </button>
       </h2>
@@ -202,6 +211,7 @@ function SectionList({ section, open, onToggle, children }: SectionProps) {
 const RowButton = memo(function RowButton(props: Row & { selected: boolean }) {
   const { kind, id, name, indented, selected } = props;
   const isGroup = kind === "chapters" || kind === "quests";
+  const mark = useAlerts((s) => worst(s.byId.get(id)));
   return (
     <button
       type="button"
@@ -209,9 +219,14 @@ const RowButton = memo(function RowButton(props: Row & { selected: boolean }) {
       data-kind={kind}
       title={name}
       onClick={() => editor.select({ kind, id })}
-      className={`block h-8 w-full truncate pr-3 text-left -outline-offset-2 hover:bg-field aria-[current=true]:bg-navy aria-[current=true]:text-white ${indented ? "pl-12" : "pl-8"} ${isGroup ? "font-medium" : ""}`}
+      className={`flex h-8 w-full items-center gap-1.5 pr-4 text-left -outline-offset-2 hover:bg-field aria-[current=true]:bg-navy aria-[current=true]:text-white ${indented ? "pl-12" : "pl-8"} ${isGroup ? "font-medium" : ""}`}
     >
-      {name || "Untitled"}
+      <span className="min-w-0 flex-1 truncate">{name || "Untitled"}</span>
+      {mark && (
+        <span className={selected ? "rounded-full bg-white p-0.5" : ""}>
+          <AlertIcon kind={mark} className="size-3.5" />
+        </span>
+      )}
     </button>
   );
 });

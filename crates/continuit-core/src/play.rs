@@ -6,6 +6,7 @@
 
 use crate::model::{NpcStatus, QuestStatus};
 use crate::story::*;
+use serde::Serialize;
 
 /// How many blocks may run without the player doing anything. Reaching this
 /// means scenes are linked in a circle with nothing to stop on.
@@ -57,8 +58,10 @@ pub enum Moment {
 pub enum Stuck {
     /// The project has no start scene, or it does not exist.
     NoStart,
-    /// A link was never decided or leads to a missing scene. `block` is `None`
-    /// when it is what follows the scene's last block.
+    /// A link was never decided. `block` is `None` when it is what follows the
+    /// scene's last block.
+    Undecided { scene: usize, block: Option<usize> },
+    /// A link leads to a missing scene. `block` is as above.
     NoDestination { scene: usize, block: Option<usize> },
     /// Every option in a choice is ruled out by its condition.
     NoOption { scene: usize, block: usize },
@@ -91,6 +94,23 @@ pub(crate) enum Passed {
         block: usize,
         branch: usize,
     },
+    /// A link was followed out of a scene.
+    Out {
+        scene: usize,
+        exit: Exit,
+        to: Go,
+    },
+}
+
+/// A way out of a scene.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Exit {
+    /// An option or branch.
+    Part { block: usize, part: usize },
+    /// What a check does when no branch holds.
+    Otherwise { block: usize },
+    /// What follows the last block.
+    Next,
 }
 
 /// The action is not possible at this moment.
@@ -98,7 +118,8 @@ pub(crate) enum Passed {
 pub struct NotPossible;
 
 /// Why the speaker of a line should not be able to say it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum SpeakerProblem {
     Dead,
     Missing,
@@ -202,7 +223,11 @@ impl Story {
                     unreachable!("only choices have options");
                 };
                 self.apply(&choices[option].changes, state);
-                self.go(choices[option].to, scene, Some(block), state);
+                let exit = Exit::Part {
+                    block,
+                    part: option,
+                };
+                self.go(choices[option].to, scene, exit, state, passed);
             }
             (At::Roaming, Action::Enter(scene)) => state.at = At::Block { scene, block: 0 },
             (at, action) => unreachable!("{action:?} at {at:?}"),
@@ -243,22 +268,23 @@ impl Story {
             };
             passed(Passed::Scene(scene));
             let Some(step) = self.scenes[scene].steps.get(block) else {
-                self.go(self.scenes[scene].next, scene, None, state);
+                self.go(self.scenes[scene].next, scene, Exit::Next, state, passed);
                 continue;
             };
-            let to = match step {
+            let on = Exit::Otherwise { block };
+            let (to, exit) = match step {
                 Step::Line { when, .. } if holds_or_none(when, state) => {
                     passed(Passed::Step { scene, block });
                     return;
                 }
                 Step::Choice(_) => return,
-                Step::Line { .. } => Go::Continue,
+                Step::Line { .. } => (Go::Continue, on),
                 Step::Trigger { when, changes } => {
                     if holds_or_none(when, state) {
                         passed(Passed::Step { scene, block });
                         self.apply(changes, state);
                     }
-                    Go::Continue
+                    (Go::Continue, on)
                 }
                 Step::Check {
                     branches,
@@ -270,12 +296,13 @@ impl Story {
                             block,
                             branch,
                         });
-                        branches[branch].1
+                        let part = branch;
+                        (branches[branch].1, Exit::Part { block, part })
                     }
-                    None => *otherwise,
+                    None => (*otherwise, on),
                 },
             };
-            self.go(to, scene, Some(block), state);
+            self.go(to, scene, exit, state, passed);
         }
         if let At::Block { scene, .. } = state.at {
             state.at = At::Stuck(Stuck::Loop { scene });
@@ -283,11 +310,29 @@ impl Story {
     }
 
     /// Follows a link out of a block, or out of the end of a scene.
-    fn go(&self, to: Go, scene: usize, block: Option<usize>, state: &mut State) {
+    fn go(
+        &self,
+        to: Go,
+        scene: usize,
+        exit: Exit,
+        state: &mut State,
+        passed: &mut impl FnMut(Passed),
+    ) {
+        let block = match exit {
+            Exit::Part { block, .. } | Exit::Otherwise { block } => Some(block),
+            Exit::Next => None,
+        };
+        if !matches!(to, Go::Continue) {
+            passed(Passed::Out { scene, exit, to });
+        }
         let at = match to {
             Go::Continue => {
                 let block = block.map_or(0, |block| block + 1);
                 state.at = At::Block { scene, block };
+                return;
+            }
+            Go::Undecided => {
+                state.at = At::Stuck(Stuck::Undecided { scene, block });
                 return;
             }
             Go::Nowhere => {

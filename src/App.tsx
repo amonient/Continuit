@@ -1,4 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
+import { startChecks } from "./alerts/alerts";
 import { Inspector } from "./components/Inspector";
 import { MapPane } from "./components/MapPane";
 import { SaveDialogs } from "./components/SaveDialogs";
@@ -14,6 +15,7 @@ export function App() {
   const engine = useEngineStatus();
   const path = useEditor((s) => (s.project ? s.path : null));
   useEffect(startAutosave, []);
+  useEffect(startChecks, []);
   useEffect(() => {
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);

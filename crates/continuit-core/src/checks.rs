@@ -307,7 +307,7 @@ const EFFORT: usize = 10_000;
 ///
 /// Says yes when it cannot tell: when the condition mentions something missing,
 /// which has its own alert, or is too tangled to settle quickly.
-fn possible(condition: &Cond, story: &Story) -> bool {
+pub(crate) fn possible(condition: &Cond, story: &Story) -> bool {
     // A comparison only changes its answer next to the number it mentions, so
     // these few values stand in for the whole range.
     let mut candidates: BTreeMap<Var, BTreeSet<i32>> = BTreeMap::new();

@@ -371,7 +371,7 @@ fn every_way_of_getting_stuck_is_named() {
     let never = json!({"type": "flag", "flag": "flg_x", "is": true});
     assert_eq!(
         stuck(json!({"scn_a": {"name": ""}})),
-        Stuck::NoDestination {
+        Stuck::Undecided {
             scene: 0,
             block: None
         }
@@ -379,7 +379,7 @@ fn every_way_of_getting_stuck_is_named() {
     assert_eq!(
         stuck(json!({"scn_a": {"name": "", "blocks": [
             {"type": "check", "id": "blk_1", "branches": []}]}})),
-        Stuck::NoDestination {
+        Stuck::Undecided {
             scene: 0,
             block: Some(0)
         }

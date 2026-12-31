@@ -1,9 +1,12 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, render } from "@testing-library/react";
 import { beforeEach } from "vitest";
+import type { Alert, NotProven, Route } from "../alerts/model";
 import { App } from "../App";
 import { editor } from "../editor/editor";
 import type { Project } from "../story/model";
+
+const proven: NotProven = { softLocks: false, unreached: [], speakers: [] };
 
 /** Stands in for the desktop app. */
 export const desktop = {
@@ -11,6 +14,11 @@ export const desktop = {
   /** What saving fails with, unless it overwrites. */
   failure: null as object | null,
   disk: null as Project | null,
+  /** What the checks find. */
+  instant: [] as Alert[],
+  tried: { alerts: [] as Alert[], notProven: proven },
+  route: null as Route | null,
+  checks: [] as Project[],
 };
 
 export const blank: Project = {
@@ -41,8 +49,16 @@ beforeEach(() => {
   desktop.saves = [];
   desktop.failure = null;
   desktop.disk = null;
+  desktop.instant = [];
+  desktop.tried = { alerts: [], notProven: proven };
+  desktop.route = null;
+  desktop.checks = [];
   mockIPC((command, payload) => {
-    const args = payload as { path: string; project: Project; overwrite: boolean; name: string };
+    // Whole projects come as bytes.
+    const sent: unknown = ArrayBuffer.isView(payload)
+      ? JSON.parse(new TextDecoder().decode(payload))
+      : payload;
+    const args = sent as { path: string; project: Project; overwrite: boolean; name: string };
     switch (command) {
       case "engine_info":
         return { version: "9.9.9" };
@@ -59,6 +75,15 @@ beforeEach(() => {
       case "save_project":
         if (desktop.failure && !args.overwrite) throw desktop.failure;
         desktop.saves.push(args);
+        return null;
+      case "check_story":
+        desktop.checks.push(args.project);
+        return { number: desktop.checks.length, alerts: desktop.instant };
+      case "check_routes":
+        return desktop.tried;
+      case "alert_route":
+        return desktop.route;
+      case "stop_checks":
         return null;
       default:
         throw new Error(`Unexpected command: ${command}`);

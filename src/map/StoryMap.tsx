@@ -21,6 +21,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { AlertIcon } from "../alerts/AlertIcon";
+import { hideWay, keyOf, useAlerts } from "../alerts/alerts";
 import { Icon } from "../components/fields";
 import { editor, useEditor } from "../editor/editor";
 import { arrange, cardHeight, cardWidth, type Position } from "../story/arrange";
@@ -33,6 +35,7 @@ import { drawLinks, drawScenes, type LinkEdge, type SceneNode } from "./graph";
 import { LinkLine } from "./LinkLine";
 import { Overview, sceneAt } from "./Overview";
 import { SceneCard } from "./SceneCard";
+import { drawWalks, glowOf } from "./way";
 
 const nodeTypes = { scene: SceneCard };
 const edgeTypes = { link: LinkLine };
@@ -72,16 +75,32 @@ function Map({ viewport, children }: Props) {
   const [search, setSearch] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
   const wanted = useDeferredValue(search.trim());
+  const byId = useAlerts((s) => s.byId);
+  const unproven = useAlerts((s) => s.unproven);
+  const way = useAlerts((s) => s.way);
+  // Searching takes over the map until it is done.
+  const glow = useMemo(
+    () => (way?.route && !wanted ? glowOf(way.route, way.alert.severity) : null),
+    [way, wanted],
+  );
+  const checked = useMemo(() => ({ byId, unproven, glow }), [byId, unproven, glow]);
   // Kept while its contents stay the same, so that typing does not redraw the map.
   const lit = useSteady(
     useMemo(() => {
       if (wanted) return searchScenes(project, wanted);
+      if (glow) {
+        const there = [...glow.scenes].filter((id) => project.scenes[id]);
+        return new globalThis.Map(there.map((id) => [id, ""]));
+      }
       return highlight && scenesUsing(project, highlight.id);
-    }, [project, wanted, highlight]),
+    }, [project, wanted, glow, highlight]),
   );
 
-  const [nodes, setNodes] = useState(() => drawScenes(project, lit, []));
-  useEffect(() => setNodes((last) => drawScenes(project, lit, last)), [project, lit]);
+  const [nodes, setNodes] = useState(() => drawScenes(project, lit, checked, []));
+  useEffect(
+    () => setNodes((last) => drawScenes(project, lit, checked, last)),
+    [project, lit, checked],
+  );
   useEffect(() => {
     setNodes((last) =>
       last.map((node) => {
@@ -94,10 +113,17 @@ function Map({ viewport, children }: Props) {
   const [selectedLink, setSelectedLink] = useState<string | null>(null);
   const [drawn, setDrawn] = useState(() => new globalThis.Map<string, LinkEdge>());
   useEffect(
-    () => setDrawn((last) => drawLinks(project.scenes, lit, selectedLink, last)),
-    [project.scenes, lit, selectedLink],
+    () => setDrawn((last) => drawLinks(project.scenes, lit, checked, selectedLink, last)),
+    [project.scenes, lit, checked, selectedLink],
   );
-  const edges = useMemo(() => [...drawn.values()], [drawn]);
+  const edges = useMemo(() => {
+    const links = [...drawn.values()];
+    if (!glow) return links;
+    // What glows goes on top.
+    const isLit = (link: LinkEdge) => glow.links.has(link.id);
+    const walks = drawWalks(glow).filter((w) => project.scenes[w.source] && project.scenes[w.target]);
+    return [...links.filter((l) => !isLit(l)), ...links.filter(isLit), ...walks];
+  }, [drawn, glow, project.scenes]);
 
   const flow = useReactFlow<SceneNode, LinkEdge>();
   const frame = useRef<HTMLDivElement>(null);
@@ -160,6 +186,12 @@ function Map({ viewport, children }: Props) {
       reveal([...scenesUsing(editor.state.project!, highlight.id).keys()]);
     }
   }, [highlight]);
+  useEffect(() => {
+    if (!isReady.current || !glow) return;
+    const { scenes } = editor.state.project!;
+    reveal([...glow.scenes].filter((id) => scenes[id]));
+    // Only when another way is shown, not each time the story is checked again.
+  }, [way && glow ? keyOf(way.alert) : null]);
 
   function onInit() {
     // This comes a moment late, when the map may be gone already.
@@ -257,6 +289,7 @@ function Map({ viewport, children }: Props) {
     if (id) return editor.select({ kind: "scenes", id });
     editor.select(null);
     editor.clearHighlight();
+    hideWay();
   }
 
   function onDoubleClick(event: ReactMouseEvent) {
@@ -278,9 +311,9 @@ function Map({ viewport, children }: Props) {
   function step(by: 1 | -1) {
     const { layout } = editor.state.project!;
     const place = (id: string) => layout.scenes[id]!;
-    const ids = [...(lit?.keys() ?? [])].sort(
-      (a, b) => place(a).x - place(b).x || place(a).y - place(b).y,
-    );
+    const ids = [...(lit?.keys() ?? [])];
+    // A way already has an order.
+    if (!glow) ids.sort((a, b) => place(a).x - place(b).x || place(a).y - place(b).y);
     if (ids.length === 0) return;
     const at = selectedId ? ids.indexOf(selectedId) : -1;
     const next = at < 0 ? (by > 0 ? 0 : ids.length - 1) : (at + by + ids.length) % ids.length;
@@ -291,7 +324,9 @@ function Map({ viewport, children }: Props) {
 
   function clear() {
     setSearch("");
-    if (!search) editor.clearHighlight();
+    if (search) return;
+    if (glow) hideWay();
+    else editor.clearHighlight();
   }
 
   useEffect(() => {
@@ -314,7 +349,9 @@ function Map({ viewport, children }: Props) {
   });
   const found = wanted
     ? scenes
-    : highlight
+    : glow
+      ? `Way there: ${scenes}`
+      : highlight
       ? `${highlighted || "Untitled"}: ${count === 0 ? "no scenes" : scenes}`
       : "";
 
@@ -354,7 +391,7 @@ function Map({ viewport, children }: Props) {
         attributionPosition="bottom-center"
       >
         {isOverview && (
-          <Overview project={project} lit={lit} selected={selectedId} frame={frame} />
+          <Overview project={project} lit={lit} checked={checked} selected={selectedId} frame={frame} />
         )}
         <Panel position="top-left" className="right-0 flex flex-wrap items-start justify-between gap-2">
           <FindBar
@@ -398,17 +435,30 @@ function useSteady<T extends ReadonlyMap<string, string> | null>(next: T): T {
 }
 
 function Legend() {
+  const isUnproven = useAlerts((s) => s.unproven.size > 0);
   return (
     <div className="max-w-60 rounded-[3px] border border-line bg-white px-3 py-2 text-[15px]">
       <ul>
         <Key className="bg-story">Main story</Key>
         <Key className="bg-quest">Side quest</Key>
         <Key className="border-2 border-warning bg-white">Link to decide</Key>
+        <AlertKey kind="broken">Broken</AlertKey>
+        <AlertKey kind="warning">Worth a look</AlertKey>
+        {isUnproven && <AlertKey kind="unproven">Not proven</AlertKey>}
       </ul>
       <p className="mt-1.5 text-muted">
         Drag from a dot to link scenes. Double-click to add one.
       </p>
     </div>
+  );
+}
+
+function AlertKey(props: { kind: "broken" | "warning" | "unproven"; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-2">
+      <AlertIcon kind={props.kind} className="size-3" />
+      {props.children}
+    </li>
   );
 }
 

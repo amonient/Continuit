@@ -18,6 +18,22 @@ A partial search still reports the problems it met, because each one has moves
 that show it. It never calls something unreachable unless every route that
 matters was tried.
 
+## Unfinished stories
+
+A link that has not been decided yet may still lead to an ending, so nothing is
+called broken for want of one. Such findings are marked unfinished, and the
+interface shows them in amber. A dead end that no undecided link could get the
+player out of is broken all the same.
+
+## In the editor
+
+The interface sends the story after a pause in the editing. The instant checks
+answer at once; the routes follow from
+[another thread](../src-tauri/src/checks.rs), which stops as soon as there is a
+newer draft. Changes to words or to the map are not a new draft.
+[`report`](../crates/continuit-core/src/report.rs) turns what both found into
+alerts, and leaves out what follows from an alert that is already there.
+
 ## Keeping the number of routes down
 
 1. **Only what matters.** Scenes joined by links form a group, and free roam is

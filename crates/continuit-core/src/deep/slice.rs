@@ -365,7 +365,7 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
             Go::Scene(scene) => facts.links.push(scene),
             Go::Leave => facts.leaves = true,
             Go::Ending => facts.ends = true,
-            Go::Continue | Go::Nowhere => {}
+            Go::Continue | Go::Undecided | Go::Nowhere => {}
         }
     }
     facts

@@ -1,3 +1,5 @@
+mod checks;
+mod packed;
 mod projects;
 
 use continuit_core::EngineInfo;
@@ -12,11 +14,16 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(projects::OpenProject::default())
+        .manage(checks::Checks::default())
         .invoke_handler(tauri::generate_handler![
             engine_info,
             projects::create_project,
             projects::open_project,
-            projects::save_project
+            projects::save_project,
+            checks::check_story,
+            checks::check_routes,
+            checks::alert_route,
+            checks::stop_checks
         ])
         .run(tauri::generate_context!())
         .expect("error while running Continuit");

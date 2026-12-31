@@ -10,7 +10,7 @@
       }
     ],
     "expect": [
-      "softLock opt_refuse",
+      "softLock opt_refuse unfinished",
       "unfinished scn_quiet"
     ]
   },

@@ -6,6 +6,8 @@ import type { Project } from "../story/model";
 
 export type Selection =
   | { kind: "project" }
+  /** The list of everything the checks found. */
+  | { kind: "alerts" }
   | { kind: "scenes"; id: string }
   | { kind: WorldKind; id: string };
 
@@ -101,9 +103,7 @@ class Editor {
     this.#lastMerge = null;
     const id = selection && "id" in selection ? selection.id : null;
     let { highlight } = this.#state;
-    if (selection && selection.kind !== "scenes" && selection.kind !== "project") {
-      highlight = selection;
-    }
+    if (selection && "id" in selection && selection.kind !== "scenes") highlight = selection;
     this.#set({ ...this.#state, selection, highlight, naming: naming ? id : null });
   }
 
@@ -196,6 +196,7 @@ class Editor {
 export function exists(project: Project, selection: Selection): boolean {
   switch (selection.kind) {
     case "project":
+    case "alerts":
       return true;
     case "scenes":
       return selection.id in project.scenes;

@@ -5,7 +5,9 @@
 
 pub mod id;
 pub mod model;
+pub mod play;
 pub mod store;
+pub mod story;
 
 use serde::Serialize;
 

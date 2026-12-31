@@ -48,6 +48,8 @@ branch IDs too. Translations and voice lines attach to block and option IDs.
 }
 ```
 
+How all of this plays out is described in [story rules](story-rules.md).
+
 - Without `open`, a scene can only be reached by a link. With it, the player can
   walk in while `when` holds, until `until` holds. `{}` means always.
 - `next` is what follows the last block: `{ "scene": "scn_x" }`, `"leave"` (back

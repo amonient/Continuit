@@ -220,7 +220,8 @@ pub struct Scene {
     /// means it can only be reached by a link from another scene.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open: Option<Availability>,
-    /// Whether the scene can be played more than once.
+    /// Whether the player can walk in again after playing it. Links can always
+    /// lead back to a scene.
     #[serde(default, skip_serializing_if = "is_default")]
     pub repeatable: bool,
     /// How speakers take part, unless a line says otherwise.

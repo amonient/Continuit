@@ -116,6 +116,100 @@ describe("Editing", () => {
     expect(editor.state.project!.world.flags).toEqual([]);
   });
 
+  it("shows the names of values where the story has IDs", async () => {
+    const project = readProject(samples.linear);
+    show(project);
+    const text = () => {
+      const block = editor.state.project!.scenes["scn_platform"]!.blocks[0]!;
+      return block.type === "dialogue" ? block.text : "";
+    };
+    const line = () => inspector().getAllByLabelText<HTMLTextAreaElement>("Line")[0]!;
+    await userEvent.clear(line());
+    // In braces, userEvent takes two for one.
+    await userEvent.type(line(), "Your {{sealed LETTER} here");
+    expect(line().value).toBe("Your {Sealed letter} here");
+    expect(text()).toBe("Your {itm_letter} here");
+
+    // The name follows, and the story stays as it is.
+    act(() => editor.edit((p) => void (p.world.items[0]!.name = "Note")));
+    expect(line().value).toBe("Your {Note} here");
+
+    line().setSelectionRange(0, 4);
+    await userEvent.click(inspector().getByRole("button", { name: "Bold" }));
+    await userEvent.keyboard("{Control>}i{/Control}");
+    expect(text()).toBe("***Your*** {itm_letter} here");
+    await userEvent.keyboard("{Control>}b{/Control}");
+    expect(text()).toBe("*Your* {itm_letter} here");
+
+    line().setSelectionRange(line().value.length, line().value.length);
+    await userEvent.click(inspector().getByRole("combobox", { name: "Insert a value" }));
+    await userEvent.keyboard("player{Enter}");
+    expect(text()).toBe("*Your* {itm_letter} here{player}");
+    expect(document.activeElement).toBe(line());
+  });
+
+  it("copies blocks into another scene, and not into another project", async () => {
+    show(readProject(samples.linear));
+    const blocks = (scene: string) => editor.state.project!.scenes[scene]!.blocks;
+    const first = within(inspector().getByRole("listitem", { name: "Dialogue, block 1" }));
+    await userEvent.click(first.getByRole("button", { name: "Copy block" }));
+    act(() => editor.select({ kind: "scenes", id: "scn_carriage" }));
+    const before = blocks("scn_carriage");
+    await userEvent.click(inspector().getByRole("button", { name: "Paste dialogue" }));
+    const pasted = blocks("scn_carriage").at(-1)!;
+    expect(blocks("scn_carriage").slice(0, -1)).toEqual(before);
+    expect(pasted).toEqual({ ...blocks("scn_platform")[0], id: pasted.id });
+    expect(pasted.id).not.toBe(blocks("scn_platform")[0]!.id);
+
+    await userEvent.click(inspector().getByRole("button", { name: "Copy all blocks" }));
+    expect(inspector().getByRole("button", { name: `Paste ${before.length + 1} blocks` })).toBeTruthy();
+    act(() => editor.open("C:\\Stories\\Other", blank));
+    expect(inspector().queryByRole("button", { name: /^Paste/ })).toBeNull();
+  });
+
+  it("adds a picture to a scene, and says when one is gone", async () => {
+    const project = readProject(samples.linear);
+    show(project);
+    const picture = () => editor.state.project!.scenes["scn_platform"]!.picture;
+    const sea = new File(["x"], "sea.png", { type: "image/png" });
+    await userEvent.upload(inspector().getByLabelText("Picture: file"), sea);
+    const description = await inspector().findByLabelText("Picture: description");
+    expect(Object.keys(desktop.pictures)).toEqual(["sea.png"]);
+    await userEvent.type(description, "The sea");
+    expect(picture()).toEqual({ file: "sea.png", description: "The sea" });
+    expect(inspector().getByAltText("The sea").getAttribute("src")).toBe(desktop.pictures["sea.png"]);
+    await userEvent.click(inspector().getByRole("button", { name: "Remove" }));
+    expect(picture()).toBeUndefined();
+
+    act(() => editor.edit((p) => void (p.scenes["scn_platform"]!.picture = { file: "gone.png" })));
+    expect(await inspector().findByText(/^gone.png is gone/)).toBeTruthy();
+  });
+
+  it("changes the look of the web page", async () => {
+    show(blank);
+    act(() => editor.select({ kind: "project" }));
+    const page = () => editor.state.project!.settings.page;
+    await userEvent.selectOptions(inspector().getByLabelText("Colours"), "Forest");
+    fireEvent.change(inspector().getByLabelText("Accent"), { target: { value: "#ff8800" } });
+    expect(page()).toEqual({ theme: "forest", accent: "#ff8800" });
+    await userEvent.click(inspector().getByRole("button", { name: "Use the usual one" }));
+    expect(page()!.accent).toBeUndefined();
+  });
+
+  it("duplicates a scene in one step, ready to be named", async () => {
+    const project = readProject(samples.linear);
+    show(project);
+    await userEvent.click(inspector().getByRole("button", { name: "Duplicate scene" }));
+    expect(inspector().getByLabelText("Name")).toHaveProperty("value", "Platform nine copy");
+    await userEvent.keyboard("Platform ten");
+    const { selection } = editor.state;
+    const id = selection?.kind === "scenes" ? selection.id : "";
+    expect(editor.state.project!.scenes[id]!.name).toBe("Platform ten");
+    act(() => editor.undo());
+    act(() => editor.undo());
+    expect(editor.state.project!.scenes).toEqual(project.scenes);
+  });
+
   it("moves blocks with the keyboard", async () => {
     show(readProject(samples.linear));
     const before = editor.state.project!.scenes["scn_platform"]!.blocks.map((b) => b.id);

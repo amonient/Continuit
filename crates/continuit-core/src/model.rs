@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// The format version this build reads and writes.
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 
 /// The whole project in one piece is how the app and its interface exchange it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +29,8 @@ impl Project {
                 name: name.into(),
                 start: None,
                 last_day: None,
+                player_name: None,
+                page: PageLook::default(),
             },
             world: World::default(),
             scenes: BTreeMap::new(),
@@ -48,6 +50,60 @@ pub struct Settings {
     /// Turns on the day counter, which runs from day 1 to this day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_day: Option<u32>,
+    /// What `{player}` shows until the player has chosen a name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub player_name: Option<String>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub page: PageLook,
+}
+
+/// What the story looks like as a web page.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PageLook {
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub theme: Theme,
+    /// A colour such as `#2b5db0`, instead of the theme's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accent: Option<String>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub lettering: Lettering,
+    /// Shown above the title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<Picture>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Theme {
+    /// Light or dark, as the reader's system is.
+    #[default]
+    Auto,
+    Light,
+    Dark,
+    Parchment,
+    Forest,
+    Midnight,
+    Rose,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Lettering {
+    #[default]
+    Book,
+    Plain,
+    Typewriter,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Picture {
+    /// A file in the project's `pictures` folder.
+    pub file: PictureFile,
+    /// What it shows, for players who cannot see it.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub description: String,
 }
 
 /// Where scenes sit on the map. Kept apart from the scenes themselves so that
@@ -230,6 +286,9 @@ pub struct Scene {
     /// How speakers take part, unless a line says otherwise.
     #[serde(default, skip_serializing_if = "is_default")]
     pub presence: Presence,
+    /// Shown when the scene begins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<Picture>,
     #[serde(default)]
     pub blocks: Vec<Block>,
     /// What happens after the last block.
@@ -248,6 +307,7 @@ impl Scene {
             open: None,
             repeatable: false,
             presence: Presence::Here,
+            picture: None,
             blocks: Vec::new(),
             next: Next::Unset,
         }

@@ -1,0 +1,5 @@
+# The second target is for the engine inside exported web pages.
+[toolchain]
+channel = "stable"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]

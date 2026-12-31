@@ -8,11 +8,13 @@ pub mod checks;
 pub mod deep;
 pub mod id;
 pub mod model;
+pub mod page;
 pub mod play;
 pub mod report;
 pub mod simulator;
 pub mod store;
 pub mod story;
+pub mod text;
 
 use serde::Serialize;
 

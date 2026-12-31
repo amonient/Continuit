@@ -33,6 +33,8 @@ pub enum AlertKind {
     Contradiction,
     /// An `until` that can never hold.
     NeverExpires,
+    /// A text has something in braces that a story cannot show.
+    UnknownValue(String),
 }
 
 /// Runs every instant check. `story` must be compiled from `project`.
@@ -48,6 +50,7 @@ pub fn check(project: &Project, story: &Story) -> Vec<Alert> {
             FaultKind::Missing(id) => AlertKind::Missing(id.clone()),
             FaultKind::Limits => AlertKind::Limits,
             FaultKind::NoDayCounter => AlertKind::NoDayCounter,
+            FaultKind::UnknownValue(name) => AlertKind::UnknownValue(name.clone()),
         };
         checker.alert(fault.place.clone(), kind);
     }
@@ -118,7 +121,7 @@ impl Checker<'_> {
             };
             if checked[var] && !moves[var] {
                 self.alert(place, AlertKind::NeverSet);
-            } else if tracked && !checked[var] {
+            } else if tracked && !checked[var] && !story.shown.contains(&var) {
                 let kind = if set[var] {
                     AlertKind::NeverChecked
                 } else {

@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # The interface has the engine for exported web pages in it.
+      - uses: Swatinem/rust-cache@v2
       - run: npm ci
       - run: npm test
       - run: npm run build

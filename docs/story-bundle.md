@@ -1,4 +1,4 @@
-# Story bundle, version 1
+# Story bundle, version 2
 
 "Export" writes a story to one JSON file, for a game to play. This page is for
 anyone who writes a player for it. If you use Unity, there is
@@ -9,10 +9,11 @@ UTF-8, with or without a byte-order mark.
 
 ```json
 {
-  "continuit": 1,
+  "continuit": 2,
   "name": "The Lantern Festival",
   "start": "scn_arrival",
   "lastDay": 5,
+  "playerName": "Wren",
   "world": {
     "chapters": [], "quests": [], "npcs": [], "items": [],
     "factions": [], "stats": [], "areas": [], "flags": []
@@ -28,12 +29,14 @@ UTF-8, with or without a byte-order mark.
 | `continuit` | The version of this format. It also marks the file as a bundle |
 | `start` | The scene a new game begins in. Left out when there is none |
 | `lastDay` | The last day of the day counter. Left out in a story without days |
+| `playerName` | What `{player}` shows until the player has a name. Left out when the author gave none |
 | `world` | Everything in the project's `world` folder, under the names of its files |
 | `scenes` | Every scene, sorted by ID. Show open scenes in this order |
 
 What is inside `world` and `scenes` is written as in
 [the story format](story-format.md), with two differences: a scene has its `id`
-in it, and there are no `notes`. The map is left out too.
+in it, and there are no `notes`. The map, the pictures and the look of the web page are left
+out too.
 
 ## Fields that are left out
 
@@ -59,6 +62,9 @@ A field is left out when it has its usual value.
 A player must follow [how a story plays](story-rules.md). These details matter
 as well:
 
+- **Text.** Lines, questions and options can have
+  [values and styles](story-format.md#text) in them. Fill in the values when the text comes
+  up, and keep them in what was already shown.
 - **Start values.** Items, stats and factions begin at `start`, within their
   limits. The least of an item is 0. Quests begin as `notStarted` at their first
   stage, and the day at 1. Then everything whose `until` holds expires, before
@@ -90,6 +96,8 @@ wrong. Refuse a higher version than you know. Ignore fields you do not know, but
 refuse a block, condition or effect that you do not know: leaving it out would
 change the story without a word.
 
+Version 2 added values and styles in text, and `playerName`.
+
 ## Testing a player
 
 Continuit can record how stories play, to compare a player with:
@@ -117,6 +125,7 @@ Each of the `states` has:
 - `values`: everything the story remembers, with `false` as 0 and `true` as 1.
   Statuses count from 0 in the order of the story format. Areas and stages are
   places in their lists, and -1 is nowhere.
+- `says`: what the player reads, with its values filled in and without the styles
 - `next`: each thing the player can do, in order, and the place in `states` that
   it leads to. The place is `null` when it is not in the list.
 

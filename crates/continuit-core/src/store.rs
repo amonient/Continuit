@@ -128,9 +128,12 @@ impl Store {
         let layout = reader.optional(LAYOUT_FILE)?;
         let scenes = reader.scenes()?;
 
-        let Some(settings) = settings.filter(|_| reader.problems.is_empty()) else {
+        let settings: Option<Settings> = settings;
+        let Some(mut settings) = settings.filter(|_| reader.problems.is_empty()) else {
             return Err(StoreError::Invalid(reader.problems));
         };
+        // Older formats only lack things, so the next save is a new one.
+        settings.format = FORMAT_VERSION;
         let project = Project {
             settings,
             world,

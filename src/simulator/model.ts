@@ -18,6 +18,9 @@ export type Move =
   | { type: "jump"; scene: string }
   | { type: "set"; fact: Fact };
 
+/** The values that a text shows, by what it has in braces. */
+export type Values = Record<string, number>;
+
 /** One thing a story remembers, and what it is now. */
 export type Fact =
   | { type: "flag"; id: string; value: boolean }
@@ -49,8 +52,8 @@ export type SpeakerProblem = "dead" | "missing" | "elsewhere";
 export type PlayEvent =
   | { type: "scene"; scene: string }
   | { type: "roaming" }
-  | { type: "line"; scene: string; block: string; problem: SpeakerProblem | null }
-  | { type: "picked"; scene: string; block: string; option: string }
+  | { type: "line"; scene: string; block: string; problem: SpeakerProblem | null; values?: Values }
+  | { type: "picked"; scene: string; block: string; option: string; values?: Values }
   | { type: "checked"; scene: string; block: string; branch: string | null }
   | { type: "changed"; facts: Fact[] }
   | { type: "set"; facts: Fact[] }
@@ -58,13 +61,13 @@ export type PlayEvent =
 
 export type Now =
   | { type: "line"; scene: string; block: string; problem: SpeakerProblem | null }
-  | { type: "choice"; scene: string; block: string; options: string[] }
+  | { type: "choice"; scene: string; block: string; options: string[]; values?: Values }
   | { type: "roaming"; scenes: string[] }
   | { type: "ended"; scene: string }
   | { type: "noStart" }
   | { type: "undecided"; scene: string }
   | { type: "noDestination"; scene: string }
-  | { type: "noOption"; scene: string; block: string }
+  | { type: "noOption"; scene: string; block: string; values?: Values }
   | { type: "nothingOpen" }
   | { type: "loop"; scene: string };
 

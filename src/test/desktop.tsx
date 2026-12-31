@@ -6,6 +6,7 @@ import { App } from "../App";
 import { editor } from "../editor/editor";
 import type { QuestEffect } from "../lanes/effects";
 import type { Played, Playthrough, Replay } from "../simulator/model";
+import type { FilePart } from "../script/script";
 import type { Project } from "../story/model";
 
 const proven: NotProven = { softLocks: false, unreached: [], speakers: [] };
@@ -18,6 +19,10 @@ export const desktop = {
   /** A game that has no player yet. */
   game: null as string | null,
   exports: [] as { to: string; project: Project }[],
+  pages: [] as { to: string; page: string; project: Project }[],
+  /** The pictures in the project, by file. */
+  pictures: {} as Record<string, string>,
+  scripts: [] as { to: string; kind: string; parts: FilePart[] }[],
   /** Where the author chooses to put an export. */
   chosen: null as string | null,
   /** What saving and exporting fail with, unless it overwrites. */
@@ -36,7 +41,7 @@ export const desktop = {
 };
 
 export const blank: Project = {
-  settings: { format: 1, name: "New", start: "scn_first" },
+  settings: { format: 2, name: "New", start: "scn_first" },
   world: {
     chapters: [],
     quests: [],
@@ -62,6 +67,9 @@ beforeEach(() => {
   localStorage.clear();
   desktop.saves = [];
   desktop.exports = [];
+  desktop.pages = [];
+  desktop.scripts = [];
+  desktop.pictures = {};
   desktop.asked = [];
   desktop.game = null;
   desktop.chosen = null;
@@ -79,7 +87,7 @@ beforeEach(() => {
     const sent: unknown = ArrayBuffer.isView(payload)
       ? JSON.parse(new TextDecoder().decode(payload))
       : payload;
-    const args = sent as { path: string; to: string; project: Project; overwrite: boolean; name: string; sample: string; parent: string; game: string };
+    const args = sent as { path: string; to: string; project: Project; overwrite: boolean; name: string; sample: string; parent: string; game: string; page: string; picture: string };
     switch (command) {
       case "engine_info":
         return { version: "9.9.9" };
@@ -102,6 +110,19 @@ beforeEach(() => {
       case "export_story":
         if (desktop.failure) throw desktop.failure;
         desktop.exports.push(args);
+        return null;
+      case "export_page":
+        if (desktop.failure) throw desktop.failure;
+        desktop.pages.push(args);
+        return null;
+      case "add_picture":
+        desktop.pictures[args.name] = args.picture;
+        return args.name;
+      case "read_picture":
+        return desktop.pictures[(payload as { file: string }).file] ?? null;
+      case "export_script":
+        if (desktop.failure) throw desktop.failure;
+        desktop.scripts.push(payload as (typeof desktop.scripts)[number]);
         return null;
       case "show_guide":
         desktop.asked.push("guide");

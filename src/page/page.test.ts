@@ -1,0 +1,269 @@
+import page from "virtual:story-page";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
+import type { Move } from "../simulator/model";
+import type { Block, Scene } from "../story/model";
+// The hub sample, exported by the engine.
+import festival from "../../unity/org.continuit.player/Samples~/StoryPlayer/The Lantern Festival.json?raw";
+import { load, type Play } from "./engine";
+import { contrast, coloursOf, readable, themes, type Look } from "./look";
+import { read, type Bundle } from "./reader";
+
+let engine: string;
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = () => {};
+  window.scrollTo = () => {};
+  window.matchMedia = () => ({ matches: true }) as MediaQueryList;
+  engine = new DOMParser().parseFromString(page, "text/html").getElementById("engine")!.textContent;
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+const line = (id: string, text: string): Block => ({ type: "dialogue", id, speaker: "narrator", text });
+
+/** Two scenes: a choice that depends on a flag, and an ending. */
+function lamp(change: (scenes: Record<"jetty" | "dawn", Scene>) => void = () => {}): Bundle {
+  const jetty: Scene = {
+    name: "The jetty",
+    blocks: [
+      line("blk_a", "<b>Dark</b> water."),
+      {
+        type: "choice",
+        id: "blk_b",
+        prompt: "What now?",
+        options: [
+          { id: "opt_swim", text: "Swim", to: { scene: "scn_dawn" } },
+          {
+            id: "opt_light",
+            text: "Light the lamp",
+            when: { type: "flag", flag: "flg_lamp", is: true },
+            to: { scene: "scn_dawn" },
+          },
+        ],
+      },
+    ],
+  };
+  const dawn: Scene = {
+    name: "Secret ending",
+    blocks: [
+      { type: "dialogue", id: "blk_c", speaker: { npc: "npc_m" }, emotion: "tired", text: "You made it." },
+      { type: "dialogue", id: "blk_d", speaker: "player", text: "Just about." },
+    ],
+    next: "ending",
+  };
+  change({ jetty, dawn });
+  return {
+    continuit: 1,
+    name: "Night ferry",
+    start: "scn_jetty",
+    world: { npcs: [{ id: "npc_m", name: "Mara" }], flags: [{ id: "flg_lamp", name: "Lamp" }] },
+    scenes: [
+      { id: "scn_dawn", ...dawn },
+      { id: "scn_jetty", ...jetty },
+    ],
+  } as Bundle;
+}
+
+/** Opens the page as a browser would, without running its script. */
+async function open(story: Bundle | string, look?: Look): Promise<Play> {
+  const text = typeof story === "string" ? story : JSON.stringify(story);
+  document.body.innerHTML = new DOMParser().parseFromString(page, "text/html").body.innerHTML;
+  const play = await load(engine, text);
+  read(JSON.parse(text), play, look);
+  return play;
+}
+
+const id = (name: string) => document.getElementById(name)!;
+const buttons = () => [...id("now").querySelectorAll("button")];
+const press = (name: string) => buttons().find((b) => b.textContent === name)!.click();
+const said = () => [...id("told").querySelectorAll("p")].map((p) => p.textContent);
+
+test("needs nothing from anywhere else", () => {
+  const parsed = new DOMParser().parseFromString(page, "text/html");
+  expect(parsed.querySelectorAll("[src], [href], link, img, iframe")).toHaveLength(0);
+  expect(page).toContain("default-src 'none'");
+  expect(page).not.toMatch(/\/\* (style|engine|licences|script) \*\//);
+  // The desktop app looks for these.
+  expect(page.slice(0, 1000)).toContain('<meta name="generator" content="Continuit"');
+  expect(page.split("<!-- title -->")).toHaveLength(2);
+  expect(page.split("<!-- look -->")).toHaveLength(2);
+  expect(page.split("<!-- story -->")).toHaveLength(2);
+});
+
+test("plays a story to its end", async () => {
+  await open(lamp());
+  expect(id("title").textContent).toBe("Night ferry");
+  expect(said()).toEqual(["<b>Dark</b> water."]);
+  expect(id("back").hidden).toBe(true);
+  expect(document.activeElement).toBe(buttons()[0]);
+
+  press("Continue");
+  // The lamp was never taken, and nothing says that there was one.
+  expect(buttons().map((b) => b.textContent)).toEqual(["Swim"]);
+  expect(document.activeElement).toBe(id("now"));
+  press("Swim");
+  press("Continue");
+  press("Continue");
+  expect(said()).toEqual([
+    "<b>Dark</b> water.",
+    "What now?",
+    "Swim",
+    "Mara tired",
+    "You made it.",
+    "You",
+    "Just about.",
+  ]);
+  expect(id("now").textContent).toBe("The end");
+  expect(document.body.querySelector("main")!.textContent).not.toContain("Secret ending");
+});
+
+test("goes back, and to the beginning only when sure", async () => {
+  await open(lamp());
+  press("Continue");
+  press("Swim");
+  id("back").click();
+  expect(buttons().map((b) => b.textContent)).toEqual(["Swim"]);
+  expect(said()).toEqual(["<b>Dark</b> water."]);
+
+  const sure = vi.spyOn(window, "confirm").mockReturnValue(false);
+  id("again").click();
+  expect(buttons().map((b) => b.textContent)).toEqual(["Swim"]);
+  sure.mockReturnValue(true);
+  id("again").click();
+  expect(buttons().map((b) => b.textContent)).toEqual(["Continue"]);
+  expect(id("again").hidden).toBe(true);
+});
+
+test("goes on where the reader was, also in a newer version of the story", async () => {
+  await open(lamp());
+  press("Continue");
+  press("Swim");
+  await open(lamp());
+  expect(said().at(-1)).toBe("You made it.");
+
+  await open(
+    lamp(({ jetty }) => {
+      const choice = jetty.blocks[1];
+      if (choice.type === "choice") choice.options[0].id = "opt_new";
+    }),
+  );
+  expect(buttons().map((b) => b.textContent)).toEqual(["Swim"]);
+});
+
+test("plays where the browser keeps nothing", async () => {
+  const no = () => {
+    throw new DOMException("no", "SecurityError");
+  };
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(no);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(no);
+  await open(lamp());
+  press("Continue");
+  expect(buttons()).toHaveLength(1);
+});
+
+test("asks for a name when the story uses one, and shows values and styles", async () => {
+  const story = lamp(({ jetty }) => {
+    jetty.blocks[0] = line("blk_a", "**{player}** has {itm_coin} *coins*, {itm_gone}.");
+    const choice = jetty.blocks[1];
+    if (choice?.type === "choice") choice.options[0]!.text = "Swim, {player}!";
+  });
+  story.world.items = [{ id: "itm_coin", name: "Coin", start: 3, max: 9 }];
+  story.playerName = "Wren";
+  await open(story);
+  const input = () => id("now").querySelector("input")!;
+  expect(input().placeholder).toBe("Wren");
+  expect(document.activeElement).toBe(input());
+  expect(id("told").children).toHaveLength(0);
+  input().value = " <i>Ash*x* ";
+  press("Begin");
+  expect(id("told").querySelector("p")!.innerHTML).toBe(
+    "<strong>&lt;i&gt;Ash*x*</strong> has 3 <em>coins</em>, {itm_gone}.",
+  );
+  press("Continue");
+  expect(buttons()[0]!.textContent).toBe("Swim, <i>Ash*x*!");
+
+  // It is kept with the reader's place, and asked for again in a new game.
+  await open(story);
+  expect(buttons()[0]!.textContent).toBe("Swim, <i>Ash*x*!");
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  id("again").click();
+  expect(input().value).toBe("<i>Ash*x*");
+  input().value = "";
+  press("Begin");
+  expect(said()).toEqual(["Wren has 3 coins, {itm_gone}."]);
+});
+
+test("shows the pictures that are there", async () => {
+  const pictures = { "sea.png": "data:image/png;base64,AAAA" };
+  const sea = { file: "sea.png", description: "The sea" };
+  await open(lamp(), { cover: { file: "sea.png" }, scenes: { scn_jetty: sea, scn_dawn: { file: "gone.png" } }, pictures });
+  expect(id("cover").querySelector("img")!.alt).toBe("");
+  const [image] = id("told").querySelectorAll("img");
+  expect([image!.alt, image!.getAttribute("src")]).toEqual(["The sea", pictures["sea.png"]]);
+  press("Continue");
+  press("Swim");
+  expect(id("told").querySelectorAll("img")).toHaveLength(1);
+});
+
+test("every look can be read", () => {
+  for (const { paper, ink, muted, accent, button, hover } of Object.values(themes)) {
+    for (const under of [paper, button, hover]) expect(contrast(ink, under)).toBeGreaterThan(7);
+    for (const under of [paper, button, hover]) expect(contrast(muted, under)).toBeGreaterThan(4.5);
+    expect(contrast(accent, paper)).toBeGreaterThan(4.5);
+    for (const colour of ["#ffff00", "#000000", "#ffffff", "#7f7f7f", "#0000ff"]) {
+      expect(contrast(readable(colour, paper), paper)).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+  // A colour that is fine already stays as it was chosen.
+  expect(coloursOf({ accent: "#7a3b2e" }, false).accent).toBe("#7a3b2e");
+  expect(coloursOf({ accent: "red" }, true)).toEqual(themes.dark);
+  expect(coloursOf({ theme: "forest" }, false)).toEqual(themes.forest);
+});
+
+test("a gap in the story is not blamed on the reader", async () => {
+  await open(lamp(({ dawn }) => (dawn.next = "unset")));
+  for (const name of ["Continue", "Swim", "Continue", "Continue"]) press(name);
+  expect(id("now").textContent).toContain("a gap in the story");
+  expect(id("back").hidden).toBe(false);
+});
+
+test("a story that cannot be read is refused", async () => {
+  await expect(load(engine, "{}")).rejects.toThrow();
+  const newer = { ...lamp(), continuit: 99 };
+  await expect(load(engine, JSON.stringify(newer))).rejects.toThrow();
+});
+
+test("shows the same as the engine says, whatever way the sample is played", async () => {
+  const story = JSON.parse(festival) as Bundle;
+  for (let seed = 1; seed <= 15; seed++) {
+    localStorage.clear();
+    let random = seed;
+    const play = await open(festival);
+    const moves: Move[] = [];
+    for (let step = 0; step < 200; step++) {
+      const { now } = play(moves);
+      if (now.type === "ended") break;
+      const possible: Move[] =
+        now.type === "line"
+          ? [{ type: "continue" }]
+          : now.type === "choice"
+            ? now.options.map((option) => ({ type: "pick", option }))
+            : now.type === "roaming"
+              ? now.scenes.map((scene) => ({ type: "enter", scene }))
+              : [];
+      expect(buttons()).toHaveLength(possible.length);
+      if (now.type === "roaming") {
+        const names = now.scenes.map((s) => story.scenes.find((x) => x.id === s)!.name);
+        expect(buttons().map((b) => b.firstChild!.textContent)).toEqual(names);
+      }
+      random = (random * 48271) % 2147483647;
+      const chosen = random % possible.length;
+      buttons()[chosen].click();
+      moves.push(possible[chosen]);
+    }
+    expect(id("now").textContent).toBe("The end");
+  }
+});

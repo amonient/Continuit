@@ -11,6 +11,7 @@ use crate::model::*;
 use crate::play::{Action, At, Exit, Moment, Passed, SpeakerProblem, State, Stuck};
 use crate::simulator::{Move, to_move, to_moves};
 use crate::story::*;
+use crate::text::only_shown;
 use serde::Serialize;
 use std::collections::HashSet;
 
@@ -55,6 +56,10 @@ pub enum Problem {
     Unused,
     Contradiction,
     NeverExpires,
+    /// What is in braces in a text, which is not a value.
+    UnknownValue {
+        name: String,
+    },
     /// This move puts every ending out of reach.
     SoftLock,
     /// No ending can be reached at all.
@@ -130,6 +135,7 @@ pub fn instant(project: &Project, story: &Story) -> Vec<Alert> {
                 AlertKind::Unused => (Warning, Problem::Unused),
                 AlertKind::Contradiction => (Broken, Problem::Contradiction),
                 AlertKind::NeverExpires => (Warning, Problem::NeverExpires),
+                AlertKind::UnknownValue(name) => (Warning, Problem::UnknownValue { name }),
             };
             Alert {
                 place: Spot::from(&alert.place),
@@ -424,7 +430,8 @@ fn part_id(block: &Block, part: usize) -> String {
 }
 
 /// The same story without the author's words, or where scenes are on the map.
-/// Two drafts that agree in this have the same alerts.
+/// Values that a text shows stay, since they are checked too. Two drafts that
+/// agree in this have the same alerts.
 pub fn without_words(mut project: Project) -> Project {
     let world = &mut project.world;
     let named = (world
@@ -460,18 +467,25 @@ pub fn without_words(mut project: Project) -> Project {
         match block {
             Block::Dialogue { emotion, text, .. } => {
                 emotion.clear();
-                text.clear();
+                *text = only_shown(text);
             }
             Block::Choice {
                 prompt, options, ..
             } => {
-                prompt.clear();
-                options.iter_mut().for_each(|option| option.text.clear());
+                *prompt = only_shown(prompt);
+                for option in options {
+                    option.text = only_shown(&option.text);
+                }
             }
             Block::Trigger { .. } | Block::Check { .. } => {}
         }
     }
+    for scene in project.scenes.values_mut() {
+        scene.picture = None;
+    }
     project.settings.name.clear();
+    project.settings.player_name = None;
+    project.settings.page = PageLook::default();
     project.layout = Layout::default();
     project
 }

@@ -7,6 +7,7 @@ import { useProject } from "../editor/editor";
 import { headHeight, rowHeight } from "../story/arrange";
 import { describe } from "../story/describe";
 import { exits, type Exit } from "../story/links";
+import { inShort } from "../story/text";
 import type { SceneNode } from "./graph";
 
 /** A scene on the map, with a port for each way out of it. */
@@ -91,7 +92,7 @@ function ExitRow({ exit, color, mark }: { exit: Exit; color: string; mark: Sever
   const text = useProject((project) => {
     switch (from.type) {
       case "option":
-        return from.text || "Untitled option";
+        return inShort(from.text, project.world) || "Untitled option";
       case "branch":
         return `If ${describe(from.when, project)}`;
       case "otherwise":

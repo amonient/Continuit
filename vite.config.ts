@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { marked } from "marked";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { storyPage } from "./scripts/page.ts";
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
@@ -38,7 +39,7 @@ const guide: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), guide],
+  plugins: [react(), tailwindcss(), guide, storyPage],
   build: { rolldownOptions: { input: ["index.html", "guide.html", "licences.html"] } },
   // Keep Rust errors visible in the terminal.
   clearScreen: false,

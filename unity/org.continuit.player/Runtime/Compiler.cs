@@ -146,7 +146,7 @@ namespace Continuit
 
     internal sealed class OptionStep
     {
-        public Option Option;
+        public string Id, Text;
         public Condition When;
         public List<Change> Changes;
         public Go To;
@@ -210,6 +210,8 @@ namespace Continuit
         {
             var world = bundle.Object("world") ?? new JsonObject();
             Name = bundle.Text("name") ?? "";
+            PlayerName = bundle.Text("playerName");
+            if (string.IsNullOrEmpty(PlayerName)) PlayerName = "Player";
             LastDay = bundle.Has("lastDay") ? bundle.Number("lastDay") : (int?)null;
             Chapters = ReadList(world, "chapters", json => new Named(json));
             Quests = ReadList(world, "quests", json => new Quest(json));
@@ -351,7 +353,8 @@ namespace Continuit
                     foreach (var option in json.Objects("options"))
                         choice.Options.Add(new OptionStep
                         {
-                            Option = new Option(option.Text("id"), option.Text("text") ?? ""),
+                            Id = option.Text("id"),
+                            Text = option.Text("text") ?? "",
                             When = ReadOptionalCondition(option, "when"),
                             Changes = ReadEffects(option),
                             To = ReadGo(option, "to"),

@@ -3,13 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { editor } from "../editor/editor";
 import { blank, desktop, show } from "../test/desktop";
+import { readProject, samples } from "../test/samples";
 
 const file = "C:\\Game\\Assets\\New.json";
 
-async function openDialog() {
+async function openDialog(kind = "Unity") {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Export" }));
   const dialog = within(screen.getByRole("dialog"));
+  await user.click(dialog.getByRole("radio", { name: kind }));
   return { user, dialog, run: () => user.click(dialog.getByRole("button", { name: "Export" })) };
 }
 
@@ -75,4 +77,50 @@ test("warns about broken things without standing in the way", async () => {
   await user.click(dialog.getByRole("button", { name: "Show" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(editor.state.selection).toEqual({ kind: "alerts" });
+});
+
+test("exports a web page, and keeps its place apart from Unity's", async () => {
+  show(blank);
+  desktop.chosen = "C:\\Shared\\New.html";
+  desktop.game = "C:\\Game";
+  const { user, dialog, run } = await openDialog("Web page");
+  await run();
+  // The page is made with a real build of the engine.
+  expect(await dialog.findByText("Exported", {}, { timeout: 60_000 })).toBeTruthy();
+  expect(desktop.pages).toMatchObject([
+    { to: "C:\\Shared\\New.html", project: editor.state.project },
+  ]);
+  expect(desktop.pages[0].page).toContain("<!-- story -->");
+  expect(dialog.queryByRole("button", { name: "Add it" })).toBeNull();
+  expect(desktop.exports).toEqual([]);
+
+  await user.click(dialog.getByRole("radio", { name: "Unity" }));
+  expect(dialog.queryByText("C:\\Shared\\New.html")).toBeNull();
+  await user.click(dialog.getByRole("radio", { name: "Web page" }));
+  expect(dialog.getByText("C:\\Shared\\New.html")).toBeTruthy();
+}, 90_000);
+
+test("exports the script for people to read", async () => {
+  show(readProject(samples.hub));
+  for (const [name, extension, inside] of [
+    ["Document", "docx", "word/document.xml"],
+    ["Spreadsheet", "xlsx", "xl/worksheets/sheet1.xml"],
+  ] as const) {
+    desktop.chosen = `C:\\Shared\\Festival.${extension}`;
+    const { user, dialog, run } = await openDialog(name);
+    await run();
+    expect(await dialog.findByText("Exported")).toBeTruthy();
+    const { to, kind, parts } = desktop.scripts.at(-1)!;
+    expect([to, kind]).toEqual([desktop.chosen, extension]);
+    expect(parts.find((part) => part.name === inside)).toBeTruthy();
+    await user.click(dialog.getByRole("button", { name: "Close" }));
+  }
+});
+
+test("opens on what was exported to last", async () => {
+  show(blank);
+  const first = await openDialog("Unity");
+  await first.user.click(first.dialog.getByRole("button", { name: "Close" }));
+  await first.user.click(screen.getByRole("button", { name: "Export" }));
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "Unity" }).checked).toBe(true);
 });

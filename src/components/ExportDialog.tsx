@@ -1,15 +1,67 @@
 import { useEffect, useState } from "react";
 import { useAlerts } from "../alerts/alerts";
 import { editor, useEditor, type Failure } from "../editor/editor";
-import { addPlayer, asFailure, chooseExport, exportStory, gameWithoutPlayer } from "../platform";
+import {
+  addPlayer,
+  asFailure,
+  chooseExport,
+  exportDocument,
+  exportPage,
+  exportSpreadsheet,
+  exportStory,
+  gameWithoutPlayer,
+} from "../platform";
 import { Button, Dialog, PrimaryButton, Titled } from "./fields";
 
-const exportsKey = "continuit.exports";
+const kinds = {
+  page: {
+    name: "Web page",
+    about:
+      "Makes one file that plays the story. Send it to anyone: they open it in a web browser on a computer, and need nothing else.",
+    care: "Your notes and the map are left out. The rest of the story is in the file, for anyone who looks inside it.",
+    place: "Anywhere outside the project's own folder",
+    extension: "html",
+    exportsKey: "continuit.pages",
+    run: exportPage,
+  },
+  document: {
+    name: "Document",
+    about:
+      "Puts the script in a Word document, in reading order, with who speaks, how, and where each choice leads. For proofreading and recording.",
+    care: "Your notes are left out. Changes made in the document do not come back into the story.",
+    place: "Anywhere outside the project's own folder",
+    extension: "docx",
+    exportsKey: "continuit.documents",
+    run: exportDocument,
+  },
+  spreadsheet: {
+    name: "Spreadsheet",
+    about:
+      "Puts every line, question and option in an Excel file, one to a row. For translators, and for finding all the lines of one character.",
+    care: "Each has an ID that never changes. Texts keep their stars and braces, so translations need them too.",
+    place: "Anywhere outside the project's own folder",
+    extension: "xlsx",
+    exportsKey: "continuit.spreadsheets",
+    run: exportSpreadsheet,
+  },
+  unity: {
+    name: "Unity",
+    about: "Puts the whole story in one file for your game to play.",
+    care: "Your notes and the map are left out.",
+    place: "Anywhere in your game's Assets folder",
+    extension: "json",
+    exportsKey: "continuit.exports",
+    run: exportStory,
+  },
+} as const;
+type Kind = keyof typeof kinds;
+
+const kindKey = "continuit.exportKind";
 
 /** Where each project was last exported to, by its folder. */
-function lastExports(): Record<string, string> {
+function lastExports(kind: Kind): Record<string, string> {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(exportsKey) ?? "{}");
+    const kept: unknown = JSON.parse(localStorage.getItem(kinds[kind].exportsKey) ?? "{}");
     return typeof kept === "object" && kept !== null ? (kept as Record<string, string>) : {};
   } catch {
     return {};
@@ -17,13 +69,44 @@ function lastExports(): Record<string, string> {
 }
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
+  const [kind, setKind] = useState<Kind>(() => {
+    const last = localStorage.getItem(kindKey) ?? "";
+    return Object.hasOwn(kinds, last) ? (last as Kind) : "page";
+  });
+  return (
+    <Dialog title="Export" onClose={onClose}>
+      <fieldset className="mt-3 flex flex-wrap gap-x-4">
+        <legend className="sr-only">Export as</legend>
+        {(Object.keys(kinds) as Kind[]).map((each) => (
+          <label key={each} className="flex min-h-9 items-center gap-2 font-medium whitespace-nowrap">
+            <input
+              type="radio"
+              name="kind"
+              className="size-4 accent-navy"
+              checked={kind === each}
+              onChange={() => {
+                localStorage.setItem(kindKey, each);
+                setKind(each);
+              }}
+            />
+            {kinds[each].name}
+          </label>
+        ))}
+      </fieldset>
+      <ExportAs key={kind} kind={kind} onClose={onClose} />
+    </Dialog>
+  );
+}
+
+function ExportAs({ kind, onClose }: { kind: Kind; onClose: () => void }) {
+  const { about, care, place, extension, exportsKey, run: write } = kinds[kind];
   const path = useEditor((s) => s.path);
-  const [to, setTo] = useState<string | null>(() => lastExports()[path] ?? null);
+  const [to, setTo] = useState<string | null>(() => lastExports(kind)[path] ?? null);
   const [state, setState] = useState<"ready" | "busy" | "done" | Failure>("ready");
 
   async function choose(): Promise<string | null> {
     const name = editor.state.project?.settings.name.replace(/[<>:"/\\|?*]/g, "").trim();
-    const chosen = await chooseExport(to ?? `${name || "Story"}.json`);
+    const chosen = await chooseExport(to ?? `${name || "Story"}.${extension}`, extension);
     if (!chosen) return null;
     setTo(chosen);
     setState("ready");
@@ -36,8 +119,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     if (!project || !file) return;
     setState("busy");
     try {
-      await exportStory(path, file, project);
-      localStorage.setItem(exportsKey, JSON.stringify({ ...lastExports(), [path]: file }));
+      await write(path, file, project);
+      localStorage.setItem(exportsKey, JSON.stringify({ ...lastExports(kind), [path]: file }));
       setState("done");
     } catch (error) {
       setState(asFailure(error));
@@ -45,21 +128,20 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog title="Export for Unity" onClose={onClose}>
-      <p className="mt-2">
-        Puts the whole story in one file for your game to play. Your notes and the map are left out.
-      </p>
+    <>
+      <p className="mt-2">{about}</p>
+      <p className="mt-2 text-muted">{care}</p>
       <div className="mt-4">
         <Titled title="Export to">
           <div className="flex items-center gap-3">
             <p className={`min-w-0 flex-1 wrap-anywhere ${to ? "" : "text-muted"}`}>
-              {to ?? "Anywhere in your game's Assets folder"}
+              {to ?? place}
             </p>
             <Button onClick={() => void choose()}>{to ? "Change" : "Choose"}</Button>
           </div>
         </Titled>
       </div>
-      {to && <Player key={to} file={to} />}
+      {kind === "unity" && to && <Player key={to} file={to} />}
       <Faults onShow={onClose} />
       <div className="mt-5 flex items-center justify-end gap-2">
         <p role="status" className="mr-auto text-muted">
@@ -76,7 +158,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           {state.message}
         </p>
       )}
-    </Dialog>
+    </>
   );
 }
 

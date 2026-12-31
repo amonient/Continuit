@@ -14,6 +14,9 @@ globalThis.DOMMatrixReadOnly ??= class {
 
 globalThis.CSS ??= { escape: (text: string) => text } as typeof CSS;
 
+// jsdom reads no pictures, and takes any file for one.
+HTMLImageElement.prototype.decode ??= () => Promise.resolve();
+
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
 };

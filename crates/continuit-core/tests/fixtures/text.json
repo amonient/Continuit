@@ -1,0 +1,27 @@
+{
+  "values": { "itm_coins": "3", "day": "2", "player": "W*r*en" },
+  "texts": [
+    { "text": "", "runs": [], "shows": [] },
+    { "text": "Plain.\nTwo lines.", "runs": [["Plain.\nTwo lines."]], "shows": [] },
+    { "text": "You have {itm_coins} coins.", "runs": [["You have 3 coins."]], "shows": ["itm_coins"] },
+    { "text": "{player}, day {day}{day}", "runs": [["W*r*en, day 22"]], "shows": ["player", "day", "day"] },
+    { "text": "{itm_gone} {Coins} {} { {day", "runs": [["{itm_gone} {Coins} {} { {day"]], "shows": ["itm_gone", "Coins"] },
+    { "text": "{never\nclosed} {{day}", "runs": [["{never\nclosed} {2"]], "shows": ["day"] },
+    { "text": "\\{day} \\*a* \\n \\\\{day} \\", "runs": [["{day} *a* \\n \\{day} \\"]], "shows": [] },
+    { "text": "An *old* bell", "runs": [["An "], ["old", "i"], [" bell"]], "shows": [] },
+    { "text": "**Run**, *now*!", "runs": [["Run", "b"], [", "], ["now", "i"], ["!"]], "shows": [] },
+    { "text": "***Both*** and **a *b* c**", "runs": [["Both", "bi"], [" and "], ["a ", "b"], ["b", "bi"], [" c", "b"]], "shows": [] },
+    { "text": "***a** b*", "runs": [["a", "bi"], [" b", "i"]], "shows": [] },
+    { "text": "***a* b**", "runs": [["a", "bi"], [" b", "b"]], "shows": [] },
+    { "text": "*a **b***", "runs": [["a ", "i"], ["b", "bi"]], "shows": [] },
+    { "text": "*{player}* **{itm_coins}**", "runs": [["W*r*en", "i"], [" "], ["3", "b"]], "shows": ["player", "itm_coins"] },
+    { "text": "2 * 3 * 4", "runs": [["2 * 3 * 4"]], "shows": [] },
+    { "text": "*open and **open", "runs": [["*open and **open"]], "shows": [] },
+    { "text": "*a *b*", "runs": [["*a "], ["b", "i"]], "shows": [] },
+    { "text": "**a *b**", "runs": [["a *b", "b"]], "shows": [] },
+    { "text": "*a** ****b**** *", "runs": [["*a** ****b**** *"]], "shows": [] },
+    { "text": "*two\nlines*", "runs": [["two\nlines", "i"]], "shows": [] },
+    { "text": "*a\\* b*", "runs": [["a* b", "i"]], "shows": [] },
+    { "text": "un*frigging*real <b>x</b>", "runs": [["un"], ["frigging", "i"], ["real <b>x</b>"]], "shows": [] }
+  ]
+}

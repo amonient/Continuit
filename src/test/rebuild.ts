@@ -10,6 +10,7 @@ import type {
   Destination,
   Effect,
   Next,
+  Picture,
   Project,
   Scene,
   Speaker,
@@ -50,6 +51,21 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
   const flip = async (within: Part, label: string, on: boolean) => {
     const toggle = within.getByLabelText<HTMLInputElement>(label);
     if (toggle.checked !== on) await click(toggle);
+  };
+
+  const picture = async (title: string, { file, description }: Picture) => {
+    const input = inspector().getByLabelText<HTMLInputElement>(`${title}: file`);
+    const source = new File([file], file, { type: "image/png" });
+    Object.defineProperty(input, "files", { value: [source], configurable: true });
+    fireEvent.change(input);
+    await settle();
+    const label = `${title}: description`;
+    for (let tries = 0; !inspector().queryByLabelText(label); tries++) {
+      if (tries === 100) throw new Error(`${file} was never added`);
+      await new Promise((done) => setTimeout(done, 5));
+      await settle();
+    }
+    if (description) await type(inspector().getByLabelText(label), description);
   };
 
   const names = new Map<string, string>();
@@ -294,6 +310,12 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     await flip(inspector(), "Day counter", true);
     await type(inspector().getByLabelText("Last day"), settings.lastDay);
   }
+  if (settings.playerName) await type(inspector().getByLabelText("Player’s name"), settings.playerName);
+  const { theme, lettering, accent, cover } = settings.page ?? {};
+  if (theme) await type(inspector().getByLabelText("Colours"), theme);
+  if (lettering) await type(inspector().getByLabelText("Lettering"), lettering);
+  if (accent) await type(inspector().getByLabelText("Accent"), accent);
+  if (cover) await picture("Cover", cover);
 
   await make("Areas", "area", world.areas);
   await make("Main story", "chapter", world.chapters);
@@ -369,6 +391,7 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
       if (scene.repeatable) await flip(inspector(), "Can be played again", true);
       await availability(scene.open);
     }
+    if (scene.picture) await picture("Picture", scene.picture);
     for (const each of scene.blocks) await block(each);
     await link(inspector(), "After the last block", scene.next);
   }

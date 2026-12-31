@@ -11,7 +11,8 @@
 
 use crate::id::*;
 use crate::model::*;
-use std::collections::HashMap;
+use crate::text::{self, Shown};
+use std::collections::{HashMap, HashSet};
 
 /// Position of a variable in a state.
 pub(crate) type Var = usize;
@@ -104,6 +105,8 @@ pub enum FaultKind {
     Limits,
     /// Uses days, but the project has no day counter.
     NoDayCounter,
+    /// A text has something in braces that a story cannot show.
+    UnknownValue(String),
 }
 
 #[derive(Debug, Clone)]
@@ -209,6 +212,8 @@ pub struct Story {
     pub(crate) quests: Vec<CompiledQuest>,
     pub(crate) expiries: Vec<Expiry>,
     pub(crate) start: Option<usize>,
+    /// Variables that the player gets to see in a text.
+    pub(crate) shown: HashSet<Var>,
     lookup: HashMap<Subject, Var>,
     faults: Vec<Fault>,
 }
@@ -260,6 +265,7 @@ struct Compiler<'a> {
     scene_index: HashMap<&'a SceneId, usize>,
     quest_index: HashMap<&'a QuestId, usize>,
     area_index: HashMap<&'a AreaId, usize>,
+    shown: HashSet<Var>,
     faults: Vec<Fault>,
     /// What is being compiled, for reporting faults.
     place: Place,
@@ -275,6 +281,7 @@ impl<'a> Compiler<'a> {
             scene_index: index(project.scenes.keys()),
             quest_index: index(world.quests.iter().map(|q| &q.id)),
             area_index: index(world.areas.iter().map(|a| &a.id)),
+            shown: HashSet::new(),
             faults: Vec::new(),
             place: Place::Settings,
         }
@@ -348,6 +355,7 @@ impl<'a> Compiler<'a> {
             quests,
             expiries,
             start,
+            shown: self.shown,
             faults: self.faults,
         }
     }
@@ -457,29 +465,37 @@ impl<'a> Compiler<'a> {
                 speaker,
                 when,
                 presence,
+                text,
                 ..
-            } => Step::Line {
-                when: self.optional_condition(when),
-                speaker: match speaker {
-                    crate::model::Speaker::Npc(npc) => {
-                        self.speaker(npc, presence.unwrap_or(scene.presence), area)
-                    }
-                    _ => None,
-                },
-            },
-            Block::Choice { options, .. } => Step::Choice(
+            } => {
+                self.text(text);
+                Step::Line {
+                    when: self.optional_condition(when),
+                    speaker: match speaker {
+                        crate::model::Speaker::Npc(npc) => {
+                            self.speaker(npc, presence.unwrap_or(scene.presence), area)
+                        }
+                        _ => None,
+                    },
+                }
+            }
+            Block::Choice {
+                options, prompt, ..
+            } => Step::Choice({
+                self.text(prompt);
                 options
                     .iter()
                     .map(|option| {
                         self.place = Place::Option(scene_id.clone(), id.clone(), option.id.clone());
+                        self.text(&option.text);
                         Choice {
                             when: self.optional_condition(&option.when),
                             changes: self.effects(&option.effects),
                             to: self.destination(&option.to),
                         }
                     })
-                    .collect(),
-            ),
+                    .collect()
+            }),
             Block::Trigger { when, effects, .. } => Step::Trigger {
                 when: self.optional_condition(when),
                 changes: self.effects(effects),
@@ -501,6 +517,24 @@ impl<'a> Compiler<'a> {
                     self.destination(otherwise)
                 },
             },
+        }
+    }
+
+    /// Finds the values that a text shows.
+    fn text(&mut self, text: &str) {
+        for shown in text::shown(text) {
+            let var = match shown {
+                Shown::Player => continue,
+                Shown::Day => self.day(),
+                Shown::Item(id) => self.var(Subject::Item(id.clone()), id.as_str()),
+                Shown::Stat(id) => self.var(Subject::Stat(id.clone()), id.as_str()),
+                Shown::Faction(id) => self.var(Subject::Faction(id.clone()), id.as_str()),
+                Shown::Unknown(name) => {
+                    self.fault(FaultKind::UnknownValue(name));
+                    continue;
+                }
+            };
+            self.shown.extend(var);
         }
     }
 

@@ -1,7 +1,8 @@
 import type { Project, Scene } from "./model";
+import { valuesIn } from "./text";
 
 /** What a scene does with something it refers to. */
-export type Role = "checks" | "changes" | "speaks" | "set here" | "part of it" | "leads to it";
+export type Role = "checks" | "changes" | "shows" | "speaks" | "set here" | "part of it" | "leads to it";
 
 const known = new WeakMap<Scene, ReadonlyMap<string, ReadonlySet<Role>>>();
 
@@ -32,13 +33,16 @@ const meanings: Record<string, Role> = {
 };
 
 /** Fields that hold the author's words, which could happen to look like an ID. */
-const prose = new Set(["name", "notes", "text", "prompt", "emotion"]);
+const prose = new Set(["name", "notes", "text", "prompt", "emotion", "description"]);
 
 function collect(value: unknown, role: Role, add: (id: string, role: Role) => void) {
   if (typeof value === "string") add(value, role);
   else if (Array.isArray(value)) value.forEach((item) => collect(item, role, add));
   else if (typeof value === "object" && value !== null) {
     for (const [key, field] of Object.entries(value)) {
+      if ((key === "text" || key === "prompt") && typeof field === "string") {
+        for (const id of valuesIn(field)) add(id, "shows");
+      }
       if (prose.has(key)) continue;
       // Inside a condition or effect, everything is checked or changed.
       const settled = role === "checks" || role === "changes";

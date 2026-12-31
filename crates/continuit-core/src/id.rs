@@ -116,6 +116,55 @@ ids! {
     FlagId = "flg_";
 }
 
+/// The name of a picture. Projects come from other people too, so it can never
+/// lead out of the folder that pictures are in.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct PictureFile(String);
+
+impl PictureFile {
+    /// The endings a picture can have, and what a web page calls each.
+    const KINDS: [(&str, &str); 5] = [
+        (".png", "image/png"),
+        (".jpg", "image/jpeg"),
+        (".jpeg", "image/jpeg"),
+        (".webp", "image/webp"),
+        (".gif", "image/gif"),
+    ];
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn mime(&self) -> &'static str {
+        let kind = Self::KINDS.iter().find(|(end, _)| self.0.ends_with(end));
+        kind.expect("checked when it was made").1
+    }
+}
+
+impl TryFrom<String> for PictureFile {
+    type Error = String;
+
+    fn try_from(value: String) -> Result<Self, String> {
+        let stem = Self::KINDS
+            .iter()
+            .find_map(|(end, _)| value.strip_suffix(end));
+        if stem.is_some_and(|stem| is_valid(stem, "")) {
+            Ok(Self(value))
+        } else {
+            Err(format!(
+                "\"{value}\" is not a valid picture: expected lowercase letters, digits, _ or -, and then .png, .jpg, .jpeg, .webp or .gif"
+            ))
+        }
+    }
+}
+
+impl From<PictureFile> for String {
+    fn from(file: PictureFile) -> String {
+        file.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -136,6 +185,23 @@ mod tests {
             "", "scn_", "npc_mara", "scn_A", "scn_../x", "scn_a b", "scn_é", &too_long,
         ] {
             assert!(bad.parse::<SceneId>().is_err(), "accepted {bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_picture_cannot_be_outside_its_folder() {
+        let picture = PictureFile::try_from("old-map_2.jpg".to_owned()).unwrap();
+        assert_eq!(picture.mime(), "image/jpeg");
+        for bad in [
+            "../map.jpg",
+            "a/b.png",
+            "a\\b.png",
+            ".png",
+            "map.svg",
+            "c:.png",
+            "a.b.png",
+        ] {
+            assert!(PictureFile::try_from(bad.to_owned()).is_err(), "{bad}");
         }
     }
 }

@@ -12,7 +12,8 @@ By contributing you agree that your work is released under the [MIT licence](LIC
 ## Set up
 
 You need Node 24, Rust, and the [Tauri requirements](https://tauri.app/start/prerequisites/)
-for your system. The Unity player's tests also need the .NET 10 SDK, but not Unity.
+for your system. Cargo gets the part of Rust that compiles for browsers by itself, as
+`rust-toolchain.toml` asks. The Unity player's tests also need the .NET 10 SDK, but not Unity.
 
 ```
 npm install
@@ -24,8 +25,11 @@ npm run tauri dev
 | Folder | Holds |
 | --- | --- |
 | `crates/continuit-core` | The story engine: file format, rules of play, checks, export. It knows nothing about the app |
+| `crates/continuit-page` | The same engine for exported web pages, compiled to WebAssembly |
 | `src-tauri` | The desktop app around it: windows, files, and commands for the interface |
 | `src` | The interface, in React and TypeScript. Colours and fonts are in `theme.css` |
+| `src/page` | The web page that stories are exported to. `scripts/page.ts` puts it together |
+| `src/script` | The script as a Word document and a spreadsheet |
 | `unity/org.continuit.player` | The Unity package that plays exported stories |
 | `docs` | What the engine promises, and the guide. The app shows `guide.md` in its own window |
 | `samples` | Sample stories, and faults to plant in them |
@@ -87,10 +91,14 @@ Some tests are worth knowing about:
 `cargo test -p continuit-core --test bundle` with `UPDATE` set to export it again.
 
 **A new or updated dependency** needs `npm run notices`, which writes
-`THIRD-PARTY-NOTICES.txt`. It stops at a licence that nobody has agreed to yet.
+`THIRD-PARTY-NOTICES.txt` and the licences that go in exported pages. It stops at a licence that nobody has agreed to yet.
 
 **The guide's tutorial** should be followed from start to finish after a change to it, or to
 the parts of the app that it names.
+
+**The rules for values and styles in text** are in `src/story/text.ts` and the player's
+`Text.cs`, and `text.rs` finds the values for the checks. All three are held to
+`tests/fixtures/text.json`, so begin with a case there.
 
 ## Style
 

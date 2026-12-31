@@ -1,0 +1,13 @@
+[package]
+name = "continuit-page"
+description = "The story engine as it runs inside an exported web page"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+continuit-core = { path = "../continuit-core" }
+serde_json = "1"

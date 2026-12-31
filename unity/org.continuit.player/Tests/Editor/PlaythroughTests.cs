@@ -30,7 +30,7 @@ namespace Continuit.Tests
             {""id"": ""scn_b"", ""name"": ""Mill"", ""area"": ""are_mill"", ""open"": {}, ""next"": ""ending""}";
 
         static string Bundle(string scenes = Scenes, string extra = "") =>
-            $@"{{""continuit"": 1, ""name"": ""Test"", ""start"": ""scn_a"", ""lastDay"": 5, {extra} ""world"": {{{World}}}, ""scenes"": [{scenes}]}}";
+            $@"{{""continuit"": 2, ""name"": ""Test"", ""start"": ""scn_a"", ""lastDay"": 5, {extra} ""world"": {{{World}}}, ""scenes"": [{scenes}]}}";
 
         static Playthrough New() => new Playthrough(Story.Parse(Bundle()));
 
@@ -47,6 +47,32 @@ namespace Continuit.Tests
             line = (Line)play.Now;
             Assert.That((line.Speaker, line.Npc, line.Emotion, line.Presence),
                 Is.EqualTo((SpeakerKind.Player, (Named)null, "", Presence.Flashback)));
+        }
+
+        [Test]
+        public void PutsValuesAndTheNameInWhatIsSaid()
+        {
+            var scenes = Scenes.Replace("Then we walk.", "**{player}**: {itm_rope} < 2 on day {day}, {itm_gone}.")
+                .Replace("Well?", "*{stt_nerve}*").Replace("Yes", "{fac_guild}");
+            var play = new Playthrough(Story.Parse(Bundle(scenes, "\"playerName\": \"Wren\",")));
+            play.Continue();
+            Assert.That(((Line)play.Now).Text, Is.EqualTo("Wren: 1 < 2 on day 1, {itm_gone}."));
+            play.PlayerName = " <b>*Ash* ";
+            play.GiveItem("itm_rope");
+            Assert.That(((Line)play.Now).RichText, Is.EqualTo(
+                "<b><noparse><</noparse>b>*Ash*</b>: 2 <noparse><</noparse> 2 on day 1, {itm_gone}."));
+
+            // The name is kept, and a game can go back to the one in the story.
+            play = Playthrough.Load(play.Story, play.Save()).Copy();
+            Assert.That(play.PlayerName, Is.EqualTo("<b>*Ash*"));
+            play.PlayerName = "";
+            Assert.That(Playthrough.Load(play.Story, play.Save()).PlayerName, Is.EqualTo("Wren"));
+            Assert.That(play.Fill("{player} hat *{itm_rope}*"), Is.EqualTo("Wren hat 2"));
+            Assert.That(play.Fill("*{day}*", rich: true), Is.EqualTo("<i>1</i>"));
+
+            play.Continue();
+            var choice = (Choice)play.Now;
+            Assert.That((choice.Prompt, choice.RichPrompt, choice.Options[0].Text), Is.EqualTo(("0", "<i>0</i>", "0")));
         }
 
         [Test]
@@ -164,7 +190,7 @@ namespace Continuit.Tests
         {
             foreach (var text in new[] { "", "{}", "[1", "{\"continuit\": 1.5}", "{\"continuit\": 1} x", "{\"format\": 1}" })
                 Assert.Throws<FormatException>(() => Story.Parse(text), text);
-            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 2}")).Message,
+            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 3}")).Message,
                 Does.Contain("newer version"));
             Assert.That(Assert.Throws<FormatException>(() => Story.Parse(Bundle(Scenes.Replace("choice", "minigame")))).Message,
                 Is.EqualTo("This player does not know the block \"minigame\"."));

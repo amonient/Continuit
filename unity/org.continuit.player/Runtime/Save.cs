@@ -22,6 +22,11 @@ namespace Continuit
                 text.Append(",\"block\":");
                 Json.Write(text, Story.Steps[scene].Steps[block].Id);
             }
+            if (playerName != null)
+            {
+                text.Append(",\"player\":");
+                Json.Write(text, playerName);
+            }
             text.Append(",\"values\":{");
             for (var i = 0; i < values.Length; i++)
             {
@@ -73,6 +78,7 @@ namespace Continuit
                 else values[i] = Within(variable, saved.Number(NameOf(variable)));
             }
             Expire();
+            playerName = json.Text("player");
 
             var name = json.Text("place");
             scene = Story.SceneIndex(json.Text("scene"));

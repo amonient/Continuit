@@ -40,6 +40,7 @@ fn faults(story: &Story, found: &mut BTreeSet<String>) {
             FaultKind::Missing(id) => format!("missing {place} {id}"),
             FaultKind::Limits => format!("limits {place}"),
             FaultKind::NoDayCounter => format!("noDayCounter {place}"),
+            FaultKind::UnknownValue(name) => format!("unknownValue {place} {name}"),
         });
     }
 }
@@ -124,6 +125,7 @@ fn instant_checks(project: &Project) -> BTreeSet<String> {
                 AlertKind::Unused => format!("unused {place}"),
                 AlertKind::Contradiction => format!("contradiction {place}"),
                 AlertKind::NeverExpires => format!("neverExpires {place}"),
+                AlertKind::UnknownValue(name) => format!("unknownValue {place} {name}"),
             }
         })
         .collect();

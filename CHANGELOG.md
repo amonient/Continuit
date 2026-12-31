@@ -1,5 +1,18 @@
 # What changed
 
+## 1.1.0
+
+- Export a story as a web page: one file that plays in a browser, with nothing to install
+- Pictures for that page, a cover, and a choice of colours and lettering
+- Export the script as a Word document or an Excel spreadsheet
+- Text can show what the story remembers, such as `{Coins}`, and the player's name
+- Bold and italic text
+- Copy blocks from one scene to another, and duplicate whole scenes
+- The Unity player shows all of this too, apart from the pictures
+
+Projects are saved in a newer format, which 1.0.0 cannot open. Games need the new player
+package for stories exported from now on. Older exports still play in it.
+
 ## 1.0.0
 
 The first release.

@@ -1,5 +1,7 @@
 // Writes THIRD-PARTY-NOTICES.txt: the licences of everything that ends up in
-// the app. With --check, only says whether the file is up to date.
+// the app. Those of what ends up in an exported web page go in a file of their
+// own, which is put in the page. With --check, only says whether the files are
+// up to date.
 //
 // Stops at a licence that nobody has looked at yet. Before adding one to
 // `accepted`, make sure that Continuit can be given away under it.
@@ -32,7 +34,6 @@ const systems = [
   "aarch64-apple-darwin",
   "x86_64-unknown-linux-gnu",
 ];
-const file = "THIRD-PARTY-NOTICES.txt";
 
 const mit = (holder) => `MIT License
 
@@ -101,16 +102,21 @@ function texts(folder, chosen) {
   return wanted.map((f) => fs.readFileSync(path.join(folder, f), "utf8").replaceAll("\r\n", "\n").trim());
 }
 
-function crates() {
+const metadata = (() => {
   const filters = systems.flatMap((system) => ["--filter-platform", system]);
   const text = execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", ...filters], {
     maxBuffer: 1 << 28,
     stdio: ["ignore", "pipe", "inherit"],
   });
-  const { packages, resolve } = JSON.parse(text);
+  return JSON.parse(text);
+})();
+
+/** What one of our own packages is made with. */
+function crates(root) {
+  const { packages, resolve } = metadata;
   const byId = new Map(packages.map((p) => [p.id, p]));
   const nodes = new Map(resolve.nodes.map((n) => [n.id, n]));
-  const waiting = [packages.find((p) => p.name === "continuit").id];
+  const waiting = [packages.find((p) => p.name === root).id];
   const used = new Set(waiting);
   while (waiting.length) {
     for (const { pkg, dep_kinds } of nodes.get(waiting.pop()).deps) {
@@ -149,7 +155,7 @@ function npm() {
     });
 }
 
-const parts = [...crates(), ...npm()].map((part) => {
+const withTexts = (part) => {
   const chosen = choose(part.licence, part.name);
   let found = texts(part.folder, chosen);
   // Some say which licence they have without including its text.
@@ -157,14 +163,16 @@ const parts = [...crates(), ...npm()].map((part) => {
   if (!found.length && chosen.includes("MIT")) found = [mit(holder)];
   if (!found.length && chosen.includes("BSD-3-Clause")) found = [bsd(holder)];
   return { ...part, chosen, texts: found };
-});
+};
+const rust = {
+  name: "Rust standard library",
+  link: "https://github.com/rust-lang/rust",
+  chosen: ["MIT"],
+  texts: [mit("The Rust Project Contributors")],
+};
+const parts = [...crates("continuit"), ...npm()].map(withTexts);
 parts.push(
-  {
-    name: "Rust standard library",
-    link: "https://github.com/rust-lang/rust",
-    chosen: ["MIT"],
-    texts: [mit("The Rust Project Contributors")],
-  },
+  rust,
   {
     // Comes inside webview2-com-sys.
     name: "Microsoft WebView2 loader",
@@ -181,31 +189,44 @@ for (const part of parts) {
   if (!part.texts.length) throw Error(`${part.name} has no licence text`);
 }
 
-/** Many share one text word for word. */
-const groups = new Map();
-for (const part of parts) {
-  const key = part.texts.join("\n\n");
-  groups.set(key, [...(groups.get(key) ?? []), part]);
-}
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const line = "-".repeat(78);
-const sections = [...groups]
-  .map(([text, users]) => {
-    const names = users.map((p) => `${p.name} (${p.chosen.join(" and ")})\n  ${p.link}`).sort(compare);
-    return `${line}\n${names.join("\n")}\n\n${text}\n`;
-  })
-  .sort(compare);
-const result = `Continuit is made with the work of many others. These are their licences.
-Continuit itself has the MIT licence.
 
-${sections.join("\n")}`;
+function notices(parts, about) {
+  // Many share one text word for word.
+  const groups = new Map();
+  for (const part of parts) {
+    const key = part.texts.join("\n\n");
+    groups.set(key, [...(groups.get(key) ?? []), part]);
+  }
+  const sections = [...groups]
+    .map(([text, users]) => {
+      const names = users.map((p) => `${p.name} (${p.chosen.join(" and ")})\n  ${p.link}`).sort(compare);
+      return `${line}\n${names.join("\n")}\n\n${text}\n`;
+    })
+    .sort(compare);
+  return `${about}\n\n${sections.join("\n")}`;
+}
 
-if (process.argv.includes("--check")) {
-  if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== result) {
+const own = { name: "Continuit", link: "https://github.com/amonient/Continuit", chosen: ["MIT"] };
+own.texts = [fs.readFileSync("LICENSE", "utf8").replaceAll("\r\n", "\n").trim()];
+const files = {
+  "THIRD-PARTY-NOTICES.txt": notices(
+    parts,
+    "Continuit is made with the work of many others. These are their licences.\nContinuit itself has the MIT licence.",
+  ),
+  "src/page/licences.txt": notices(
+    [own, rust, ...crates("continuit-page").map(withTexts)],
+    "What plays the story in this page is made with these. The story is its author's own.",
+  ),
+};
+
+for (const [file, result] of Object.entries(files)) {
+  if (!process.argv.includes("--check")) {
+    fs.writeFileSync(file, result);
+  } else if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== result) {
     console.error(`${file} is out of date. Run: npm run notices`);
     process.exit(1);
   }
-} else {
-  fs.writeFileSync(file, result);
+  console.log(`${file}: ${Math.round(result.length / 1024)} KB`);
 }
-console.log(`${parts.length} parts, ${groups.size} licence texts, ${Math.round(result.length / 1024)} KB`);

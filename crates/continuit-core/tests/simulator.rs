@@ -277,3 +277,34 @@ fn time_runs_out_for_changes_by_hand_too() {
     );
     assert!(facts.len() > 1, "nothing expired: {facts:?}");
 }
+
+#[test]
+fn texts_get_the_values_they_show() {
+    let mut project = Project::new("Test");
+    project.settings.start = Some("scn_a".parse().unwrap());
+    project.settings.last_day = Some(3);
+    project.world.items =
+        serde_json::from_value(json!([{"id": "itm_coins", "name": "Coins", "start": 5, "max": 9}]))
+            .unwrap();
+    project.scenes = serde_json::from_value(json!({"scn_a": {"name": "", "next": "ending", "blocks": [
+        {"type": "dialogue", "id": "blk_a", "speaker": "narrator", "text": "{itm_coins}, {player} {itm_gone}"},
+        {"type": "choice", "id": "blk_b", "prompt": "Day {day}?", "options": [
+            {"id": "opt_a", "text": "Pay 2 of {itm_coins}", "to": "continue",
+             "effects": [{"type": "takeItem", "item": "itm_coins", "count": 2}]}]},
+        {"type": "dialogue", "id": "blk_c", "speaker": "narrator", "text": "{itm_coins}"}]}}))
+    .unwrap();
+    let result = played(&project, json!({"moves": [{"type": "continue"}]}));
+    assert_eq!(
+        json(&result.now)["values"],
+        json!({"day": 1, "itm_coins": 5})
+    );
+
+    let moves = json!({"moves": [{"type": "continue"}, {"type": "pick", "option": "opt_a"}]});
+    let events = json(&played(&project, moves).events);
+    let values = |i: usize| events[i]["values"].clone();
+    assert_eq!(values(1), json!({"itm_coins": 5}));
+    // What the option said is from before what it did.
+    assert_eq!(values(2), json!({"day": 1, "itm_coins": 5}));
+    assert_eq!(events[4]["block"], "blk_c");
+    assert_eq!(values(4), json!({"itm_coins": 3}));
+}

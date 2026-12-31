@@ -10,7 +10,7 @@ namespace Continuit
     public sealed partial class Story
     {
         /// <summary>The version of the bundle format that this player reads.</summary>
-        public const int BundleVersion = 1;
+        public const int BundleVersion = 2;
 
         readonly Dictionary<string, Named> byId = new Dictionary<string, Named>(StringComparer.Ordinal);
 
@@ -38,6 +38,9 @@ namespace Continuit
         public IReadOnlyList<Named> Areas { get; }
         public IReadOnlyList<Named> Flags { get; }
         public IReadOnlyList<StoryScene> Scenes { get; }
+
+        /// <summary>What the player is called until they have a name of their own.</summary>
+        public string PlayerName { get; }
 
         /// <summary>The last day the day counter gets to, or null for a story without days.</summary>
         public int? LastDay { get; }

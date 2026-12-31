@@ -21,6 +21,7 @@ namespace Continuit
         Place place;
         int scene = -1, block;
         StuckReason reason;
+        string playerName;
 
         /// <summary>Begins a new game.</summary>
         public Playthrough(Story story)
@@ -46,6 +47,7 @@ namespace Continuit
             scene = other.scene;
             block = other.block;
             reason = other.reason;
+            playerName = other.playerName;
             Now = other.Now;
         }
 
@@ -56,6 +58,36 @@ namespace Continuit
 
         /// <summary>What the player is faced with.</summary>
         public Moment Now { get; private set; }
+
+        /// <summary>
+        /// What the story calls the player. Set it to what they typed, or to null for
+        /// the name in the story.
+        /// </summary>
+        public string PlayerName
+        {
+            get => playerName ?? Story.PlayerName;
+            set
+            {
+                playerName = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+                Refresh();
+            }
+        }
+
+        /// <summary>
+        /// Puts the values of now in a text of your own, such as a translation of a
+        /// line, and reads its styles. <paramref name="rich"/> keeps those as tags.
+        /// </summary>
+        public string Fill(string text, bool rich = false) =>
+            rich ? Text.Rich(text, Shown) : Text.Plain(text, Shown);
+
+        string Shown(string name)
+        {
+            if (name == "player") return PlayerName;
+            var variable = name == "day" && Story.LastDay != null ? Story.VariableOf(Kind.Day, "")
+                : Math.Max(Story.VariableOf(Kind.Item, name),
+                    Math.Max(Story.VariableOf(Kind.Stat, name), Story.VariableOf(Kind.Faction, name)));
+            return variable < 0 ? null : values[variable].ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
 
         /// <summary>A playthrough that goes on separately from here, such as for stepping back.</summary>
         public Playthrough Copy() => new Playthrough(this);
@@ -77,7 +109,7 @@ namespace Continuit
                 foreach (var open in choice.Options)
                 {
                     if (open.Id != optionId) continue;
-                    var step = ((ChoiceStep)Story.Steps[scene].Steps[block]).Options.Find(o => o.Option == open);
+                    var step = ((ChoiceStep)Story.Steps[scene].Steps[block]).Options.Find(o => o.Id == open.Id);
                     Apply(step.Changes);
                     Follow(step.To);
                     Proceed();
@@ -116,14 +148,15 @@ namespace Continuit
             switch (place)
             {
                 case Place.Block:
-                    if (Story.Steps[scene].Steps[block] is LineStep line) return new Line(at, line);
+                    if (Story.Steps[scene].Steps[block] is LineStep line) return new Line(at, line, Shown);
                     var step = (ChoiceStep)Story.Steps[scene].Steps[block];
                     var options = new List<Option>();
                     var ruledOut = new List<Option>();
                     foreach (var option in step.Options)
-                        (Condition.HoldsOrNone(option.When, values) ? options : ruledOut).Add(option.Option);
+                        (Condition.HoldsOrNone(option.When, values) ? options : ruledOut)
+                            .Add(new Option(option, Shown));
                     if (options.Count == 0) return new Stuck(at, StuckReason.NoOption);
-                    return new Choice(at, step, options, ruledOut);
+                    return new Choice(at, step, options, ruledOut, Shown);
                 case Place.Roaming:
                     var scenes = new List<StoryScene>();
                     for (var i = 0; i < Story.Scenes.Count; i++)

@@ -1,0 +1,139 @@
+import { useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useProject } from "../editor/editor";
+import { runs, valuesOf, withIds, withNames, type Fill } from "../story/text";
+import { box, type Change } from "./fields";
+import { Picker } from "./Picker";
+
+type Element = HTMLInputElement | HTMLTextAreaElement;
+
+interface Props {
+  value: string;
+  onChange: Change<string>;
+  label: string;
+  placeholder?: string;
+  /** For a few words, such as an option. */
+  oneLine?: boolean;
+}
+
+/** Edits a text that players read. It shows names where the story has IDs. */
+export function Writing({ value, onChange, label, placeholder, oneLine }: Props) {
+  const merge = useId();
+  const world = useProject((p) => p.world);
+  const element = useRef<Element>(null);
+  /** Where to put the caret back when a name was not typed as it is shown. */
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caret.current !== null) element.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
+
+  const shared = {
+    "data-writing": true,
+    "aria-label": label,
+    placeholder,
+    value: withNames(value, world),
+    onChange: (event: { target: Element }) => {
+      const typed = event.target.value;
+      const next = withIds(typed, world);
+      if (withNames(next, world) !== typed) caret.current = event.target.selectionStart;
+      onChange(next, merge);
+    },
+    onKeyDown: (event: KeyboardEvent<Element>) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      const mark = { b: "**", i: "*" }[event.key.toLowerCase()];
+      if (!mark) return;
+      event.preventDefault();
+      style(event.currentTarget, mark);
+    },
+  };
+  return oneLine ? (
+    <input
+      {...shared}
+      ref={element as React.Ref<HTMLInputElement>}
+      type="text"
+      className={`${box} h-9 w-full`}
+    />
+  ) : (
+    <textarea
+      {...shared}
+      ref={element as React.Ref<HTMLTextAreaElement>}
+      rows={2}
+      className={`${box} field-sizing-content block min-h-15 w-full resize-none py-1.5`}
+    />
+  );
+}
+
+/** Types over part of a field, as if the author did. */
+function type(field: Element, text: string, start: number, end: number, select: [number, number]) {
+  field.focus();
+  field.setRangeText(text, start, end);
+  field.setSelectionRange(...select);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** Puts marks around what is selected, or takes them away. */
+function style(field: Element, mark: string) {
+  const text = field.value;
+  let start = field.selectionStart ?? text.length;
+  let end = field.selectionEnd ?? start;
+  // A mark only counts when it touches a word.
+  while (start < end && /\s/.test(text[start]!)) start++;
+  while (start < end && /\s/.test(text[end - 1]!)) end--;
+  const size = mark.length;
+  const stars = (from: number, step: number) => {
+    let count = 0;
+    while (text[from + count * step] === "*") count++;
+    return count;
+  };
+  // One star is italic, two are bold, and three are both.
+  const around = Math.min(stars(start - 1, -1), stars(end, 1));
+  const isOn = around === 3 || around === size;
+  const inside = text.slice(start, end);
+  if (isOn) type(field, inside, start - size, end + size, [start - size, end - size]);
+  else type(field, mark + inside + mark, start, end, [start + size, end + size]);
+}
+
+const tool =
+  "grid size-8 shrink-0 place-items-center rounded-[3px] text-muted hover:bg-field hover:text-ink";
+
+/** Styles and values for the field that was last written in. */
+export function WritingTools({ field }: { field: Element }) {
+  const project = useProject((p) => p);
+  const names: Record<string, string> = { player: "The player’s name", day: "The day" };
+  const values = valuesOf(project).map(({ id, label }) => ({ id, name: names[id] ?? label }));
+  // The field keeps the focus, and what is selected in it.
+  const keep = (event: { preventDefault: () => void }) => event.preventDefault();
+  return (
+    <div role="group" aria-label="Writing" className="flex items-center gap-1">
+      <button type="button" className={`${tool} font-bold`} aria-label="Bold" title="Bold (Ctrl+B)" onMouseDown={keep} onClick={() => style(field, "**")}>
+        B
+      </button>
+      <button type="button" className={`${tool} font-serif italic`} aria-label="Italic" title="Italic (Ctrl+I)" onMouseDown={keep} onClick={() => style(field, "*")}>
+        I
+      </button>
+      <div className="w-44" title="Shows the player what they have, or what they are called">
+        <Picker
+          label="Insert a value"
+          value=""
+          otherwise="Insert a value…"
+          unfinished={false}
+          options={values}
+          onChange={(id) => {
+            const start = field.selectionStart ?? field.value.length;
+            const text = withNames(`{${id}}`, project.world);
+            const at = start + text.length;
+            type(field, text, start, field.selectionEnd ?? start, [at, at]);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** A text as players get to see it. */
+export function Said({ text, fill }: { text: string; fill: Fill }) {
+  return runs(text, fill).map(({ text, bold, italic }, index) => {
+    const styled = italic ? <em key={index}>{text}</em> : text;
+    return bold ? <strong key={index}>{styled}</strong> : styled;
+  });
+}

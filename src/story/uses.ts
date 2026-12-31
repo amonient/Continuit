@@ -1,5 +1,6 @@
 import type { WorldKind } from "./create";
 import type { Project } from "./model";
+import { valuesIn } from "./text";
 
 /** Somewhere that refers to a thing. */
 export interface Use {
@@ -31,7 +32,7 @@ export function findUses(project: Project, id: string): Use[] {
 }
 
 /** Fields that hold the author's words, which could happen to look like an ID. */
-const prose = new Set(["name", "notes", "text", "prompt", "emotion"]);
+const prose = new Set(["name", "notes", "text", "prompt", "emotion", "description"]);
 
 /** Parts of a project are never changed in place, so each is read only once. */
 const known = new WeakMap<object, ReadonlySet<string>>();
@@ -50,7 +51,12 @@ function collect(value: unknown, into: Set<string>) {
   if (typeof value === "string") into.add(value);
   else if (Array.isArray(value)) value.forEach((item) => collect(item, into));
   else if (typeof value === "object" && value !== null) {
-    for (const [key, field] of Object.entries(value)) if (!prose.has(key)) collect(field, into);
+    for (const [key, field] of Object.entries(value)) {
+      if ((key === "text" || key === "prompt") && typeof field === "string") {
+        valuesIn(field).forEach((id) => into.add(id));
+      }
+      if (!prose.has(key)) collect(field, into);
+    }
   }
 }
 

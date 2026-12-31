@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="generator" content="Continuit" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Nothing can be loaded from or sent to anywhere. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <title><!-- title --></title>
+    <style>
+      /* style */
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 id="title" dir="auto"></h1>
+      <nav lang="en">
+        <button type="button" id="back" hidden>Back</button>
+        <button type="button" id="again" hidden>Start again</button>
+      </nav>
+    </header>
+    <main>
+      <div id="cover"></div>
+      <div id="told" role="log"></div>
+      <div id="now" tabindex="-1">
+        <!-- Stays when a preview shows the page without running it. -->
+        <p lang="en" class="aside">
+          This is a story you play. If nothing else appears here, save this file and open it in a
+          web browser, such as Chrome, Edge, Firefox or Safari, on a computer.
+        </p>
+      </div>
+    </main>
+    <script type="application/json" id="look"><!-- look --></script>
+    <script type="application/json" id="story"><!-- story --></script>
+    <script type="text/plain" id="engine">/* engine */</script>
+    <script type="text/plain" id="licences">/* licences */</script>
+    <script>
+      /* script */
+    </script>
+  </body>
+</html>

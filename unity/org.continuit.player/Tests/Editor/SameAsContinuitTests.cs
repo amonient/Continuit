@@ -35,6 +35,22 @@ namespace Continuit.Tests
             TestContext.WriteLine($"{stories} stories, {situations} situations and {moves} moves are the same.");
         }
 
+        [Test]
+        public void EveryTextIsReadTheSame()
+        {
+            if (string.IsNullOrEmpty(Folder)) Assert.Ignore("Set WALKS to a folder of recordings to run this.");
+            var list = (JsonObject)Json.Read(File.ReadAllText(Path.Combine(Folder, "text.list")));
+            var values = list.Object("values");
+            foreach (var one in list.Objects("texts"))
+            {
+                var runs = Text.Runs(one.Text("text"), name => values.Text(name))
+                    .Select(run => $"{run.Text}|{(run.Bold ? "b" : "")}{(run.Italic ? "i" : "")}");
+                var expected = ((List<object>)one["runs"]).Cast<List<object>>()
+                    .Select(run => $"{run[0]}|{(run.Count > 1 ? run[1] : "")}");
+                Assert.That(runs, Is.EqualTo(expected), one.Text("text"));
+            }
+        }
+
         static void Compare(JsonObject walk, string name, ref int situations, ref int moves)
         {
             var story = Story.Parse(walk.Text("story"));
@@ -69,6 +85,7 @@ namespace Continuit.Tests
                 var expected = (List<object>)state["values"];
                 if (Describe(play.Now) != state.Text("now"))
                     Assert.Fail($"{name}, situation {index}: {Describe(play.Now)} should be {state.Text("now")}");
+                Assert.That(Says(play.Now), Is.EqualTo((List<object>)state["says"]), $"{name}, situation {index}");
                 for (var v = 0; v < variables.Count; v++)
                     if (Value(play, variables[v]) != (long)expected[v])
                         Assert.Fail($"{name}, situation {index}: {variables[v]} is {Value(play, variables[v])}, not {expected[v]}");
@@ -91,6 +108,19 @@ namespace Continuit.Tests
             if (play.Now is Line) play.Continue();
             else if (play.Now is Choice) play.Pick(action);
             else play.Enter(action);
+        }
+
+        /// <summary>What there is to read. Options are in the author's order, open or not.</summary>
+        static IEnumerable<string> Says(Moment now)
+        {
+            switch (now)
+            {
+                case Line line: return new[] { line.Text };
+                case Choice choice:
+                    var options = choice.Options.Concat(choice.RuledOut).OrderBy(o => o.Id, StringComparer.Ordinal);
+                    return new[] { choice.Prompt }.Concat(options.Select(o => o.Text));
+                default: return new string[0];
+            }
         }
 
         static string Describe(Moment now)

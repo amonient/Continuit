@@ -1,6 +1,16 @@
 {
-  "format": 1,
+  "format": 2,
   "name": "The Drowned Bell",
   "start": "scn_harbour",
-  "lastDay": 5
+  "lastDay": 5,
+  "playerName": "Wren",
+  "page": {
+    "theme": "parchment",
+    "accent": "#7a3b2e",
+    "lettering": "typewriter",
+    "cover": {
+      "file": "bell.png",
+      "description": "A bell under water"
+    }
+  }
 }

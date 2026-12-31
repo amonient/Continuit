@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { AlertIcon } from "../alerts/AlertIcon";
 import type { Marks } from "../alerts/alerts";
 import type { Severity } from "../alerts/model";
+import { copy, useCopied } from "../editor/clipboard";
+import { copyBlocks } from "../story/copy";
 import { newBlock, newBranch, newOption } from "../story/create";
 import type { Block, CheckBlock, ChoiceBlock, DialogueBlock, Presence } from "../story/model";
 import { ConditionField, OptionalCondition } from "./ConditionEditor";
@@ -11,12 +13,12 @@ import {
   Icon,
   IconButton,
   Select,
-  TextArea,
   TextInput,
   Titled,
   type Change,
 } from "./fields";
 import { DestinationPicker, SpeakerPicker } from "./references";
+import { Writing } from "./Writing";
 
 const blockNames: Record<Block["type"], string> = {
   dialogue: "Dialogue",
@@ -53,6 +55,13 @@ export function BlockList({ value, marks, onChange }: Props) {
     const block = newBlock(type);
     setAdded(block.id);
     onChange([...value, block]);
+  }
+
+  const copied = useCopied();
+  function paste() {
+    const blocks = copyBlocks([...copied]);
+    setAdded(blocks[0]!.id);
+    onChange([...value, ...blocks]);
   }
 
   function drop() {
@@ -120,6 +129,20 @@ export function BlockList({ value, marks, onChange }: Props) {
           </AddButton>
         ))}
       </div>
+      {(copied.length > 0 || value.length > 1) && (
+        <div className="flex flex-wrap" role="group" aria-label="Copy and paste">
+          {value.length > 1 && (
+            <AddButton icon="copy" title="Then open another scene and paste them there" onClick={() => copy(value)}>
+              Copy all blocks
+            </AddButton>
+          )}
+          {copied.length > 0 && (
+            <AddButton onClick={paste}>
+              Paste {copied.length === 1 ? blockNames[copied[0]!.type].toLowerCase() : `${copied.length} blocks`}
+            </AddButton>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -181,6 +204,7 @@ function BlockEditor(props: BlockProps) {
         </h4>
         <IconButton icon="up" label="Move up" disabled={!onUp} onClick={onUp} />
         <IconButton icon="down" label="Move down" disabled={!onDown} onClick={onDown} />
+        <IconButton icon="copy" label="Copy block" onClick={() => copy([block])} />
         <IconButton icon="delete" label="Delete block" onClick={onRemove} />
       </div>
       <div data-body className="space-y-2.5 p-2.5">
@@ -244,7 +268,7 @@ function Dialogue({ block, onChange }: { block: DialogueBlock; onChange: Change<
           onChange={(emotion, merge) => onChange({ ...block, emotion }, merge)}
         />
       </div>
-      <TextArea
+      <Writing
         label="Line"
         placeholder="What is said"
         value={block.text}
@@ -276,7 +300,7 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
   const { options } = block;
   return (
     <>
-      <TextArea
+      <Writing
         label="Prompt"
         placeholder="What the player is asked (optional)"
         value={block.prompt ?? ""}
@@ -296,7 +320,8 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
                 onChange={(options) => onChange({ ...block, options })}
               />
               <div className="space-y-2">
-                <TextInput
+                <Writing
+                  oneLine
                   label={`Option ${index + 1}`}
                   placeholder="What the player can pick"
                   value={option.text}

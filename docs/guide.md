@@ -10,6 +10,8 @@ would get stuck, or meet someone who should not be there.
 - [Quest lanes](#quest-lanes)
 - [Alerts](#alerts)
 - [The simulator](#the-simulator)
+- [Share as a web page](#share-as-a-web-page)
+- [Export the script](#export-the-script)
 - [Export to Unity](#export-to-unity)
 - [Your files](#your-files)
 
@@ -95,6 +97,7 @@ turns up. From here you could:
 
 - close the project and open **The Lantern Festival** on the start screen, to see
   side quests that can be done in any order
+- [send your story to someone](#share-as-a-web-page), who can play it in their browser
 - [play your story in Unity](#export-to-unity)
 
 ## Writing scenes
@@ -124,6 +127,28 @@ Conditions decide everything about order. They look the same wherever they are.
 | After any two of three | Choose the condition **At least** and add all three |
 | A mission that helps but is not needed | Put the condition on a line or option in the scene, not on the scene |
 | Only for a while | Press **Close for good when…** and say when. To use days, turn on the **Day counter** in the project settings |
+
+### Values and styles in text
+
+Text can show what the story remembers. Type a name in braces, such as `You have {Coins}
+coins`, or pick it from **Insert a value** beside **Script**. It works with items, stats and
+factions, and in lines, questions and options.
+
+- `{day}` shows the day, if the story has a day counter.
+- `{player}` shows the player's name. On a web page, readers are asked for it first. In the
+  project settings, **Player's name** says what to use until there is one.
+- For *italic* and **bold**, select some text and press **I** or **B**, or Ctrl+I or Ctrl+B.
+  That puts stars around it: `*italic*` and `**bold**`.
+- To write a star or brace itself, put a backslash before it: `\*`.
+
+You can rename what a text shows, and the text follows.
+
+### Use something again
+
+- The copy button on a block copies it, and **Copy all blocks** copies the whole script of a
+  scene. **Paste** then appears in every scene of the project.
+- The copy button at the top of a scene duplicates it. The copy leads to the same places, and
+  nothing leads to the copy yet.
 
 ### Good to know
 
@@ -196,9 +221,52 @@ to the start. Nothing you do here changes your story.
 - **Edit scene**, or a click on the map, goes back to editing. The playthrough
   waits, and is played again in the story as you leave it.
 
+## Share as a web page
+
+1. Press **Export**, and pick **Web page**.
+2. Press **Choose**, give the file a name and save.
+3. Press **Export**.
+
+That makes one `.html` file with the whole story in it. Send it any way you send files.
+Whoever gets it opens it in their web browser. They do not need Continuit, an account or
+the internet, and nothing they do is sent anywhere.
+
+**Web page** in the project settings says how it looks: the colours, the lettering and a
+cover. In a scene, **Picture** under **Details** is shown when that scene begins. Describe
+each picture, so that players who cannot see it know what it shows.
+
+- **It is meant for computers.** Phones often show a file like this without running it. To
+  play on a phone, the file has to be on a website. It also works there as it is.
+- Some mail services do not let `.html` files through. Put it in a zip, or share it another
+  way. It has to be taken out of the zip before it is opened.
+- **Back** undoes the last step. Most browsers also remember where the reader was. If you
+  send a newer version, they may go on from as far as it is still the same.
+- Options that are ruled out are not shown. In free roam, readers see the names of the
+  scenes and areas they can go to.
+- Your notes and the map are left out. Everything else is in the file, so someone who looks
+  inside it can find the parts they have not played.
+- If something is broken, the window says so first. A reader who gets stuck is told that it
+  is a gap in the story, and can go back.
+
+## Export the script
+
+Press **Export** and pick one of these, then choose where to put it:
+
+- **Document** is a Word file to read, proofread or record from. It has the scenes in order,
+  with who speaks and how, when a line is said, and where each choice leads.
+- **Spreadsheet** is an Excel file with one row for every line, question and option. Sort or
+  filter it to find all the lines of one character, or send it to a translator.
+
+Your notes are left out of both. They are copies: what someone changes in them does not come
+back into your story. Continuit does not write over a file that was changed since, so choose
+another name for the next one.
+
+Every row of the spreadsheet has an ID that stays the same when the text changes. If the
+story shows values, the last column has the text as a game needs it.
+
 ## Export to Unity
 
-1. Press **Export**, then **Choose**, and go to the `Assets` folder of your game.
+1. Press **Export**, pick **Unity**, then press **Choose**, and go to the `Assets` folder of your game.
    Give the file a name and save.
 2. Press **Export**. The whole story goes into that file, without your notes and
    the map.
@@ -222,7 +290,8 @@ Continuit's source.
 ## Your files
 
 A project is an ordinary folder. Copy it to make a backup, or keep it in Git to work
-with others: every scene is a small text file of its own.
+with others: every scene is a small text file of its own. Pictures are copied into its
+`pictures` folder, and stay there when you stop using them. You can delete those yourself.
 
 Continuit works without the internet. It does not send your story, or anything about
 you, anywhere.

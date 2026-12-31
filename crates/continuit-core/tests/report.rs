@@ -177,6 +177,8 @@ fn words_and_places_on_the_map_make_no_difference() {
     let project = sample("days");
     let mut reworded = project.clone();
     reworded.settings.name = "Another name".into();
+    reworded.settings.player_name = Some("Wren".into());
+    reworded.settings.page.theme = Theme::Forest;
     reworded.layout = Layout::default();
     for scene in reworded.scenes.values_mut() {
         scene.name += "!";

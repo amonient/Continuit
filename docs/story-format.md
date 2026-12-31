@@ -1,4 +1,4 @@
-# Story format, version 1
+# Story format, version 2
 
 A project is a folder of JSON files. The exact definition is
 [`model.rs`](../crates/continuit-core/src/model.rs), and
@@ -7,10 +7,11 @@ small project that uses all of it.
 
 ```
 my-story/
-  continuit.json        name, format version, start scene, last day
+  continuit.json        name, format version, start scene, last day, look of the web page
   layout.json           where scenes sit on the map
   scenes/scn_*.json     one file per scene
   world/*.json          chapters, quests, npcs, items, factions, stats, areas, flags
+  pictures/*            what the web page shows
 ```
 
 Empty lists have no file, and fields left at their default are not written.
@@ -73,6 +74,40 @@ expires if unfinished.
 `to` and `otherwise` are `{ "scene": "scn_x" }`, `"continue"` (the next block) or
 `"leave"`. Leaving them out means not decided yet.
 
+## Text
+
+What players read, which is `text` and `prompt`, can have these in it:
+
+| Written | Shows |
+| --- | --- |
+| `{itm_x}`, `{stt_x}`, `{fac_x}` | How many or how much there is right now |
+| `{day}` | The day |
+| `{player}` | The player's name, or `playerName` in `continuit.json` until they have one, or "Player" |
+| `*text*`, `**text**`, `***text***` | Italic, bold, and both |
+| `\*`, `\{` | A plain star or brace |
+
+- Anything else in braces is shown as it is written, and is worth a look to the checks.
+- A star opens a style only when a letter or other sign follows it, and closes one only when
+  it follows one. Stars that do neither, or that have no partner, are plain.
+- The exact answers for difficult cases are in
+  [`text.json`](../crates/continuit-core/tests/fixtures/text.json). The app, the web page and
+  the Unity player are all tested with it.
+
+## Pictures and the web page
+
+A scene can have a `picture`: `{ "file": "harbour.webp", "description": "Boats at dawn" }`.
+The file is in the `pictures` folder, and is a PNG, JPEG, WebP or GIF. Only the web page
+shows pictures.
+
+`page` in `continuit.json` has the look of that page. All of it can be left out:
+
+| Field | Holds |
+| --- | --- |
+| `theme` | `auto` (light or dark, as the reader's system), `light`, `dark`, `parchment`, `forest`, `midnight` or `rose` |
+| `accent` | A colour such as `#8a3b1e`. The page makes it darker or lighter if it would be hard to read |
+| `lettering` | `book`, `plain` or `typewriter` |
+| `cover` | A picture, as in a scene |
+
 ## Conditions
 
 - Groups: `all`, `any`, `atLeast` (with a `count`), `not`
@@ -102,3 +137,10 @@ Only files whose content changed are written. If one of those was edited outside
 Continuit since it was read, nothing is written and the save reports the files.
 Links to things that do not exist can be saved: reporting them is the checker's
 job.
+
+## Versions
+
+Version 2 added everything under [Text](#text) and
+[Pictures and the web page](#pictures-and-the-web-page). Continuit still opens version 1, and
+saves it as version 2 at the first change. A star or brace in an older story now means what it
+does here.

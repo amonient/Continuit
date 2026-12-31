@@ -4,10 +4,12 @@ import { explain } from "../alerts/words";
 import { Button, IconButton, PrimaryButton } from "../components/fields";
 import { Picker } from "../components/Picker";
 import { useOptions } from "../components/references";
+import { Said } from "../components/Writing";
 import { editor, useProject } from "../editor/editor";
 import { describe } from "../story/describe";
 import type { Block, ChoiceBlock, DialogueBlock, Project } from "../story/model";
-import type { Fact, Now, PlayEvent, SpeakerProblem } from "./model";
+import { playerName, type Fill } from "../story/text";
+import type { Fact, Now, PlayEvent, SpeakerProblem, Values } from "./model";
 import {
   act,
   dismissAlert,
@@ -196,16 +198,23 @@ function EventRow({ event, problem, project }: EventRowProps) {
     case "line": {
       const line = blockOf(project, event) as DialogueBlock | undefined;
       const area = project.world.areas.find((a) => a.id === project.scenes[event.scene]?.area)?.name;
-      return line ? <Line line={line} problem={problem} areaName={area} project={project} /> : null;
+      return line ? (
+        <Line line={line} fill={fillFrom(event.values, project)} problem={problem} areaName={area} project={project} />
+      ) : null;
     }
     case "picked": {
       const choice = blockOf(project, event) as ChoiceBlock | undefined;
       const option = choice?.options.find((o) => o.id === event.option);
+      const fill = fillFrom(event.values, project);
       return (
         <li>
-          {choice?.prompt && <p className="mb-1 wrap-anywhere">{choice.prompt}</p>}
+          {choice?.prompt && (
+            <p className="mb-1 whitespace-pre-wrap wrap-anywhere">
+              <Said text={choice.prompt} fill={fill} />
+            </p>
+          )}
           <p className="ml-6 rounded-[3px] bg-field px-2.5 py-1.5 font-medium wrap-anywhere">
-            {option?.text || "Untitled option"}
+            {option?.text ? <Said text={option.text} fill={fill} /> : "Untitled option"}
           </p>
         </li>
       );
@@ -227,18 +236,24 @@ function EventRow({ event, problem, project }: EventRowProps) {
   }
 }
 
+/** What texts show at some point in the story. */
+function fillFrom(values: Values | undefined, { settings }: Project): Fill {
+  return (name) => (name === "player" ? playerName(settings) : values?.[name]?.toString());
+}
+
 function blockOf(project: Project, at: { scene: string; block: string }): Block | undefined {
   return project.scenes[at.scene]?.blocks.find((block) => block.id === at.block);
 }
 
 interface LineProps {
   line: DialogueBlock;
+  fill: Fill;
   problem: SpeakerProblem | null;
   areaName: string | undefined;
   project: Project;
 }
 
-function Line({ line, problem, areaName, project }: LineProps) {
+function Line({ line, fill, problem, areaName, project }: LineProps) {
   const { speaker, emotion, text } = line;
   const name =
     typeof speaker === "object"
@@ -255,7 +270,7 @@ function Line({ line, problem, areaName, project }: LineProps) {
         </p>
       )}
       <p className={`whitespace-pre-wrap wrap-anywhere ${text ? "" : "text-muted"}`}>
-        {text || "Nothing written yet"}
+        {text ? <Said text={text} fill={fill} /> : "Nothing written yet"}
       </p>
       {problem && (
         <p className="mt-1 flex gap-1.5 text-broken">
@@ -343,13 +358,18 @@ const big =
   "block w-full rounded-[3px] border border-control bg-white px-3 py-2 text-left wrap-anywhere " +
   "hover:border-navy hover:bg-field disabled:border-line disabled:bg-white disabled:text-muted";
 
-function Options({ now, project }: { now: Now & { block: string; scene: string }; project: Project }) {
+function Options({ now, project }: { now: Now & { type: "choice" | "noOption" }; project: Project }) {
   const block = blockOf(project, now);
   if (block?.type !== "choice") return null;
   const open = now.type === "choice" ? now.options : [];
+  const fill = fillFrom(now.values, project);
   return (
     <div className="mb-3">
-      {block.prompt && <p className="mb-2 wrap-anywhere">{block.prompt}</p>}
+      {block.prompt && (
+        <p className="mb-2 whitespace-pre-wrap wrap-anywhere">
+          <Said text={block.prompt} fill={fill} />
+        </p>
+      )}
       <ul aria-label="Options" className="space-y-1.5">
         {block.options.map((option) => {
           const isOpen = open.includes(option.id);
@@ -362,7 +382,9 @@ function Options({ now, project }: { now: Now & { block: string; scene: string }
                 data-act={isOpen || undefined}
                 onClick={() => act({ type: "pick", option: option.id })}
               >
-                <span className="font-medium">{option.text || "Untitled option"}</span>
+                <span className="font-medium">
+                  {option.text ? <Said text={option.text} fill={fill} /> : "Untitled option"}
+                </span>
                 {!isOpen && option.when && (
                   <span className="block text-[15px]">Needs: {describe(option.when, project)}</span>
                 )}

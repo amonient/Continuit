@@ -3,6 +3,7 @@
 import { kindNames, kindOf } from "../story/create";
 import { describe } from "../story/describe";
 import type { Block, Branch, ChoiceOption, Project } from "../story/model";
+import { inShort } from "../story/text";
 import type { After, Alert, RouteStep, Spot } from "./model";
 
 interface Found {
@@ -26,7 +27,7 @@ const sceneName = (project: Project, id: string) => quote(project.scenes[id]?.na
 
 /** What the option or branch is called, to start a sentence with. */
 function partName(project: Project, { option, branch }: Found): string | null {
-  if (option) return quote(option.text, "Untitled option");
+  if (option) return quote(inShort(option.text, project.world), "Untitled option");
   if (branch) return `“If ${describe(branch.when, project)}”`;
   return null;
 }
@@ -62,7 +63,7 @@ export function explain({ place, problem }: Alert, project: Project): string {
       if (place.kind === "areas") return "Locked, and nothing ever unlocks it.";
       return "Checked, but nothing in the story ever changes it.";
     case "neverChecked":
-      return "Changed, but nothing in the story ever checks it.";
+      return "Changed, but nothing in the story ever checks or shows it.";
     case "unused":
       return "Not used in the story yet.";
     case "contradiction":
@@ -71,6 +72,8 @@ export function explain({ place, problem }: Alert, project: Project): string {
       return "This can never open, because its condition can never be true.";
     case "neverExpires":
       return "This never closes, because that condition can never be true.";
+    case "unknownValue":
+      return `“{${problem.name}}” is not an item, stat or faction, so players see it just as it is written.`;
     case "softLock":
       return part
         ? `After picking ${part}, no ending can be reached.`

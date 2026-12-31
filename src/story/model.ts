@@ -17,6 +17,23 @@ export interface Settings {
   name: string;
   start?: string;
   lastDay?: number;
+  playerName?: string;
+  page?: PageLook;
+}
+
+export type Theme = "auto" | "light" | "dark" | "parchment" | "forest" | "midnight" | "rose";
+export type Lettering = "book" | "plain" | "typewriter";
+
+export interface PageLook {
+  theme?: Theme;
+  accent?: string;
+  lettering?: Lettering;
+  cover?: Picture;
+}
+
+export interface Picture {
+  file: string;
+  description?: string;
 }
 
 export interface World {
@@ -91,6 +108,7 @@ export interface Scene {
   open?: Availability;
   repeatable?: boolean;
   presence?: Presence;
+  picture?: Picture;
   blocks: Block[];
   next?: Next;
 }

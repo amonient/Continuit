@@ -44,24 +44,18 @@ fn a_bundle_holds_the_whole_story_and_nothing_private() {
         assert!(bundle::is_bundle(text.as_bytes()), "{name}");
 
         // Put back together, it is the same project.
-        let mut json: Value = serde_json::from_str(&text).unwrap();
-        let mut back = Project::new(json["name"].as_str().unwrap());
-        back.settings.start = serde_json::from_value(json["start"].take()).unwrap();
-        back.settings.last_day = serde_json::from_value(json["lastDay"].take()).unwrap();
-        back.world = serde_json::from_value(json["world"].take()).unwrap();
-        for scene in json["scenes"].as_array_mut().unwrap() {
-            let fields = scene.as_object_mut().unwrap();
-            let id = fields.remove("id").unwrap();
-            let scene = serde_json::from_value(scene.take()).unwrap();
-            back.scenes
-                .insert(serde_json::from_value(id).unwrap(), scene);
-        }
+        let back = bundle::read(text.as_bytes()).unwrap();
         project
             .world
             .quests
             .iter_mut()
             .for_each(|q| q.notes.clear());
-        project.scenes.values_mut().for_each(|s| s.notes.clear());
+        // A game has pictures of its own.
+        project.settings.page = PageLook::default();
+        for scene in project.scenes.values_mut() {
+            scene.notes.clear();
+            scene.picture = None;
+        }
         for npc in &mut project.world.npcs {
             npc.notes.clear();
         }
@@ -70,6 +64,14 @@ fn a_bundle_holds_the_whole_story_and_nothing_private() {
         assert_eq!(back.scenes, project.scenes, "{name}");
         assert_eq!(back.settings, project.settings, "{name}");
     }
+}
+
+#[test]
+fn a_bundle_from_a_newer_version_is_not_guessed_at() {
+    let text = bundle::render(&Project::new("x"));
+    assert!(bundle::read(text.as_bytes()).is_some());
+    let newer = text.replace("\"continuit\": 2", "\"continuit\": 3");
+    assert!(bundle::read(newer.as_bytes()).is_none());
 }
 
 #[test]
@@ -123,6 +125,7 @@ fn walk(project: &Project, most: usize) -> Value {
         let values = (0..story.variables().len()).map(|v| state.value(v));
         walked.push(json!({
             "now": describe(project, &story, &state),
+            "says": says(project, &story, &state),
             "values": values.collect::<Vec<_>>(),
             "next": next,
         }));
@@ -184,6 +187,44 @@ fn describe(project: &Project, story: &Story, state: &State) -> String {
     }
 }
 
+/// What the player gets to read, with the values in it. The stars in these
+/// stories are all for styling. Options are sorted by ID.
+fn says(project: &Project, story: &Story, state: &State) -> Vec<String> {
+    let texts = match story.moment(state) {
+        Moment::Line { scene, block } | Moment::Choice { scene, block, .. } => {
+            match &project.scenes[story.scene_id(scene)].blocks[block] {
+                Block::Dialogue { text, .. } => vec![text],
+                Block::Choice {
+                    prompt, options, ..
+                } => {
+                    let mut options: Vec<_> = options.iter().collect();
+                    options.sort_by(|a, b| a.id.cmp(&b.id));
+                    let options = options.into_iter().map(|o| &o.text);
+                    [prompt].into_iter().chain(options).collect()
+                }
+                _ => unreachable!("nothing else stops for the player"),
+            }
+        }
+        _ => vec![],
+    };
+    let player = project.settings.player_name.as_deref().unwrap_or("Player");
+    let fill = |text: &String| {
+        let mut text = text.replace('*', "").replace("{player}", player);
+        for (index, variable) in story.variables().iter().enumerate() {
+            let name = match &variable.subject {
+                Subject::Item(id) => id.to_string(),
+                Subject::Stat(id) => id.to_string(),
+                Subject::Faction(id) => id.to_string(),
+                Subject::Day if project.settings.last_day.is_some() => "day".into(),
+                _ => continue,
+            };
+            text = text.replace(&format!("{{{name}}}"), &state.value(index).to_string());
+        }
+        text
+    };
+    texts.into_iter().map(fill).collect()
+}
+
 fn subject(subject: &Subject) -> String {
     match subject {
         Subject::Flag(id) => format!("flag {id}"),
@@ -211,6 +252,27 @@ fn from<T: serde::de::DeserializeOwned>(json: Value) -> T {
 fn stretched(seed: u64) -> Project {
     let mut project = random::random_story(seed);
     let rng = &mut fastrand::Rng::with_seed(seed);
+    let says = [
+        "",
+        "{stt_n}",
+        "Day {day}, {player}.",
+        "{itm_i} {itm_big} {fac_f}{fac_big}",
+        "{flg_x} {Name} {",
+    ];
+    project.settings.player_name = rng.bool().then(|| "Wren".into());
+    for block in project.scenes.values_mut().flat_map(|s| &mut s.blocks) {
+        let mut say = |text: &mut String| *text = says[rng.usize(..says.len())].into();
+        match block {
+            Block::Dialogue { text, .. } => say(text),
+            Block::Choice {
+                prompt, options, ..
+            } => {
+                say(prompt);
+                options.iter_mut().for_each(|option| say(&mut option.text));
+            }
+            _ => {}
+        }
+    }
     if rng.u8(..3) > 0 {
         return project;
     }
@@ -304,6 +366,7 @@ fn write_walks() {
     let folder = PathBuf::from(std::env::var("WALKS").expect("WALKS is where to write"));
     let count: u64 = std::env::var("STORIES").map_or(3_000, |n| n.parse().unwrap());
     fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("text.list"), include_str!("fixtures/text.json")).unwrap();
     let save = |name: &str, walks: &[Value]| {
         fs::write(folder.join(name), serde_json::to_string(walks).unwrap()).unwrap();
     };

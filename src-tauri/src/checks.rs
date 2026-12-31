@@ -203,7 +203,7 @@ impl Latest {
 mod tests {
     use super::*;
     use continuit_core::id::SceneId;
-    use continuit_core::model::{Next, Scene};
+    use continuit_core::model::{Block, Next, Scene, Speaker};
 
     fn wandering() -> Project {
         let mut project = Project::new("Story");
@@ -250,6 +250,38 @@ mod tests {
         reworded.settings.name = "Another name".into();
         assert_eq!(checks.start(reworded).number, first.number);
         assert!(checks.try_routes(first.number).is_some());
+    }
+
+    #[test]
+    fn values_in_the_words_still_count() {
+        let checks = Checks::default();
+        let mut project = wandering();
+        let say = |project: &mut Project, text: &str| {
+            let scene = project.scenes.values_mut().next().unwrap();
+            scene.blocks = vec![Block::Dialogue {
+                id: "blk_a".parse().unwrap(),
+                speaker: Speaker::Narrator,
+                emotion: String::new(),
+                when: None,
+                presence: None,
+                text: text.into(),
+            }];
+        };
+        project.settings.last_day = Some(3);
+        say(&mut project, "Day {day}, with {itm_gone}.");
+        let first = checks.start(project.clone());
+        assert_eq!(first.alerts.len(), 1);
+        let draft = checks.latest().draft.clone().unwrap();
+        let played = simulator::play(&draft.project, &draft.story, &Playthrough::default());
+        let played = serde_json::to_string(&played).unwrap();
+        assert!(played.contains(r#""day":1"#), "{played}");
+
+        say(&mut project, "It is day {day}. You have {itm_gone}!");
+        assert_eq!(checks.start(project.clone()).number, first.number);
+        say(&mut project, "It is day {day}.");
+        let fixed = checks.start(project);
+        assert_ne!(fixed.number, first.number);
+        assert_eq!(fixed.alerts, []);
     }
 
     #[test]

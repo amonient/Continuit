@@ -1,6 +1,8 @@
 mod checks;
 mod extras;
+mod office;
 mod packed;
+mod pictures;
 mod projects;
 
 use continuit_core::EngineInfo;
@@ -29,6 +31,10 @@ pub fn run() {
             projects::open_project,
             projects::save_project,
             projects::export_story,
+            projects::export_page,
+            projects::export_script,
+            pictures::add_picture,
+            pictures::read_picture,
             checks::check_story,
             checks::check_routes,
             checks::alert_route,

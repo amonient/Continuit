@@ -5,6 +5,9 @@
   "area": "are_harbour",
   "open": {},
   "repeatable": true,
+  "picture": {
+    "file": "harbour.webp"
+  },
   "blocks": [
     {
       "type": "dialogue",
@@ -35,7 +38,7 @@
       "speaker": {
         "npc": "npc_keeper"
       },
-      "text": "Do not ring it.",
+      "text": "Do *not* ring it, {player}. {itm_rope} ropes, {fac_divers} friends, day {day}.",
       "presence": "flashback"
     },
     {

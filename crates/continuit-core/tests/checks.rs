@@ -321,3 +321,34 @@ fn speed_on_a_large_story() {
         alerts.len()
     );
 }
+
+#[test]
+fn a_value_in_a_text_is_used_and_has_to_exist() {
+    let line = |text: &str| json!({"type": "dialogue", "id": "blk_1", "speaker": "narrator", "text": text});
+    let change = json!({"type": "trigger", "id": "blk_2", "effects": [
+        {"type": "adjustStat", "stat": "stt_n", "by": 1}, {"type": "advanceDay", "by": 1}
+    ]});
+    let found = |text| alerts(&project(json!([line(text), change])));
+    assert_eq!(
+        found("Nothing."),
+        [("stt_n".into(), AlertKind::NeverChecked)]
+    );
+    assert_eq!(found("{stt_n}, {player}, {day} and \\{Coins}"), []);
+    assert_eq!(
+        found("{stt_n}{itm_gone}{Coins}"),
+        [
+            ("blk_1".into(), AlertKind::Missing("itm_gone".into())),
+            ("blk_1".into(), AlertKind::UnknownValue("Coins".into())),
+        ]
+    );
+
+    let mut story = project(json!([
+        {"type": "choice", "id": "blk_1", "prompt": "{day}", "options": [
+            {"id": "opt_1", "text": "{oops}{stt_n}", "to": "continue"}
+        ]}
+    ]));
+    story.settings.last_day = None;
+    let found = alerts(&story);
+    assert!(found.contains(&("blk_1".into(), AlertKind::NoDayCounter)));
+    assert!(found.contains(&("opt_1".into(), AlertKind::UnknownValue("oops".into()))));
+}

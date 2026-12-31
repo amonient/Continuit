@@ -1,0 +1,106 @@
+import { expect, test } from "vitest";
+import type { Project } from "../story/model";
+import { readProject, samples } from "../test/samples";
+import { documentParts } from "./document";
+import { script, xml } from "./script";
+import { spreadsheetParts, spreadsheetRows } from "./spreadsheet";
+
+const every = readProject(samples["every feature"]);
+
+function textOf(name: string, parts: { name: string; text: string }[]): Document {
+  const parsed = new DOMParser().parseFromString(parts.find((p) => p.name === name)!.text, "application/xml");
+  expect(parsed.querySelector("parsererror")).toBeNull();
+  return parsed;
+}
+
+const paragraphs = (project: Project) =>
+  [...textOf("word/document.xml", documentParts(project)).getElementsByTagName("w:p")].map((p) => p.textContent);
+
+test("every part of the files is sound", () => {
+  for (const sample of Object.values(samples)) {
+    const project = readProject(sample);
+    for (const parts of [documentParts(project), spreadsheetParts(project)]) {
+      const names = parts.map((part) => part.name);
+      for (const name of names) textOf(name, parts);
+      // Everything that is listed is there, and nothing else is.
+      const types = textOf("[Content_Types].xml", parts);
+      const listed = [...types.getElementsByTagName("Override")].map((o) => o.getAttribute("PartName")!.slice(1));
+      expect(names.filter((n) => !n.endsWith(".rels") && n !== "[Content_Types].xml").sort()).toEqual(listed.sort());
+    }
+    // Every link leads to a scene that is in the document.
+    const { text } = documentParts(project).find((part) => part.name === "word/document.xml")!;
+    const marks = new Set([...text.matchAll(/w:name="(scene\d+)"/g)].map((m) => m[1]));
+    for (const [, anchor] of text.matchAll(/w:anchor="([^"]+)"/g)) expect(marks).toContain(anchor);
+  }
+});
+
+test("has each scene and text once, in the order of the story", () => {
+  for (const sample of Object.values(samples)) {
+    const project = readProject(sample);
+    const scenes = script(project).flatMap((part) => part.scenes);
+    expect(scenes.map((s) => s.id).sort()).toEqual(Object.keys(project.scenes).sort());
+    const written = Object.values(project.scenes)
+      .flatMap((s) => s.blocks)
+      .flatMap((b) =>
+        b.type === "dialogue" ? [[b.id, b.text]] : b.type === "choice" ? [[b.id, b.prompt], ...b.options.map((o) => [o.id, o.text])] : [],
+      )
+      .filter(([, text]) => text);
+    const ids = spreadsheetRows(project).slice(1).map((row) => row[0]);
+    expect(ids.sort()).toEqual(written.map(([id]) => id).sort());
+  }
+  const linear = script(readProject(samples.linear)).flatMap((part) => part.scenes.map((s) => s.name));
+  expect(linear[0]).toBe("Platform nine");
+});
+
+test("the document reads like a script", () => {
+  const text = paragraphs(every);
+  expect(text[0]).toBe("The Drowned Bell");
+  expect(text).toContain("Mara (wary)  Only if not (Met Mara on)");
+  expect(text).toContain("Do not ring it, {player}. {Rope} ropes, {Divers' guild} friends, day {day}.");
+  expect(text.join("\n")).not.toContain("Hub for the first chapter");
+  const { text: raw } = documentParts(every).find((part) => part.name === "word/document.xml")!;
+  expect(raw).toContain('<w:rPr><w:i/></w:rPr><w:t xml:space="preserve">not</w:t>');
+  // Two lines in one text stay two lines.
+  expect(raw).toContain('You said &quot;never again&quot;.</w:t><w:br/><w:t xml:space="preserve">Yet here');
+});
+
+test("the spreadsheet has a row for every text", () => {
+  const rows = spreadsheetRows(every);
+  expect(rows[0]).toEqual(["ID", "Part", "Scene", "Type", "Speaker", "Emotion", "Only if", "Text", "Text with IDs"]);
+  expect(rows.find((row) => row[0] === "blk_3")).toEqual([
+    "blk_3", expect.any(String), "Harbour at dawn", "Line", expect.any(String), "", "",
+    "Do *not* ring it, {player}. {Rope} ropes, {Divers' guild} friends, day {day}.",
+    "Do *not* ring it, {player}. {itm_rope} ropes, {fac_divers} friends, day {day}.",
+  ]);
+  expect(rows.find((row) => row[0] === "opt_dive")!.slice(3, 8)).toEqual(["Option", "", "", "Vault key ≥ 1", "Dive"]);
+  // Without values there is nothing to put back.
+  expect(spreadsheetRows(readProject(samples.linear))[0]).toHaveLength(8);
+});
+
+test("any text can go in", () => {
+  const odd = "=1+1 <b>&\"\u0000\u000b\ud800 ]]> \t\u202e\n- 😀";
+  const blocks = [{ type: "dialogue" as const, id: "blk_x", speaker: "narrator" as const, text: odd }];
+  const project = { ...every, scenes: { scn_x: { name: odd, blocks } } };
+  const cell = textOf("xl/worksheets/sheet1.xml", spreadsheetParts(project)).querySelector('c[r="H2"]')!;
+  expect(cell.getAttribute("t")).toBe("inlineStr");
+  expect(cell.textContent).toBe("=1+1 <b>&\"\ufffd ]]> \t\u202e\n- 😀");
+  textOf("word/document.xml", documentParts(project));
+  expect(xml("a\u0007<")).toBe("a&lt;");
+});
+
+test("scenes go under their chapters and side quests, or stand alone", () => {
+  expect(script(every).map((part) => part.title)).toContain("Other scenes");
+  // The side quests come after the story that they are beside.
+  const hub = script(readProject(samples.hub));
+  expect(hub.map((part) => part.title)).toEqual([
+    "Main story",
+    "Side quest: Oil for the lanterns",
+    "Side quest: The missing verse",
+    "Side quest: The highest kite",
+  ]);
+  expect(hub[0]!.scenes[0]!.name).toBe("Festival eve");
+
+  const world = { ...every.world, chapters: [], quests: [] };
+  const scenes = { scn_x: { name: "Only", blocks: [] } };
+  expect(script({ ...every, world, scenes }).map((part) => part.title)).toEqual([null]);
+});

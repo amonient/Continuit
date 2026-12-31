@@ -10,7 +10,7 @@ import {
 /** Reports a new value. Changes with the same `merge` key undo together. */
 export type Change<T> = (next: T, merge?: string) => void;
 
-const box =
+export const box =
   "min-w-0 rounded-[3px] bg-field px-2.5 hover:bg-field-hover focus:bg-white " +
   "focus:outline-2 focus:-outline-offset-2 focus:outline-navy placeholder:text-muted";
 
@@ -180,14 +180,14 @@ export function PrimaryButton({ className = "", ...props }: ButtonProps) {
 }
 
 /** A quiet button for adding one more of something. */
-export function AddButton({ children, className = "", ...props }: ButtonProps) {
+export function AddButton({ children, icon = "plus", className = "", ...props }: ButtonProps & { icon?: keyof typeof icons }) {
   return (
     <button
       type="button"
       className={`flex h-8 items-center gap-1.5 rounded-[3px] pr-2 pl-1 font-medium text-story hover:bg-field ${className}`}
       {...props}
     >
-      <Icon name="plus" />
+      <Icon name={icon} />
       {children}
     </button>
   );
@@ -203,6 +203,7 @@ const icons = {
   undo: "M6 3L3 6l3 3M3 6h6a4 4 0 010 8H6",
   redo: "M10 3l3 3-3 3M13 6H7a4 4 0 000 8h3",
   grip: "M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01",
+  copy: "M6 6h7v7H6zM10 3H3v7",
   delete: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5",
 };
 

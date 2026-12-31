@@ -1,13 +1,15 @@
 //! Commands that let the interface create, open and save projects.
 
+use crate::office::{self, Part};
 use crate::packed::unpack;
-use continuit_core::bundle;
+use crate::pictures;
 use continuit_core::id::SceneId;
 use continuit_core::model::{Project, Scene};
 use continuit_core::store::{Store, StoreError};
+use continuit_core::{bundle, page};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use tauri::State;
@@ -143,30 +145,121 @@ pub fn export_story(request: Request) -> Result<(), Failure> {
 }
 
 fn export(Export { path, to, project }: &Export) -> Result<(), Failure> {
-    if !to.is_absolute() {
-        return Err(Failure::new("Choose where to put the file."));
-    }
-    if !to
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
-    {
+    if !has_extension(to, "json") {
         return Err(Failure::new(
             "The file's name has to end in .json, or Unity cannot read it.",
         ));
     }
-    if to.starts_with(path) {
+    check_place(path, to, bundle::is_bundle)?;
+    bundle::write(to, project).map_err(|error| cannot_write(to, &error))
+}
+
+#[derive(Deserialize)]
+struct ExportPage {
+    /// As in [`Export`].
+    path: PathBuf,
+    to: PathBuf,
+    /// The page to put the story in, which comes with the interface.
+    page: String,
+    project: Project,
+}
+
+/// Writes a web page that plays the story.
+#[tauri::command(async)]
+pub fn export_page(request: Request) -> Result<(), Failure> {
+    let request: ExportPage = unpack(&request).map_err(Failure::new)?;
+    make_page(&request)
+}
+
+fn make_page(request: &ExportPage) -> Result<(), Failure> {
+    let ExportPage {
+        path,
+        to,
+        page: empty,
+        project,
+    } = request;
+    if !has_extension(to, "html") {
         return Err(Failure::new(
-            "This is inside the project's own folder. Choose a place in your game instead.",
+            "The file's name has to end in .html, or browsers cannot open it.",
         ));
     }
-    let failed = |error| Failure::new(format!("Could not write {}: {error}", to.display()));
+    check_place(path, to, page::is_page)?;
+    let pictures = pictures::all(path, project)?;
+    let text = page::render(empty, project, &pictures).ok_or_else(|| {
+        Failure::new("Part of Continuit is missing. Install it again to fix this.")
+    })?;
+    page::write(to, &text).map_err(|error| cannot_write(to, &error))
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ScriptKind {
+    Docx,
+    Xlsx,
+}
+
+/// Writes the script as a Word or Excel file. `path` is as in [`Export`], and
+/// the interface has made what goes in.
+#[tauri::command(async)]
+pub fn export_script(
+    path: PathBuf,
+    to: PathBuf,
+    kind: ScriptKind,
+    parts: Vec<Part>,
+) -> Result<(), Failure> {
+    let (extension, app) = match kind {
+        ScriptKind::Docx => ("docx", "Word"),
+        ScriptKind::Xlsx => ("xlsx", "Excel"),
+    };
+    if !has_extension(&to, extension) {
+        return Err(Failure::new(format!(
+            "The file's name has to end in .{extension}, or {app} cannot open it."
+        )));
+    }
+    if fs::read(&to).is_ok_and(|there| !office::is_export(&there)) {
+        return Err(Failure::new(
+            "There is a file by this name that was changed since, or that is not from Continuit. Choose another name to keep both.",
+        ));
+    }
+    check_place(&path, &to, office::is_export)?;
+    fs::write(&to, office::zip(&parts)).map_err(|error| {
+        // Office keeps others from writing to what it has open.
+        let is_open = cfg!(windows) && error.raw_os_error() == Some(32);
+        if is_open {
+            Failure::new(format!("This file is open in {app}. Close it there first."))
+        } else {
+            cannot_write(&to, &error)
+        }
+    })
+}
+
+fn has_extension(file: &Path, extension: &str) -> bool {
+    file.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+}
+
+fn cannot_write(file: &Path, error: &io::Error) -> Failure {
+    Failure::new(format!("Could not write {}: {error}", file.display()))
+}
+
+/// Makes sure that an export only ever replaces an export. `path` is the
+/// project's own folder.
+fn check_place(path: &Path, to: &Path, is_export: fn(&[u8]) -> bool) -> Result<(), Failure> {
+    if !to.is_absolute() {
+        return Err(Failure::new("Choose where to put the file."));
+    }
+    if to.starts_with(path) {
+        return Err(Failure::new(
+            "This is inside the project's own folder. Choose another place.",
+        ));
+    }
     match fs::read(to) {
-        Ok(there) if !bundle::is_bundle(&there) => {
+        Ok(there) if !is_export(&there) => {
             return Err(Failure::new(
                 "There is another kind of file by this name. Choose another name.",
             ));
         }
-        Err(error) if error.kind() != ErrorKind::NotFound => return Err(failed(error)),
+        Err(error) if error.kind() != ErrorKind::NotFound => return Err(cannot_write(to, &error)),
         _ => {}
     }
     // Writing would make the folder, which would hide that a game has moved.
@@ -175,12 +268,21 @@ fn export(Export { path, to, project }: &Export) -> Result<(), Failure> {
             "The folder it was in is gone. Choose where to put the file.",
         ));
     }
-    bundle::write(to, project).map_err(failed)
+    Ok(())
 }
 
 impl OpenProject {
     fn replace(&self, store: Store) {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(store);
+    }
+
+    /// Fails when another project is open by now.
+    pub fn check(&self, path: &Path) -> Result<(), Failure> {
+        let open = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match &*open {
+            Some(store) if store.root() == path => Ok(()),
+            _ => Err(Failure::new("This project is no longer open.")),
+        }
     }
 
     fn save(&self, path: &Path, project: &Project, overwrite: bool) -> Result<(), Failure> {
@@ -316,6 +418,76 @@ mod tests {
         }
         let kept = fs::read_to_string(game.join("package.json")).unwrap();
         assert_eq!(kept, r#"{"name": "mine"}"#);
+    }
+
+    #[test]
+    fn a_page_only_ever_replaces_a_page() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_, opened) = create(dir.path(), "Story").unwrap();
+        fs::write(dir.path().join("mine.html"), "<title>Mine</title>").unwrap();
+        let empty = r#"<meta name="generator" content="Continuit" /><title><!-- title --></title><!-- look --><!-- story -->"#;
+        let mut project = opened.project;
+        let mut export_to = |to: PathBuf, name: &str, page: &str| {
+            project.settings.name = name.into();
+            make_page(&ExportPage {
+                path: opened.path.clone(),
+                to,
+                page: page.into(),
+                project: project.clone(),
+            })
+        };
+
+        let file = dir.path().join("story.html");
+        export_to(file.clone(), "First", empty).unwrap();
+        export_to(file.clone(), "Second", empty).unwrap();
+        let text = fs::read_to_string(&file).unwrap();
+        assert!(text.contains("<title>Second</title>") && !text.contains("First"));
+
+        assert!(export_to(file.clone(), "Third", "not a page").is_err());
+        for elsewhere in [
+            dir.path().join("mine.html"),
+            dir.path().join("story.json"),
+            dir.path().join("gone/story.html"),
+            opened.path.join("story.html"),
+            "story.html".into(),
+        ] {
+            assert!(
+                export_to(elsewhere.clone(), "Third", empty).is_err(),
+                "{elsewhere:?}"
+            );
+        }
+        assert_eq!(fs::read_to_string(&file).unwrap(), text);
+        let kept = fs::read_to_string(dir.path().join("mine.html")).unwrap();
+        assert_eq!(kept, "<title>Mine</title>");
+    }
+
+    #[test]
+    fn a_script_never_replaces_what_someone_worked_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_, opened) = create(dir.path(), "Story").unwrap();
+        let export_to = |to: &str, text: &str| {
+            let parts = [
+                ("docProps/app.xml", "<Application>Continuit</Application>"),
+                ("word/document.xml", text),
+            ];
+            let parts = parts.map(|(name, text)| Part {
+                name: name.into(),
+                text: text.into(),
+            });
+            let to = dir.path().join(to);
+            export_script(opened.path.clone(), to, ScriptKind::Docx, parts.into())
+        };
+        export_to("script.docx", "First").unwrap();
+        export_to("script.docx", "Second").unwrap();
+        let file = dir.path().join("script.docx");
+        let text = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
+        assert!(text.contains("Second") && !text.contains("First"));
+
+        fs::write(&file, b"PK as Word saved it").unwrap();
+        assert!(export_to("script.docx", "Third").is_err());
+        assert_eq!(fs::read(&file).unwrap(), b"PK as Word saved it");
+        assert!(export_to("script.xlsx", "Third").is_err());
+        assert!(export_to("Story/script.docx", "Third").is_err());
     }
 
     #[test]

@@ -61,6 +61,28 @@ if (play.Now is Roaming roaming)
         if (scene.Area?.Id == "are_harbour") play.Enter(scene);
 ```
 
+## Values and styles in text
+
+`Text` and `Prompt` have the values filled in, such as how many coins there are, and no
+styles. For *italic* and **bold**, use these in a label that knows rich text, which UI Toolkit
+and TextMesh Pro labels do:
+
+| Plain | With styles |
+| --- | --- |
+| `line.Text` | `line.RichText` |
+| `choice.Prompt` | `choice.RichPrompt` |
+| `option.Text` | `option.RichText` |
+
+If your game asks for the player's name, tell the story:
+
+```csharp
+play.PlayerName = nameField.value;
+```
+
+It goes with the save. Until then the story uses the name from Continuit's project settings.
+For a translation with the same `{…}` and stars in it, call `play.Fill(translated)`, or
+`play.Fill(translated, rich: true)` to have the styles.
+
 ## Let the game and the story affect each other
 
 Everything goes by the ID it has in the exported file. Names can change, but IDs

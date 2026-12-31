@@ -1,4 +1,4 @@
-import type { Compare, Condition, Project, World } from "./model";
+import type { Compare, Condition, Effect, Project, World } from "./model";
 
 const signs: Record<Compare, string> = {
   "==": "=",
@@ -56,4 +56,38 @@ function join(of: Condition[], word: string, project: Project): string {
   return of
     .map((c) => (mixed(c) ? `(${describe(c, project)})` : describe(c, project)))
     .join(word);
+}
+
+/** Puts what an effect does into a few words. */
+export function describeEffect(effect: Effect, project: Project): string {
+  const name = (kind: keyof World, id: string) =>
+    project.world[kind].find((entity) => entity.id === id)?.name || "?";
+  const signed = (by: number) => (by < 0 ? `−${-by}` : `+${by}`);
+  const e = effect;
+  switch (e.type) {
+    case "setFlag":
+      return `${name("flags", e.flag)} ${e.value ? "on" : "off"}`;
+    case "giveItem":
+      return `${name("items", e.item)} ${signed(e.count)}`;
+    case "takeItem":
+      return `${name("items", e.item)} −${e.count}`;
+    case "adjustStat":
+      return `${name("stats", e.stat)} ${signed(e.by)}`;
+    case "adjustFaction":
+      return `${name("factions", e.faction)} ${signed(e.by)}`;
+    case "moveNpc":
+      return `${name("npcs", e.npc)} goes ${e.to ? `to ${name("areas", e.to)}` : "nowhere the player can go"}`;
+    case "setNpcStatus":
+      return `${name("npcs", e.npc)} is ${e.status}`;
+    case "setAreaUnlocked":
+      return `${name("areas", e.area)} ${e.unlocked ? "unlocked" : "locked"}`;
+    case "setQuestStatus":
+      return `${name("quests", e.quest)} ${e.status === "notStarted" ? "not started" : e.status}`;
+    case "setQuestStage": {
+      const quest = project.world.quests.find((q) => q.id === e.quest);
+      return `${quest?.name || "?"}: ${quest?.stages?.find((s) => s.id === e.stage)?.name || "?"}`;
+    }
+    case "advanceDay":
+      return e.by === 1 ? "1 day goes by" : `${e.by} days go by`;
+  }
 }

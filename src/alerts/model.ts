@@ -22,6 +22,7 @@ export type Problem =
   | { type: "unused" }
   | { type: "contradiction" }
   | { type: "neverExpires" }
+  | { type: "unknownValue"; name: string }
   | { type: "softLock" }
   | { type: "neverEnds" }
   | { type: "ghostSpeaker"; because: "dead" | "missing" | "elsewhere" }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Continuit
@@ -19,13 +20,14 @@ namespace Continuit
     /// <summary>A line of dialogue. <see cref="Playthrough.Continue"/> goes on.</summary>
     public sealed class Line : Moment
     {
-        internal Line(StoryScene scene, LineStep step) : base(scene)
+        internal Line(StoryScene scene, LineStep step, Func<string, string> fill) : base(scene)
         {
             Id = step.Id;
             Speaker = step.Speaker;
             Npc = step.Npc;
             Emotion = step.Emotion;
-            Text = step.Text;
+            Text = Continuit.Text.Plain(step.Text, fill);
+            RichText = Continuit.Text.Rich(step.Text, fill);
             Presence = step.Presence;
         }
 
@@ -36,17 +38,22 @@ namespace Continuit
         public Named Npc { get; }
         /// <summary>As the author wrote it, or empty.</summary>
         public string Emotion { get; }
+        /// <summary>What is said, with values and the player's name in it.</summary>
         public string Text { get; }
+        /// <summary>The same with bold and italic, as tags for Unity's text components.</summary>
+        public string RichText { get; }
         public Presence Presence { get; }
     }
 
     /// <summary>A choice. <see cref="Playthrough.Pick(Option)"/> goes on.</summary>
     public sealed class Choice : Moment
     {
-        internal Choice(StoryScene scene, ChoiceStep step, List<Option> options, List<Option> ruledOut) : base(scene)
+        internal Choice(StoryScene scene, ChoiceStep step, List<Option> options, List<Option> ruledOut,
+            Func<string, string> fill) : base(scene)
         {
             Id = step.Id;
-            Prompt = step.Prompt;
+            Prompt = Continuit.Text.Plain(step.Prompt, fill);
+            RichPrompt = Continuit.Text.Rich(step.Prompt, fill);
             Options = options;
             RuledOut = ruledOut;
         }
@@ -54,6 +61,7 @@ namespace Continuit
         public string Id { get; }
         /// <summary>What the player is asked, or empty.</summary>
         public string Prompt { get; }
+        public string RichPrompt { get; }
         public IReadOnlyList<Option> Options { get; }
         /// <summary>Options whose condition does not hold, for games that show them greyed out.</summary>
         public IReadOnlyList<Option> RuledOut { get; }
@@ -61,14 +69,16 @@ namespace Continuit
 
     public sealed class Option
     {
-        internal Option(string id, string text)
+        internal Option(OptionStep step, Func<string, string> fill)
         {
-            Id = id;
-            Text = text;
+            Id = step.Id;
+            Text = Continuit.Text.Plain(step.Text, fill);
+            RichText = Continuit.Text.Rich(step.Text, fill);
         }
 
         public string Id { get; }
         public string Text { get; }
+        public string RichText { get; }
     }
 
     /// <summary>

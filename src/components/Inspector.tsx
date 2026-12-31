@@ -5,6 +5,7 @@ import { editor, useEditor, useProject, type Selection } from "../editor/editor"
 import { playFrom } from "../simulator/simulator";
 import { addScene, kindNames, newId, type WorldKind } from "../story/create";
 import type { Area, Flag, Item, Npc, Presence, Project, Quest, Scene, Score } from "../story/model";
+import { duplicateScene } from "../story/copy";
 import { reachesEnd } from "../story/links";
 import { byName, findUses } from "../story/uses";
 import { BlockList, moved, PartHeader } from "./BlockList";
@@ -24,7 +25,9 @@ import {
   Toggle,
   type Change,
 } from "./fields";
+import { PageLookEditor, PictureField } from "./PageLook";
 import { EntityPicker, NextPicker } from "./references";
+import { WritingTools } from "./Writing";
 
 /** Edits whatever is selected. */
 export function Inspector() {
@@ -63,6 +66,26 @@ function ProjectEditor() {
           }
         />
       </Field>
+      <div>
+        <Field label="Player’s name">
+          <TextInput
+            placeholder="Player"
+            value={settings.playerName ?? ""}
+            onChange={(name, merge) =>
+              editor.edit(
+                (p) => {
+                  if (name) p.settings.playerName = name;
+                  else delete p.settings.playerName;
+                },
+                { merge },
+              )
+            }
+          />
+        </Field>
+        <p className="mt-1 text-muted">
+          Shown where the script has {"{player}"}, until players choose their own.
+        </p>
+      </div>
       <Titled title="Start scene">
         <EntityPicker
           kind="scenes"
@@ -115,6 +138,7 @@ function ProjectEditor() {
           />
         </Field>
       )}
+      <PageLookEditor />
     </div>
   );
 }
@@ -132,6 +156,8 @@ function SceneEditor({ id }: { id: string }) {
   const isStart = useProject((p) => p.settings.start === id);
   const alerts = useAlerts((s) => s.byId.get(id));
   const marks = useMemo(() => marksOf(alerts), [alerts]);
+  /** The line, prompt or option that was last written in. */
+  const [field, setField] = useState<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const change: Change<Scene> = (next, merge) =>
     editor.edit(
       (p) => {
@@ -150,8 +176,16 @@ function SceneEditor({ id }: { id: string }) {
       </div>
       <AlertsHere id={id} />
 
-      <section aria-label="Script">
-        <h3 className="mb-2 text-lg font-semibold">Script</h3>
+      <section
+        aria-label="Script"
+        onFocus={({ target }) => {
+          if (target.matches("[data-writing]")) setField(target as HTMLInputElement);
+        }}
+      >
+        <div className="sticky -top-5 z-20 mb-1 flex min-h-11 items-center justify-between bg-white">
+          <h3 className="text-lg font-semibold">Script</h3>
+          {field?.isConnected && <WritingTools field={field} />}
+        </div>
         <BlockList
           value={scene.blocks}
           marks={marks}
@@ -235,6 +269,20 @@ function SceneEditor({ id }: { id: string }) {
             />
           </>
         )}
+        <PictureField
+          title="Picture"
+          hint="Shown on the web page when the scene begins."
+          value={scene.picture}
+          onChange={(picture, merge) =>
+            // Copying a file takes a moment, in which the scene can change.
+            editor.edit(
+              (p) => {
+                if (p.scenes[id]) p.scenes[id].picture = picture;
+              },
+              { merge },
+            )
+          }
+        />
         <Notes value={scene.notes} onChange={(notes, merge) => change({ ...scene, notes }, merge)} />
       </section>
       <Uses id={id} title="Leads here" />
@@ -456,6 +504,7 @@ function Header({ kind, id, name, onRename }: HeaderProps) {
       <div className="flex items-center">
         <p className="flex-1 text-muted">{noun[0]!.toUpperCase() + noun.slice(1)}</p>
         {kind !== "scenes" && <MoveButtons kind={kind} id={id} />}
+        {kind === "scenes" && <IconButton icon="copy" label="Duplicate scene" onClick={() => duplicate(id)} />}
         <DeleteButton kind={kind} id={id} name={name} />
       </div>
       <input
@@ -473,6 +522,15 @@ function Header({ kind, id, name, onRename }: HeaderProps) {
       )}
     </div>
   );
+}
+
+function duplicate(id: string) {
+  const scene = editor.state.project!.scenes[id]!;
+  let copy = "";
+  editor.edit((p) => {
+    copy = duplicateScene(p, id, scene);
+  });
+  editor.select({ kind: "scenes", id: copy }, { naming: true });
 }
 
 function MoveButtons({ kind, id }: { kind: WorldKind; id: string }) {

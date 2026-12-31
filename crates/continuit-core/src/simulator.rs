@@ -8,7 +8,9 @@ use crate::id::*;
 use crate::model::*;
 use crate::play::*;
 use crate::story::*;
+use crate::text::{self, Shown};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -118,6 +120,10 @@ pub struct Played {
     pub facts: Vec<Fact>,
 }
 
+/// The values that a text shows, by what it has in braces. The player's name is
+/// not among them, because the story does not know it.
+pub type Values = BTreeMap<String, i32>;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
     tag = "type",
@@ -134,11 +140,15 @@ pub enum Event {
         scene: SceneId,
         block: BlockId,
         problem: Option<SpeakerProblem>,
+        #[serde(skip_serializing_if = "Values::is_empty")]
+        values: Values,
     },
     Picked {
         scene: SceneId,
         block: BlockId,
         option: OptionId,
+        #[serde(skip_serializing_if = "Values::is_empty")]
+        values: Values,
     },
     /// A check took a branch, or `None` for "otherwise".
     Checked {
@@ -176,6 +186,9 @@ pub enum Now {
         block: BlockId,
         /// Those that are not ruled out.
         options: Vec<OptionId>,
+        /// For the prompt and every option, ruled out or not.
+        #[serde(skip_serializing_if = "Values::is_empty")]
+        values: Values,
     },
     Roaming {
         scenes: Vec<SceneId>,
@@ -196,6 +209,8 @@ pub enum Now {
     NoOption {
         scene: SceneId,
         block: BlockId,
+        #[serde(skip_serializing_if = "Values::is_empty")]
+        values: Values,
     },
     NothingOpen,
     Loop {
@@ -301,15 +316,16 @@ fn now(project: &Project, story: &Story, state: &State) -> Now {
         },
         Moment::Choice {
             scene,
-            block,
+            block: index,
             options: open,
-        } => match block_of(scene, block) {
+        } => match block_of(scene, index) {
             Block::Choice {
                 id: block, options, ..
             } => Now::Choice {
                 scene: id(scene),
                 block: block.clone(),
                 options: open.into_iter().map(|i| options[i].id.clone()).collect(),
+                values: story.values(texts(block_of(scene, index)), state),
             },
             _ => unreachable!("only choices have options"),
         },
@@ -324,11 +340,24 @@ fn now(project: &Project, story: &Story, state: &State) -> Now {
             Stuck::NoOption { scene, block } => Now::NoOption {
                 scene: id(scene),
                 block: block_of(scene, block).id().clone(),
+                values: story.values(texts(block_of(scene, block)), state),
             },
             Stuck::NothingOpen => Now::NothingOpen,
             Stuck::Loop { scene } => Now::Loop { scene: id(scene) },
         },
     }
+}
+
+/// What a choice says.
+fn texts(block: &Block) -> Vec<&String> {
+    let Block::Choice {
+        prompt, options, ..
+    } = block
+    else {
+        return Vec::new();
+    };
+    let options = options.iter().map(|option| &option.text);
+    [prompt].into_iter().chain(options).collect()
 }
 
 /// Writes down what happens.
@@ -374,7 +403,9 @@ impl Log<'_> {
                 };
                 let id = self.story.scene_id(scene);
                 let Block::Choice {
-                    id: block, options, ..
+                    id: block,
+                    options,
+                    prompt,
                 } = &self.project.scenes[id].blocks[block]
                 else {
                     unreachable!("only choices have options");
@@ -387,6 +418,7 @@ impl Log<'_> {
                     scene: id.clone(),
                     block: block.clone(),
                     option: option.clone(),
+                    values: self.story.values([prompt, &options[index].text], state),
                 });
                 self.perform(Action::Pick(index), state);
             }
@@ -444,11 +476,15 @@ impl Log<'_> {
         match passed {
             Passed::Step { scene, block } => {
                 let block = &project.scenes[self.story.scene_id(scene)].blocks[block];
-                if let Block::Dialogue { id: block, .. } = block {
+                if let Block::Dialogue {
+                    id: block, text, ..
+                } = block
+                {
                     self.events.push(Event::Line {
                         scene: id(scene),
                         block: block.clone(),
                         problem: self.story.speaker_problem(state),
+                        values: self.story.values([text], state),
                     });
                 }
             }
@@ -506,6 +542,23 @@ impl Log<'_> {
 impl Story {
     fn scene_index(&self, id: &SceneId) -> Option<usize> {
         self.scene_ids.iter().position(|scene| scene == id)
+    }
+
+    fn values<'a>(&self, texts: impl IntoIterator<Item = &'a String>, state: &State) -> Values {
+        let mut values = Values::new();
+        for shown in texts.into_iter().flat_map(|text| text::shown(text)) {
+            let (name, subject) = match shown {
+                Shown::Player | Shown::Unknown(_) => continue,
+                Shown::Day => ("day".into(), Subject::Day),
+                Shown::Item(id) => (id.to_string(), Subject::Item(id)),
+                Shown::Stat(id) => (id.to_string(), Subject::Stat(id)),
+                Shown::Faction(id) => (id.to_string(), Subject::Faction(id)),
+            };
+            if let Some(var) = self.variable(&subject) {
+                values.insert(name, state.value(var));
+            }
+        }
+        values
     }
 
     /// Returns nothing when it is about something the story does not have.

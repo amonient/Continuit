@@ -9,6 +9,8 @@ import type { Failure } from "./editor/editor";
 import { pack } from "./pack";
 import type { Played, Playthrough, Replay } from "./simulator/model";
 import type { QuestEffect } from "./lanes/effects";
+import { documentParts } from "./script/document";
+import { spreadsheetParts } from "./script/spreadsheet";
 import type { Project } from "./story/model";
 
 export interface Opened {
@@ -28,9 +30,36 @@ export function saveProject(path: string, project: Project, overwrite: boolean):
   return invoke("save_project", pack({ path, overwrite }, project));
 }
 
+/** Copies a picture, as a data URL, into the project. Gives its name there. */
+export function addPicture(path: string, name: string, picture: string): Promise<string> {
+  return invoke("add_picture", new TextEncoder().encode(JSON.stringify({ path, name, picture })));
+}
+
+/** Reads a picture as a data URL. Gives `null` when it is gone. */
+export function readPicture(path: string, file: string): Promise<string | null> {
+  return invoke("read_picture", { path, file });
+}
+
 /** Writes the whole story to one file for a game. `path` is the project's own folder. */
 export function exportStory(path: string, to: string, project: Project): Promise<void> {
   return invoke("export_story", pack({ path, to }, project));
+}
+
+/** Writes a web page that plays the story. `path` is the project's own folder. */
+export async function exportPage(path: string, to: string, project: Project): Promise<void> {
+  // Has the whole engine in it, so it is only read when it is needed.
+  const { default: page } = await import("virtual:story-page");
+  return invoke("export_page", pack({ path, to, page }, project));
+}
+
+/** Writes the script for people to read. `path` is the project's own folder. */
+export function exportDocument(path: string, to: string, project: Project): Promise<void> {
+  return invoke("export_script", { path, to, kind: "docx", parts: documentParts(project) });
+}
+
+/** Writes every text that players read into a spreadsheet. */
+export function exportSpreadsheet(path: string, to: string, project: Project): Promise<void> {
+  return invoke("export_script", { path, to, kind: "xlsx", parts: spreadsheetParts(project) });
 }
 
 /** The Unity project an export goes into, when it cannot play stories yet. */
@@ -96,12 +125,14 @@ export function chooseFolder(title: string, from?: string): Promise<string | nul
   return open({ directory: true, title, defaultPath: from });
 }
 
+const files = { json: "Story", html: "Web page", docx: "Word document", xlsx: "Excel workbook" };
+
 /** Asks where to put an export. Returns `null` when the author changes their mind. */
-export function chooseExport(suggested: string): Promise<string | null> {
+export function chooseExport(suggested: string, kind: keyof typeof files): Promise<string | null> {
   return save({
     title: "Where to put the story",
     defaultPath: suggested,
-    filters: [{ name: "Story", extensions: ["json"] }],
+    filters: [{ name: files[kind], extensions: [kind] }],
   });
 }
 

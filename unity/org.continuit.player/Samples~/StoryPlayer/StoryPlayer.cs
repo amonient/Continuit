@@ -69,18 +69,18 @@ public sealed class StoryPlayer : MonoBehaviour
         {
             case Line line:
                 var name = line.Speaker == SpeakerKind.Player ? "You" : line.Npc?.Name ?? "";
-                Show(scene, line.Emotion == "" ? name : $"{name} ({line.Emotion})", line.Text);
-                AddAction("Continue", play.Continue);
+                Show(scene, line.Emotion == "" ? name : $"{name} ({line.Emotion})", line.RichText);
+                AddAction("Continue", play.Continue, false);
                 break;
             case Choice choice:
                 // Without a question, it answers the line before it.
-                if (choice.Prompt != "" || where.text != scene) Show(scene, "", choice.Prompt);
-                foreach (var option in choice.Options) AddAction(option.Text, () => play.Pick(option));
-                foreach (var option in choice.RuledOut) AddAction(option.Text, null);
+                if (choice.Prompt != "" || where.text != scene) Show(scene, "", choice.RichPrompt);
+                foreach (var option in choice.Options) AddAction(option.RichText, () => play.Pick(option));
+                foreach (var option in choice.RuledOut) AddAction(option.RichText, null);
                 break;
             case Roaming roaming:
                 Show("", "", "Where to?");
-                foreach (var open in roaming.Scenes) AddAction(NameWithArea(open), () => play.Enter(open));
+                foreach (var open in roaming.Scenes) AddAction(NameWithArea(open), () => play.Enter(open), false);
                 break;
             case Ended _:
                 Show(scene, "", "The end.");
@@ -102,9 +102,9 @@ public sealed class StoryPlayer : MonoBehaviour
         scene.Area == null ? scene.Name : $"{scene.Name}, {scene.Area.Name}";
 
     /// <summary>Adds a button, which cannot be pressed without an action.</summary>
-    void AddAction(string label, System.Action action)
+    void AddAction(string label, System.Action action, bool isRich = true)
     {
-        var button = new Button(action) { text = label, enableRichText = false };
+        var button = new Button(action) { text = label, enableRichText = isRich };
         button.AddToClassList("action");
         button.SetEnabled(action != null);
         actions.Add(button);

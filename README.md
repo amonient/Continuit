@@ -23,6 +23,10 @@ or never reach what you wrote.
 - **Honest checks**: every fault comes with the steps that lead to it. When a story has
   too many routes to try them all, it says so.
 - **A simulator** to play any scene in any situation.
+- **Share it as a web page**: one file that anyone can play in their browser on a computer,
+  with nothing to install and no website needed. Pick its colours and add pictures.
+- **Text that keeps up**: lines can show the player's name, or how many coins they have.
+- **Script export** to Word for proofreading and recording, and to Excel for translators.
 - **Unity export**, with a player that follows the same rules.
 - **Your files stay yours**: a story is a folder of small text files on your computer.
   Continuit works without the internet and sends nothing anywhere.

@@ -1,0 +1,124 @@
+# Story bundle, version 1
+
+"Export" writes a story to one JSON file, for a game to play. This page is for
+anyone who writes a player for it. If you use Unity, there is
+[one already](../unity/org.continuit.player/README.md).
+
+The file is made by [`bundle.rs`](../crates/continuit-core/src/bundle.rs). It is
+UTF-8, with or without a byte-order mark.
+
+```json
+{
+  "continuit": 1,
+  "name": "The Lantern Festival",
+  "start": "scn_arrival",
+  "lastDay": 5,
+  "world": {
+    "chapters": [], "quests": [], "npcs": [], "items": [],
+    "factions": [], "stats": [], "areas": [], "flags": []
+  },
+  "scenes": [
+    { "id": "scn_arrival", "name": "Festival eve", "blocks": [], "next": "leave" }
+  ]
+}
+```
+
+| Field | Holds |
+| --- | --- |
+| `continuit` | The version of this format. It also marks the file as a bundle |
+| `start` | The scene a new game begins in. Left out when there is none |
+| `lastDay` | The last day of the day counter. Left out in a story without days |
+| `world` | Everything in the project's `world` folder, under the names of its files |
+| `scenes` | Every scene, sorted by ID. Show open scenes in this order |
+
+What is inside `world` and `scenes` is written as in
+[the story format](story-format.md), with two differences: a scene has its `id`
+in it, and there are no `notes`. The map is left out too.
+
+## Fields that are left out
+
+A field is left out when it has its usual value.
+
+| Left out | Means |
+| --- | --- |
+| a list | empty |
+| `when` | always |
+| `until` | never closes |
+| `open` | the player can never walk in, only be led in by a link |
+| `next`, `to`, `otherwise` | not decided |
+| `presence` of a scene | `here` |
+| `presence` of a line | that of its scene |
+| `status` of an NPC | `alive` |
+| `area` of an NPC, or `to` in `moveNpc` | nowhere the player can go |
+| `start` of an item or flag | 0, or off |
+| `repeatable` | no |
+| `emotion`, `prompt` | empty |
+
+## Playing it
+
+A player must follow [how a story plays](story-rules.md). These details matter
+as well:
+
+- **Start values.** Items, stats and factions begin at `start`, within their
+  limits. The least of an item is 0. Quests begin as `notStarted` at their first
+  stage, and the day at 1. Then everything whose `until` holds expires, before
+  the start scene begins.
+- **Limits.** If `max` is below `min`, both are `min`. Amounts above
+  2,147,483,647 count as that. Adding must not overflow on the way to a limit.
+- **Running out of time.** Look at every `until` first, then close all that
+  hold, and then fail the active quests among everything that has closed so far.
+  Repeat until nothing changes, because one quest failing can end another.
+- **Quest stages.** `setQuestStage` also makes the quest active. A `questStage`
+  condition holds only while the quest is active, and compares places in the
+  list of stages.
+- **Things that do not exist.** Unfinished stories can be exported. A condition
+  about something missing never holds, so `not` around it always does. An effect
+  on it does nothing. That includes moving an NPC to a missing area, setting a
+  missing stage, and anything about days without a `lastDay`. A scene ignores an
+  area or quest that is missing.
+- **Empty groups.** An empty `all` holds, and an empty `any` does not. `atLeast`
+  with a `count` of 0 holds.
+- **Playing a scene.** A scene that gets stuck on a link was not left, so it does
+  not count as played.
+- **Circles.** Passing over a block and following the link after the last block
+  each count as one of the 10,000 steps that can go by without the player.
+
+## Versions
+
+`continuit` goes up when a player made for the version before could get a story
+wrong. Refuse a higher version than you know. Ignore fields you do not know, but
+refuse a block, condition or effect that you do not know: leaving it out would
+change the story without a word.
+
+## Testing a player
+
+Continuit can record how stories play, to compare a player with:
+
+```
+WALKS=<folder> cargo test -p continuit-core --test bundle -- --ignored
+```
+
+In PowerShell, set it first with `$env:WALKS = "<folder>"`.
+
+This writes the samples, all their planted faults and 3,000 random stories. Set
+`STORIES` for another number. Every file is a list of stories:
+
+| Field | Holds |
+| --- | --- |
+| `story` | The bundle, as text |
+| `variables` | What the numbers in `values` are about, such as `flag flg_x` |
+| `states` | Situations play can get to. The first is a new game |
+| `isWhole` | Whether these are all of them. Random stories stop at 300 |
+
+Each of the `states` has:
+
+- `now`: what the player is faced with, such as `line scn_a blk_1`, `roaming` or
+  `stuck noOption scn_a`
+- `values`: everything the story remembers, with `false` as 0 and `true` as 1.
+  Statuses count from 0 in the order of the story format. Areas and stages are
+  places in their lists, and -1 is nowhere.
+- `next`: each thing the player can do, in order, and the place in `states` that
+  it leads to. The place is `null` when it is not in the list.
+
+[`SameAsContinuitTests.cs`](../unity/org.continuit.player/Tests/Editor/SameAsContinuitTests.cs)
+shows how to use them.

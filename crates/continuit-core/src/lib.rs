@@ -3,6 +3,7 @@
 //! This crate knows nothing about the desktop app, so the checker, the
 //! simulator and the tests all run the same rules.
 
+pub mod bundle;
 pub mod checks;
 pub mod deep;
 pub mod id;

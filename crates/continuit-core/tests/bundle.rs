@@ -1,0 +1,338 @@
+//! Checks the story bundle, and writes out how stories play for the tests of
+//! the players to compare with.
+
+mod planted;
+mod random;
+
+use continuit_core::bundle;
+use continuit_core::id::*;
+use continuit_core::model::*;
+use continuit_core::play::{Action, Moment, State, Stuck};
+use continuit_core::story::{Story, Subject};
+use planted::*;
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const SAMPLES: [&str; 4] = ["linear", "hub", "open", "days"];
+
+/// The samples and the project that uses every feature.
+fn projects() -> Vec<(String, Project)> {
+    let features = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/every-feature");
+    SAMPLES
+        .map(|name| (name.to_owned(), open(&samples().join(name))))
+        .into_iter()
+        .chain([("every-feature".into(), open(&features))])
+        .collect()
+}
+
+#[test]
+fn a_bundle_holds_the_whole_story_and_nothing_private() {
+    for (name, mut project) in projects() {
+        project
+            .world
+            .quests
+            .iter_mut()
+            .for_each(|q| q.notes = "secret".into());
+        project
+            .scenes
+            .values_mut()
+            .for_each(|s| s.notes = "secret".into());
+        let text = bundle::render(&project);
+        assert!(!text.contains("secret"), "{name}");
+        assert!(bundle::is_bundle(text.as_bytes()), "{name}");
+
+        // Put back together, it is the same project.
+        let mut json: Value = serde_json::from_str(&text).unwrap();
+        let mut back = Project::new(json["name"].as_str().unwrap());
+        back.settings.start = serde_json::from_value(json["start"].take()).unwrap();
+        back.settings.last_day = serde_json::from_value(json["lastDay"].take()).unwrap();
+        back.world = serde_json::from_value(json["world"].take()).unwrap();
+        for scene in json["scenes"].as_array_mut().unwrap() {
+            let fields = scene.as_object_mut().unwrap();
+            let id = fields.remove("id").unwrap();
+            let scene = serde_json::from_value(scene.take()).unwrap();
+            back.scenes
+                .insert(serde_json::from_value(id).unwrap(), scene);
+        }
+        project
+            .world
+            .quests
+            .iter_mut()
+            .for_each(|q| q.notes.clear());
+        project.scenes.values_mut().for_each(|s| s.notes.clear());
+        for npc in &mut project.world.npcs {
+            npc.notes.clear();
+        }
+        assert_eq!(back.world.quests, project.world.quests, "{name}");
+        assert_eq!(back.world.npcs, project.world.npcs, "{name}");
+        assert_eq!(back.scenes, project.scenes, "{name}");
+        assert_eq!(back.settings, project.settings, "{name}");
+    }
+}
+
+#[test]
+fn the_unity_sample_is_up_to_date() {
+    let file = "../../unity/org.continuit.player/Samples~/StoryPlayer/The Lantern Festival.json";
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
+    let text = bundle::render(&open(&samples().join("hub")));
+    if std::env::var_os("UPDATE").is_some() {
+        fs::write(&path, &text).unwrap();
+    }
+    assert!(
+        fs::read_to_string(&path).unwrap() == text,
+        "run this test again with UPDATE set, to export the sample afresh"
+    );
+}
+
+#[test]
+fn other_files_are_not_mistaken_for_a_bundle() {
+    for other in [
+        "",
+        "[]",
+        "{}",
+        r#"{"name": "x"}"#,
+        r#"{"format": 1, "name": "x"}"#,
+    ] {
+        assert!(!bundle::is_bundle(other.as_bytes()), "{other}");
+    }
+}
+
+// ---- What players are compared with ----
+
+/// Every situation play can get to, in the order they are found, with what each
+/// action leads to: a place in the list, or null when that is past `most`.
+fn walk(project: &Project, most: usize) -> Value {
+    let story = Story::new(project);
+    let start = story.start();
+    let mut known = HashMap::from([(start.clone(), 0)]);
+    let mut states = vec![start];
+    let mut walked = Vec::new();
+    while walked.len() < most.min(states.len()) {
+        let state = states[walked.len()].clone();
+        let mut next = Vec::new();
+        for (name, action) in actions(project, &story, &state) {
+            let after = story.act(&state, action).unwrap();
+            let index = *known.entry(after.clone()).or_insert_with(|| {
+                states.push(after);
+                states.len() - 1
+            });
+            next.push(json!([name, (index < most).then_some(index)]));
+        }
+        let values = (0..story.variables().len()).map(|v| state.value(v));
+        walked.push(json!({
+            "now": describe(project, &story, &state),
+            "values": values.collect::<Vec<_>>(),
+            "next": next,
+        }));
+    }
+    let variables = story.variables().iter().map(|v| subject(&v.subject));
+    json!({
+        "story": bundle::render(project),
+        "variables": variables.collect::<Vec<_>>(),
+        "isWhole": walked.len() == states.len(),
+        "states": walked,
+    })
+}
+
+fn actions(project: &Project, story: &Story, state: &State) -> Vec<(String, Action)> {
+    match story.moment(state) {
+        Moment::Line { .. } => vec![("continue".into(), Action::Continue)],
+        Moment::Choice {
+            scene,
+            block,
+            options,
+        } => {
+            let Block::Choice { options: all, .. } =
+                &project.scenes[story.scene_id(scene)].blocks[block]
+            else {
+                unreachable!()
+            };
+            let name = |o: usize| (all[o].id.to_string(), Action::Pick(o));
+            options.into_iter().map(name).collect()
+        }
+        Moment::Roaming { scenes } => {
+            let name = |s: usize| (story.scene_id(s).to_string(), Action::Enter(s));
+            scenes.into_iter().map(name).collect()
+        }
+        _ => vec![],
+    }
+}
+
+/// What the player is faced with, in the words of `docs/story-bundle.md`.
+fn describe(project: &Project, story: &Story, state: &State) -> String {
+    let scene = |s: usize| story.scene_id(s).as_str();
+    let block = |s: usize, b: usize| project.scenes[story.scene_id(s)].blocks[b].id().as_str();
+    match story.moment(state) {
+        Moment::Line { scene: s, block: b } => format!("line {} {}", scene(s), block(s, b)),
+        Moment::Choice {
+            scene: s, block: b, ..
+        } => {
+            format!("choice {} {}", scene(s), block(s, b))
+        }
+        Moment::Roaming { .. } => "roaming".into(),
+        Moment::Ended { scene: s } => format!("ended {}", scene(s)),
+        Moment::Stuck(stuck) => match stuck {
+            Stuck::NoStart => "stuck noStart".into(),
+            Stuck::Undecided { scene: s, .. } => format!("stuck undecided {}", scene(s)),
+            Stuck::NoDestination { scene: s, .. } => format!("stuck noDestination {}", scene(s)),
+            Stuck::NoOption { scene: s, .. } => format!("stuck noOption {}", scene(s)),
+            Stuck::NothingOpen => "stuck nothingOpen".into(),
+            Stuck::Loop { scene: s } => format!("stuck loop {}", scene(s)),
+        },
+    }
+}
+
+fn subject(subject: &Subject) -> String {
+    match subject {
+        Subject::Flag(id) => format!("flag {id}"),
+        Subject::Item(id) => format!("item {id}"),
+        Subject::Stat(id) => format!("stat {id}"),
+        Subject::Faction(id) => format!("faction {id}"),
+        Subject::NpcStatus(id) => format!("npcStatus {id}"),
+        Subject::NpcArea(id) => format!("npcArea {id}"),
+        Subject::AreaUnlocked(id) => format!("areaUnlocked {id}"),
+        Subject::QuestStatus(id) => format!("questStatus {id}"),
+        Subject::QuestStage(id) => format!("questStage {id}"),
+        Subject::QuestExpired(id) => format!("expired {id}"),
+        Subject::Day => "day".into(),
+        Subject::ScenePlayed(id) => format!("played {id}"),
+        Subject::SceneExpired(id) => format!("expired {id}"),
+    }
+}
+
+fn from<T: serde::de::DeserializeOwned>(json: Value) -> T {
+    serde_json::from_value(json).unwrap()
+}
+
+/// Fills in what the random stories leave out: items, factions, stages gone by
+/// their limits, very large numbers, and things that do not exist.
+fn stretched(seed: u64) -> Project {
+    let mut project = random::random_story(seed);
+    let rng = &mut fastrand::Rng::with_seed(seed);
+    if rng.u8(..3) > 0 {
+        return project;
+    }
+    project.world.items = from(json!([
+        {"id": "itm_i", "name": "", "start": 1, "max": 2},
+        {"id": "itm_big", "name": "", "max": 4_000_000_000u32}]));
+    project.world.factions = from(json!([
+        {"id": "fac_f", "name": "", "min": -5, "start": 9, "max": 3},
+        {"id": "fac_big", "name": "", "min": i32::MIN, "start": 0, "max": i32::MAX}]));
+    let effects = [
+        json!({"type": "giveItem", "item": "itm_i", "count": 1}),
+        json!({"type": "takeItem", "item": "itm_i", "count": 3}),
+        json!({"type": "giveItem", "item": "itm_big", "count": 3_000_000_000u32}),
+        json!({"type": "takeItem", "item": "itm_big", "count": 1}),
+        json!({"type": "adjustFaction", "faction": "fac_f", "by": -4}),
+        json!({"type": "adjustFaction", "faction": "fac_big", "by": i32::MIN}),
+        json!({"type": "adjustFaction", "faction": "fac_big", "by": 2_000_000_000}),
+        json!({"type": "moveNpc", "npc": "npc_m"}),
+        json!({"type": "moveNpc", "npc": "npc_m", "to": "are_gone"}),
+        json!({"type": "setFlag", "flag": "flg_gone", "value": true}),
+        json!({"type": "setQuestStage", "quest": "qst_b", "stage": "stg_1"}),
+        json!({"type": "advanceDay", "by": 4_000_000_000u32}),
+    ];
+    let conditions = [
+        json!({"type": "item", "item": "itm_i", "compare": ">", "value": 1}),
+        json!({"type": "item", "item": "itm_big", "compare": ">=", "value": 2_500_000_000u32}),
+        json!({"type": "faction", "faction": "fac_f", "compare": "<=", "value": 0}),
+        json!({"type": "faction", "faction": "fac_big", "compare": "<", "value": 0}),
+        json!({"type": "areaUnlocked", "area": "are_q", "is": false}),
+        json!({"type": "not", "of": {"type": "flag", "flag": "flg_gone", "is": true}}),
+        json!({"type": "npcIn", "npc": "npc_m", "area": "are_gone"}),
+        json!({"type": "scenePlayed", "scene": "scn_gone", "is": false}),
+        json!({"type": "all", "of": []}),
+        json!({"type": "any", "of": []}),
+        json!({"type": "atLeast", "count": 0, "of": []}),
+    ];
+    for scene in project.scenes.values_mut() {
+        for block in &mut scene.blocks {
+            match block {
+                Block::Trigger { effects: list, .. } => {
+                    list.push(from(effects[rng.usize(..effects.len())].clone()));
+                }
+                Block::Dialogue { when, .. } => {
+                    *when = Some(from(conditions[rng.usize(..conditions.len())].clone()));
+                }
+                Block::Choice { options, .. } => {
+                    let option = &mut options[0];
+                    option.when = Some(from(conditions[rng.usize(..conditions.len())].clone()));
+                    option
+                        .effects
+                        .push(from(effects[rng.usize(..effects.len())].clone()));
+                    if rng.u8(..12) == 0 {
+                        option.to = Destination::Scene("scn_gone".parse::<SceneId>().unwrap());
+                    }
+                }
+                Block::Check { branches, .. } => {
+                    branches[0].when = from(conditions[rng.usize(..conditions.len())].clone());
+                }
+            }
+        }
+    }
+    if rng.u8(..4) == 0 {
+        // A quest that runs out ends another, which ends a scene.
+        let begin = |quest| json!({"type": "setQuestStatus", "quest": quest, "status": "active"});
+        let failed = |quest| json!({"type": "questStatus", "quest": quest, "is": "failed"});
+        project.world.quests[0].availability.until =
+            Some(from(json!({"type": "day", "compare": ">=", "value": 2})));
+        project.world.quests[1].availability.until = Some(from(failed("qst_a")));
+        let first = project.scenes.values_mut().next().unwrap();
+        let effects = json!([begin("qst_a"), begin("qst_b"), {"type": "advanceDay", "by": 1}]);
+        first.blocks.insert(
+            0,
+            from(json!({"type": "trigger", "id": "blk_chain", "effects": effects})),
+        );
+        if let Some(open) = project.scenes.values_mut().find_map(|s| s.open.as_mut()) {
+            open.until = Some(from(failed("qst_b")));
+        }
+    }
+    match rng.u8(..12) {
+        0 => project.settings.last_day = None,
+        1 => project.settings.start = None,
+        _ => {}
+    }
+    project
+}
+
+/// Run by the tests in `unity`. Writes to the folder in `WALKS`.
+#[test]
+#[ignore = "only makes files for the tests of the players"]
+fn write_walks() {
+    let folder = PathBuf::from(std::env::var("WALKS").expect("WALKS is where to write"));
+    let count: u64 = std::env::var("STORIES").map_or(3_000, |n| n.parse().unwrap());
+    fs::create_dir_all(&folder).unwrap();
+    let save = |name: &str, walks: &[Value]| {
+        fs::write(folder.join(name), serde_json::to_string(walks).unwrap()).unwrap();
+    };
+    for (name, project) in projects() {
+        let walk = walk(&project, 200_000);
+        assert!(
+            walk["isWhole"].as_bool().unwrap(),
+            "{name} has too many situations"
+        );
+        println!(
+            "{name}: {} situations",
+            walk["states"].as_array().unwrap().len()
+        );
+        save(&format!("{name}.json"), &[walk]);
+    }
+    for sample in SAMPLES {
+        let walks: Vec<_> = planted(sample)
+            .iter()
+            .map(|fault| walk(&open(plant(sample, &fault.edits).path()), 200_000))
+            .collect();
+        println!("{sample}: {} planted faults", walks.len());
+        save(&format!("faults-{sample}.json"), &walks);
+    }
+    // Many to a file, since opening a file is slower than playing a story.
+    for (index, seeds) in (0..count).collect::<Vec<_>>().chunks(500).enumerate() {
+        let walks: Vec<_> = seeds
+            .iter()
+            .map(|&seed| walk(&stretched(seed), 300))
+            .collect();
+        save(&format!("random-{index}.json"), &walks);
+    }
+}

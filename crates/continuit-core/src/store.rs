@@ -447,7 +447,7 @@ fn read(root: &Path, file: &str) -> Result<Option<Vec<u8>>, StoreError> {
 
 /// Writes beside the target and then swaps it in, so a crash or full disk
 /// leaves the old file intact.
-fn write(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn write(path: &Path, text: &str) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }

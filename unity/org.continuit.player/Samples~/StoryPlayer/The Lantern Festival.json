@@ -1,0 +1,458 @@
+{
+  "continuit": 1,
+  "name": "The Lantern Festival",
+  "start": "scn_arrival",
+  "world": {
+    "chapters": [],
+    "quests": [
+      {
+        "id": "qst_oil",
+        "name": "Oil for the lanterns",
+        "stages": [
+          {
+            "id": "stg_fetch",
+            "name": "Fetch the oil"
+          },
+          {
+            "id": "stg_deliver",
+            "name": "Bring it back"
+          }
+        ]
+      },
+      {
+        "id": "qst_song",
+        "name": "The missing verse"
+      },
+      {
+        "id": "qst_kite",
+        "name": "The highest kite",
+        "availability": {
+          "when": {
+            "type": "questStatus",
+            "quest": "qst_oil",
+            "is": "completed"
+          }
+        }
+      }
+    ],
+    "npcs": [
+      {
+        "id": "npc_odile",
+        "name": "Odile",
+        "area": "are_square"
+      },
+      {
+        "id": "npc_pell",
+        "name": "Pell",
+        "area": "are_workshop"
+      }
+    ],
+    "items": [
+      {
+        "id": "itm_oil",
+        "name": "Jar of lamp oil",
+        "max": 1
+      }
+    ],
+    "factions": [
+      {
+        "id": "fac_town",
+        "name": "Townsfolk",
+        "min": 0,
+        "start": 0,
+        "max": 3
+      }
+    ],
+    "stats": [],
+    "areas": [
+      {
+        "id": "are_square",
+        "name": "Square",
+        "unlocked": true
+      },
+      {
+        "id": "are_workshop",
+        "name": "Workshop",
+        "unlocked": true
+      },
+      {
+        "id": "are_tower",
+        "name": "Lantern tower",
+        "unlocked": false
+      }
+    ],
+    "flags": []
+  },
+  "scenes": [
+    {
+      "id": "scn_arrival",
+      "name": "Festival eve",
+      "area": "are_square",
+      "blocks": [
+        {
+          "type": "dialogue",
+          "id": "blk_arrival_sky",
+          "speaker": "narrator",
+          "text": "A hundred lanterns, and not one of them lit."
+        }
+      ],
+      "next": "leave"
+    },
+    {
+      "id": "scn_bright",
+      "name": "A hundred lights",
+      "area": "are_tower",
+      "blocks": [
+        {
+          "type": "dialogue",
+          "id": "blk_bright_end",
+          "speaker": "narrator",
+          "text": "Every lantern catches at once."
+        }
+      ],
+      "next": "ending"
+    },
+    {
+      "id": "scn_dim",
+      "name": "One small light",
+      "area": "are_tower",
+      "blocks": [
+        {
+          "type": "dialogue",
+          "id": "blk_dim_end",
+          "speaker": "narrator",
+          "text": "Yours is the only lantern lit, but it is lit."
+        }
+      ],
+      "next": "ending"
+    },
+    {
+      "id": "scn_gate",
+      "name": "The tower door",
+      "area": "are_square",
+      "open": {
+        "when": {
+          "type": "atLeast",
+          "count": 2,
+          "of": [
+            {
+              "type": "questStatus",
+              "quest": "qst_oil",
+              "is": "completed"
+            },
+            {
+              "type": "questStatus",
+              "quest": "qst_song",
+              "is": "completed"
+            },
+            {
+              "type": "questStatus",
+              "quest": "qst_kite",
+              "is": "completed"
+            }
+          ]
+        }
+      },
+      "blocks": [
+        {
+          "type": "dialogue",
+          "id": "blk_gate_open",
+          "speaker": "narrator",
+          "text": "Odile hands you the tower key. \"You've earned it.\""
+        },
+        {
+          "type": "trigger",
+          "id": "blk_gate_unlock",
+          "effects": [
+            {
+              "type": "setAreaUnlocked",
+              "area": "are_tower",
+              "unlocked": true
+            }
+          ]
+        }
+      ],
+      "next": "leave"
+    },
+    {
+      "id": "scn_kite",
+      "name": "The highest kite",
+      "quest": "qst_kite",
+      "area": "are_workshop",
+      "open": {},
+      "blocks": [
+        {
+          "type": "dialogue",
+          "id": "blk_kite_pell",
+          "speaker": {
+            "npc": "npc_pell"
+          },
+          "text": "With oil on the reel she'll go twice as high."
+        },
+        {
+          "type": "dialogue",
+          "id": "blk_kite_song",
+          "speaker": {
+            "npc": "npc_pell"
+          },
+          "text": "I heard you singing, by the way.",
+          "when": {
+            "type": "questStatus",
+            "quest": "qst_song",
+            "is": "completed"
+          }
+        },
+        {
+          "type": "trigger",
+          "id": "blk_kite_done",
+          "effects": [
+            {
+              "type": "setQuestStatus",
+              "quest": "qst_kite",
+              "status": "completed"
+            },
+            {
+              "type": "adjustFaction",
+              "faction": "fac_town",
+              "by": 1
+            }
+          ]
+        }
+      ],
+      "next": "leave"
+    },
+    {
+      "id": "scn_oil_ask",
+      "name": "Odile needs oil",
+      "quest": "qst_oil",
+      "area": "are_square",
+      "open": {
+        "when": {
+          "type": "questStatus",
+          "quest": "qst_oil",
+          "is": "notStarted"
+        }
+      },
+      "repeatable": true,
+      "blocks": [
+        {
+          "type": "dialogue",
+          "id": "blk_oil_ask_odile",
+          "speaker": {
+            "npc": "npc_odile"
+          },
+          "text": "The jars are dry. Would you fetch some from Pell?"
+        },
+        {
+          "type": "choice",
+          "id": "blk_oil_ask_choice",
+          "options": [
+            {
+              "id": "opt_oil_yes",
+              "text": "Of course",
+              "effects": [
+                {
+                  "type": "setQuestStage",
+                  "quest": "qst_oil",
+                  "stage": "stg_fetch"
+                }
+              ],
+              "to": "leave"
+            },
+            {
+              "id": "opt_oil_no",
+              "text": "Not now",
+              "to": "leave"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scn_oil_deliver",
+      "name": "Back to Odile",
+      "quest": "qst_oil",
+      "area": "are_square",
+      "open": {
+        "when": {
+          "type": "questStage",
+          "quest": "qst_oil",
+          "compare": "==",
+          "stage": "stg_deliver"
+        }
+      },
+      "blocks": [
+        {
+          "type": "choice",
+          "id": "blk_oil_deliver_choice",
+          "options": [
+            {
+              "id": "opt_oil_give",
+              "text": "Hand over the oil",
+              "when": {
+                "type": "item",
+                "item": "itm_oil",
+                "compare": ">=",
+                "value": 1
+              },
+              "effects": [
+                {
+                  "type": "takeItem",
+                  "item": "itm_oil",
+                  "count": 1
+                },
+                {
+                  "type": "setQuestStatus",
+                  "quest": "qst_oil",
+                  "status": "completed"
+                },
+                {
+                  "type": "adjustFaction",
+                  "faction": "fac_town",
+                  "by": 1
+                }
+              ],
+              "to": "continue"
+            }
+          ]
+        },
+        {
+          "type": "dialogue",
+          "id": "blk_oil_deliver_thanks",
+          "speaker": {
+            "npc": "npc_odile"
+          },
+          "emotion": "happy",
+          "text": "Now we'll have light."
+        }
+      ],
+      "next": "leave"
+    },
+    {
+      "id": "scn_oil_fetch",
+      "name": "Pell's workshop",
+      "quest": "qst_oil",
+      "area": "are_workshop",
+      "open": {
+        "when": {
+          "type": "questStage",
+          "quest": "qst_oil",
+          "compare": "==",
+          "stage": "stg_fetch"
+        }
+      },
+      "blocks": [
+        {
+          "type": "dialogue",
+          "id": "blk_oil_fetch_pell",
+          "speaker": {
+            "npc": "npc_pell"
+          },
+          "text": "Last jar. Don't drop it."
+        },
+        {
+          "type": "trigger",
+          "id": "blk_oil_fetch_get",
+          "effects": [
+            {
+              "type": "giveItem",
+              "item": "itm_oil",
+              "count": 1
+            },
+            {
+              "type": "setQuestStage",
+              "quest": "qst_oil",
+              "stage": "stg_deliver"
+            }
+          ]
+        }
+      ],
+      "next": "leave"
+    },
+    {
+      "id": "scn_song",
+      "name": "The missing verse",
+      "quest": "qst_song",
+      "area": "are_square",
+      "open": {},
+      "blocks": [
+        {
+          "type": "dialogue",
+          "id": "blk_song_hum",
+          "speaker": "narrator",
+          "text": "The band has a tune, but no last verse."
+        },
+        {
+          "type": "choice",
+          "id": "blk_song_choice",
+          "options": [
+            {
+              "id": "opt_song_old",
+              "text": "Sing the old words",
+              "effects": [
+                {
+                  "type": "setQuestStatus",
+                  "quest": "qst_song",
+                  "status": "completed"
+                },
+                {
+                  "type": "adjustFaction",
+                  "faction": "fac_town",
+                  "by": 1
+                }
+              ],
+              "to": "leave"
+            },
+            {
+              "id": "opt_song_new",
+              "text": "Make something up",
+              "effects": [
+                {
+                  "type": "setQuestStatus",
+                  "quest": "qst_song",
+                  "status": "completed"
+                }
+              ],
+              "to": "leave"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scn_tower",
+      "name": "Top of the tower",
+      "area": "are_tower",
+      "open": {},
+      "blocks": [
+        {
+          "type": "dialogue",
+          "id": "blk_tower_view",
+          "speaker": "narrator",
+          "text": "The whole town is looking up."
+        },
+        {
+          "type": "check",
+          "id": "blk_tower_crowd",
+          "branches": [
+            {
+              "id": "brn_loved",
+              "when": {
+                "type": "faction",
+                "faction": "fac_town",
+                "compare": ">=",
+                "value": 2
+              },
+              "to": {
+                "scene": "scn_bright"
+              }
+            }
+          ],
+          "otherwise": {
+            "scene": "scn_dim"
+          }
+        }
+      ]
+    }
+  ]
+}

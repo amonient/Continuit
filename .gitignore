@@ -26,3 +26,7 @@ dist-ssr
 # Rust build output
 /target
 /src-tauri/gen/schemas
+
+# .NET
+unity/tests/bin
+unity/tests/obj

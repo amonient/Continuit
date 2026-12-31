@@ -3,7 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { documentDir } from "@tauri-apps/api/path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Alert, NotProven, Route } from "./alerts/model";
 import type { Failure } from "./editor/editor";
 import { pack } from "./pack";
@@ -26,6 +26,11 @@ export function openProject(path: string): Promise<Opened> {
 
 export function saveProject(path: string, project: Project, overwrite: boolean): Promise<void> {
   return invoke("save_project", pack({ path, overwrite }, project));
+}
+
+/** Writes the whole story to one file for a game. `path` is the project's own folder. */
+export function exportStory(path: string, to: string, project: Project): Promise<void> {
+  return invoke("export_story", pack({ path, to }, project));
 }
 
 /** Checks a draft, and stops trying routes for the one before. */
@@ -71,6 +76,15 @@ export function documentsFolder(): Promise<string> {
 /** Returns `null` when the author changes their mind. */
 export function chooseFolder(title: string, from?: string): Promise<string | null> {
   return open({ directory: true, title, defaultPath: from });
+}
+
+/** Asks where to put an export. Returns `null` when the author changes their mind. */
+export function chooseExport(suggested: string): Promise<string | null> {
+  return save({
+    title: "Where to put the story",
+    defaultPath: suggested,
+    filters: [{ name: "Story", extensions: ["json"] }],
+  });
 }
 
 /** Asks before the window closes. It only closes when the answer is yes. */

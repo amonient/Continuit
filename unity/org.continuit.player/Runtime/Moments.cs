@@ -1,0 +1,117 @@
+using System.Collections.Generic;
+
+namespace Continuit
+{
+    /// <summary>
+    /// What the player is faced with: a <see cref="Line"/>, <see cref="Choice"/>,
+    /// <see cref="Roaming"/>, <see cref="Ended"/> or <see cref="Stuck"/>.
+    /// </summary>
+    public abstract class Moment
+    {
+        private protected Moment(StoryScene scene) => Scene = scene;
+
+        /// <summary>Null in free roam, and when there is no scene to start in.</summary>
+        public StoryScene Scene { get; }
+    }
+
+    public enum SpeakerKind { Narrator, Player, Npc }
+
+    /// <summary>A line of dialogue. <see cref="Playthrough.Continue"/> goes on.</summary>
+    public sealed class Line : Moment
+    {
+        internal Line(StoryScene scene, LineStep step) : base(scene)
+        {
+            Id = step.Id;
+            Speaker = step.Speaker;
+            Npc = step.Npc;
+            Emotion = step.Emotion;
+            Text = step.Text;
+            Presence = step.Presence;
+        }
+
+        /// <summary>Stays the same for good, so use it for voice lines and translations.</summary>
+        public string Id { get; }
+        public SpeakerKind Speaker { get; }
+        /// <summary>Who speaks, when that is an NPC.</summary>
+        public Named Npc { get; }
+        /// <summary>As the author wrote it, or empty.</summary>
+        public string Emotion { get; }
+        public string Text { get; }
+        public Presence Presence { get; }
+    }
+
+    /// <summary>A choice. <see cref="Playthrough.Pick(Option)"/> goes on.</summary>
+    public sealed class Choice : Moment
+    {
+        internal Choice(StoryScene scene, ChoiceStep step, List<Option> options, List<Option> ruledOut) : base(scene)
+        {
+            Id = step.Id;
+            Prompt = step.Prompt;
+            Options = options;
+            RuledOut = ruledOut;
+        }
+
+        public string Id { get; }
+        /// <summary>What the player is asked, or empty.</summary>
+        public string Prompt { get; }
+        public IReadOnlyList<Option> Options { get; }
+        /// <summary>Options whose condition does not hold, for games that show them greyed out.</summary>
+        public IReadOnlyList<Option> RuledOut { get; }
+    }
+
+    public sealed class Option
+    {
+        internal Option(string id, string text)
+        {
+            Id = id;
+            Text = text;
+        }
+
+        public string Id { get; }
+        public string Text { get; }
+    }
+
+    /// <summary>
+    /// Free roam: the player can walk into any of these scenes with
+    /// <see cref="Playthrough.Enter(StoryScene)"/>.
+    /// </summary>
+    public sealed class Roaming : Moment
+    {
+        internal Roaming(List<StoryScene> scenes) : base(null) => Scenes = scenes;
+
+        public IReadOnlyList<StoryScene> Scenes { get; }
+    }
+
+    /// <summary>The story has ended. The scene says which ending it was.</summary>
+    public sealed class Ended : Moment
+    {
+        internal Ended(StoryScene scene) : base(scene) { }
+    }
+
+    public enum StuckReason
+    {
+        /// <summary>The story has no start scene.</summary>
+        NoStart,
+        /// <summary>A link was never decided.</summary>
+        Undecided,
+        /// <summary>A link leads to a scene that does not exist.</summary>
+        NoDestination,
+        /// <summary>Every option in a choice is ruled out.</summary>
+        NoOption,
+        /// <summary>Free roam, with no scene open.</summary>
+        NothingOpen,
+        /// <summary>Scenes lead to each other for ever without stopping for the player.</summary>
+        Loop
+    }
+
+    /// <summary>
+    /// The story cannot go on. Continuit's checks find these before a player
+    /// does, unless the game changes the story's state in a way they do not know.
+    /// </summary>
+    public sealed class Stuck : Moment
+    {
+        internal Stuck(StoryScene scene, StuckReason reason) : base(scene) => Reason = reason;
+
+        public StuckReason Reason { get; }
+    }
+}

@@ -1,7 +1,8 @@
 # How a story plays
 
 These rules are shared by the simulator and the checker, and game engine players
-must match them. They are implemented in
+must match them ([story bundle](story-bundle.md) has more for whoever writes one).
+They are implemented in
 [`play.rs`](../crates/continuit-core/src/play.rs) and tested in
 [`tests/play.rs`](../crates/continuit-core/tests/play.rs).
 

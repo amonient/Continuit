@@ -1,0 +1,281 @@
+using System;
+using System.Collections.Generic;
+
+namespace Continuit
+{
+    /// <summary>
+    /// One player's way through a story. It follows docs/story-rules.md, and
+    /// Continuit's tests hold it to playing exactly as the simulator does.
+    /// </summary>
+    public sealed partial class Playthrough
+    {
+        /// <summary>
+        /// How many blocks may run without the player doing anything. Reaching
+        /// this means scenes are linked in a circle with nothing to stop on.
+        /// </summary>
+        const int AutomaticLimit = 10000;
+
+        enum Place { Block, Roaming, Ended, Stuck }
+
+        readonly int[] values;
+        Place place;
+        int scene = -1, block;
+        StuckReason reason;
+
+        /// <summary>Begins a new game.</summary>
+        public Playthrough(Story story)
+        {
+            Story = story ?? throw new ArgumentNullException(nameof(story));
+            values = new int[story.Variables.Count];
+            for (var i = 0; i < values.Length; i++) values[i] = story.Variables[i].Start;
+            Expire();
+            if (story.Start < 0) GetStuck(StuckReason.NoStart, -1);
+            else
+            {
+                GoTo(story.Start, 0);
+                Run();
+            }
+            Now = Look();
+        }
+
+        Playthrough(Playthrough other)
+        {
+            Story = other.Story;
+            values = (int[])other.values.Clone();
+            place = other.place;
+            scene = other.scene;
+            block = other.block;
+            reason = other.reason;
+            Now = other.Now;
+        }
+
+        /// <summary>Happens after the player did something, or the game changed something.</summary>
+        public event Action Changed;
+
+        public Story Story { get; }
+
+        /// <summary>What the player is faced with.</summary>
+        public Moment Now { get; private set; }
+
+        /// <summary>A playthrough that goes on separately from here, such as for stepping back.</summary>
+        public Playthrough Copy() => new Playthrough(this);
+
+        /// <summary>Goes on from a line.</summary>
+        public void Continue()
+        {
+            if (!(Now is Line)) throw new InvalidOperationException("There is no line to go on from.");
+            block++;
+            Proceed();
+        }
+
+        public void Pick(Option option) => Pick(option?.Id);
+
+        /// <summary>Picks one of the options of a choice.</summary>
+        public void Pick(string optionId)
+        {
+            if (Now is Choice choice)
+                foreach (var open in choice.Options)
+                {
+                    if (open.Id != optionId) continue;
+                    var step = ((ChoiceStep)Story.Steps[scene].Steps[block]).Options.Find(o => o.Option == open);
+                    Apply(step.Changes);
+                    Follow(step.To);
+                    Proceed();
+                    return;
+                }
+            throw new InvalidOperationException($"\"{optionId}\" is not an option now.");
+        }
+
+        public void Enter(StoryScene scene) => Enter(scene?.Id);
+
+        /// <summary>Walks into a scene from free roam.</summary>
+        public void Enter(string sceneId)
+        {
+            var index = Story.SceneIndex(sceneId);
+            if (place != Place.Roaming || index < 0 || !IsOpen(index))
+                throw new InvalidOperationException($"The player cannot walk into \"{sceneId}\" now.");
+            GoTo(index, 0);
+            Proceed();
+        }
+
+        void Proceed()
+        {
+            Run();
+            Refresh();
+        }
+
+        void Refresh()
+        {
+            Now = Look();
+            Changed?.Invoke();
+        }
+
+        Moment Look()
+        {
+            var at = scene < 0 ? null : Story.Scenes[scene];
+            switch (place)
+            {
+                case Place.Block:
+                    if (Story.Steps[scene].Steps[block] is LineStep line) return new Line(at, line);
+                    var step = (ChoiceStep)Story.Steps[scene].Steps[block];
+                    var options = new List<Option>();
+                    var ruledOut = new List<Option>();
+                    foreach (var option in step.Options)
+                        (Condition.HoldsOrNone(option.When, values) ? options : ruledOut).Add(option.Option);
+                    if (options.Count == 0) return new Stuck(at, StuckReason.NoOption);
+                    return new Choice(at, step, options, ruledOut);
+                case Place.Roaming:
+                    var scenes = new List<StoryScene>();
+                    for (var i = 0; i < Story.Scenes.Count; i++)
+                        if (IsOpen(i)) scenes.Add(Story.Scenes[i]);
+                    return scenes.Count == 0 ? (Moment)new Stuck(null, StuckReason.NothingOpen) : new Roaming(scenes);
+                case Place.Ended:
+                    return new Ended(at);
+                default:
+                    return new Stuck(at, reason);
+            }
+        }
+
+        /// <summary>Runs blocks that need nothing from the player.</summary>
+        void Run()
+        {
+            for (var i = 0; i < AutomaticLimit; i++)
+            {
+                if (place != Place.Block) return;
+                var steps = Story.Steps[scene];
+                if (block >= steps.Steps.Count)
+                {
+                    Follow(steps.Next);
+                    continue;
+                }
+                switch (steps.Steps[block])
+                {
+                    case LineStep line:
+                        if (Condition.HoldsOrNone(line.When, values)) return;
+                        block++;
+                        break;
+                    case ChoiceStep _:
+                        return;
+                    case TriggerStep trigger:
+                        if (Condition.HoldsOrNone(trigger.When, values)) Apply(trigger.Changes);
+                        block++;
+                        break;
+                    case CheckStep check:
+                        var branch = check.Branches.FindIndex(b => b.When.Holds(values));
+                        Follow(branch < 0 ? check.Otherwise : check.Branches[branch].To);
+                        break;
+                }
+            }
+            if (place == Place.Block) GetStuck(StuckReason.Loop, scene);
+        }
+
+        /// <summary>Follows a link out of a block, or out of the end of a scene.</summary>
+        void Follow(Go to)
+        {
+            switch (to.Kind)
+            {
+                case GoKind.Continue:
+                    block++;
+                    return;
+                case GoKind.Undecided:
+                    GetStuck(StuckReason.Undecided, scene);
+                    return;
+                case GoKind.Nowhere:
+                    GetStuck(StuckReason.NoDestination, scene);
+                    return;
+            }
+            // A scene counts as played once the player leaves it, by any route.
+            values[Story.Steps[scene].Played] = 1;
+            Expire();
+            switch (to.Kind)
+            {
+                case GoKind.Scene:
+                    GoTo(to.Scene, 0);
+                    break;
+                case GoKind.Leave:
+                    place = Place.Roaming;
+                    scene = -1;
+                    break;
+                case GoKind.Ending:
+                    place = Place.Ended;
+                    break;
+            }
+        }
+
+        void GoTo(int scene, int block)
+        {
+            place = Place.Block;
+            this.scene = scene;
+            this.block = block;
+        }
+
+        void GetStuck(StuckReason reason, int scene)
+        {
+            place = Place.Stuck;
+            this.reason = reason;
+            this.scene = scene;
+        }
+
+        void Apply(List<Change> changes)
+        {
+            foreach (var change in changes) Apply(change);
+            Expire();
+        }
+
+        void Apply(Change change)
+        {
+            var variable = Story.Variables[change.Variable];
+            values[change.Variable] = change.IsAdded
+                ? Within(variable, (long)values[change.Variable] + change.Value)
+                : change.Value;
+        }
+
+        static int Within(Variable variable, long value) =>
+            (int)Math.Max(variable.Min, Math.Min(variable.Max, value));
+
+        /// <summary>
+        /// Closes what has run out of time. One quest failing can end another, so
+        /// this repeats until nothing changes. Each round looks at every "until"
+        /// before closing anything, so the order of the lists never matters.
+        /// </summary>
+        void Expire()
+        {
+            while (true)
+            {
+                var closing = Story.Expiries.FindAll(e => values[e.Expired] == 0 && e.Until.Holds(values));
+                foreach (var expiry in closing) values[expiry.Expired] = 1;
+                var hasFailed = false;
+                foreach (var expiry in Story.Expiries)
+                {
+                    if (expiry.QuestStatus < 0 || values[expiry.Expired] == 0 ||
+                        values[expiry.QuestStatus] != (int)QuestStatus.Active) continue;
+                    values[expiry.QuestStatus] = (int)QuestStatus.Failed;
+                    hasFailed = true;
+                }
+                if (closing.Count == 0 && !hasFailed) return;
+            }
+        }
+
+        bool IsOpen(int index)
+        {
+            var steps = Story.Steps[index];
+            if (!steps.IsOpen
+                || !steps.IsRepeatable && values[steps.Played] == 1
+                || steps.Expired >= 0 && values[steps.Expired] == 1
+                || steps.AreaUnlocked >= 0 && values[steps.AreaUnlocked] == 0
+                || !Condition.HoldsOrNone(steps.When, values)) return false;
+            var quest = steps.Quest;
+            if (quest == null) return true;
+            switch ((QuestStatus)values[quest.Status])
+            {
+                case QuestStatus.NotStarted:
+                    return (quest.Expired < 0 || values[quest.Expired] == 0)
+                        && Condition.HoldsOrNone(quest.When, values);
+                case QuestStatus.Failed:
+                    return false;
+                default:
+                    return true;
+            }
+        }
+    }
+}

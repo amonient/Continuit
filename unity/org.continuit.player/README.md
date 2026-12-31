@@ -1,0 +1,94 @@
+# Continuit Player
+
+Plays stories written in Continuit in your Unity game, by the same rules as
+Continuit's simulator and checks. It is plain C# with no other packages.
+
+## Add it to your game
+
+1. In Unity, open the **Package Manager**, which is in the **Window** menu.
+2. Choose **+ > Install package from disk** and pick `package.json` in this folder.
+3. In Continuit, press **Export** and choose a place in your game's `Assets`.
+
+To see it work first, open the package's **Samples** tab and import **Story
+Player**. Open its scene and press Play. To try your own story, put the exported
+file in **Story** on the `Story Player` object.
+
+## Play a story
+
+```csharp
+using Continuit;
+
+Story story = Story.Parse(textAsset.text);
+var play = new Playthrough(story);
+```
+
+`play.Now` is what the player is faced with. Show it, then say what they did:
+
+| `play.Now` is | Show | Go on with |
+| --- | --- | --- |
+| `Line` | `Speaker`, `Npc`, `Emotion`, `Text` | `play.Continue()` |
+| `Choice` | `Prompt`, `Options`, and `RuledOut` if you like | `play.Pick(option)` |
+| `Roaming` | `Scenes` the player can walk into | `play.Enter(scene)` |
+| `Ended` | `Scene`, which says which ending it is | |
+| `Stuck` | Nothing. The checks in Continuit find these | |
+
+```csharp
+switch (play.Now)
+{
+    case Line line:
+        ShowLine(line.Npc?.Name, line.Text);
+        break;
+    case Choice choice:
+        foreach (var option in choice.Options) AddButton(option.Text, () => play.Pick(option));
+        break;
+}
+```
+
+`play.Changed` happens after every step, which is a good time to show `Now` again.
+
+In free roam your game can do anything it likes. When the player walks up to
+someone, look for a scene to enter:
+
+```csharp
+if (play.Now is Roaming roaming)
+    foreach (var scene in roaming.Scenes)
+        if (scene.Area?.Id == "are_harbour") play.Enter(scene);
+```
+
+## Let the game and the story affect each other
+
+Everything goes by the ID it has in the exported file. Names can change, but IDs
+never do.
+
+```csharp
+if (play.GetFlag("flg_bell_rung")) OpenGate();
+play.GiveItem("itm_rope");
+play.SetNpcStatus("npc_mara", NpcStatus.Dead);
+play.AdvanceDay();
+```
+
+Changes from your game follow the story's own rules: amounts stop at their
+limits, and quests can run out of time. Continuit's checks do not know about
+them, though. To have something checked, let the story change it.
+
+## Save and load
+
+```csharp
+string save = play.Save();
+play = Playthrough.Load(story, save);
+```
+
+A save is a short text to put in your own save file. It still loads after the
+story has been changed and exported again. If the line the player was at is
+gone, they go back to the start of that scene. If the scene is gone, they are
+put in free roam.
+
+`play.Copy()` keeps a playthrough as it is, such as for stepping back.
+
+## Translations and voice
+
+`Line.Id` and `Option.Id` never change, so use them as keys.
+
+## Versions
+
+Tested in Unity 6.5 (6000.5). The code is written for Unity 2021.3 and later.

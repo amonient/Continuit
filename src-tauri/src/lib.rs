@@ -20,6 +20,7 @@ pub fn run() {
             projects::create_project,
             projects::open_project,
             projects::save_project,
+            projects::export_story,
             checks::check_story,
             checks::check_routes,
             checks::alert_route,

@@ -14,6 +14,10 @@ globalThis.DOMMatrixReadOnly ??= class {
 
 globalThis.CSS ??= { escape: (text: string) => text } as typeof CSS;
 
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+
 afterEach(() => {
   cleanup();
   clearMocks();

@@ -1,11 +1,13 @@
 //! Commands that let the interface create, open and save projects.
 
 use crate::packed::unpack;
+use continuit_core::bundle;
 use continuit_core::id::SceneId;
 use continuit_core::model::{Project, Scene};
 use continuit_core::store::{Store, StoreError};
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use tauri::State;
@@ -125,6 +127,57 @@ pub fn save_project(open: State<OpenProject>, request: Request) -> Result<(), Fa
     open.save(&save.path, &save.project, save.overwrite)
 }
 
+#[derive(Deserialize)]
+struct Export {
+    /// The project's own folder, to keep the export out of it.
+    path: PathBuf,
+    to: PathBuf,
+    project: Project,
+}
+
+/// Writes the whole story to one file for a game to play.
+#[tauri::command(async)]
+pub fn export_story(request: Request) -> Result<(), Failure> {
+    let request: Export = unpack(&request).map_err(Failure::new)?;
+    export(&request)
+}
+
+fn export(Export { path, to, project }: &Export) -> Result<(), Failure> {
+    if !to.is_absolute() {
+        return Err(Failure::new("Choose where to put the file."));
+    }
+    if !to
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+    {
+        return Err(Failure::new(
+            "The file's name has to end in .json, or Unity cannot read it.",
+        ));
+    }
+    if to.starts_with(path) {
+        return Err(Failure::new(
+            "This is inside the project's own folder. Choose a place in your game instead.",
+        ));
+    }
+    let failed = |error| Failure::new(format!("Could not write {}: {error}", to.display()));
+    match fs::read(to) {
+        Ok(there) if !bundle::is_bundle(&there) => {
+            return Err(Failure::new(
+                "There is another kind of file by this name. Choose another name.",
+            ));
+        }
+        Err(error) if error.kind() != ErrorKind::NotFound => return Err(failed(error)),
+        _ => {}
+    }
+    // Writing would make the folder, which would hide that a game has moved.
+    if !to.parent().is_some_and(Path::is_dir) {
+        return Err(Failure::new(
+            "The folder it was in is gone. Choose where to put the file.",
+        ));
+    }
+    bundle::write(to, project).map_err(failed)
+}
+
 impl OpenProject {
     fn replace(&self, store: Store) {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(store);
@@ -218,6 +271,51 @@ mod tests {
         open.replace(store);
         assert!(open.save(&first.path, &first.project, false).is_err());
         assert_eq!(Store::open(&second.path).unwrap().1, second.project);
+    }
+
+    #[test]
+    fn an_export_only_ever_replaces_an_export() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_, opened) = create(dir.path(), "Story").unwrap();
+        let game = dir.path().join("Game");
+        fs::create_dir(&game).unwrap();
+        fs::write(game.join("package.json"), r#"{"name": "mine"}"#).unwrap();
+        let mut project = opened.project;
+        let mut export_to = |to: PathBuf, name: &str| {
+            project.settings.name = name.into();
+            export(&Export {
+                path: opened.path.clone(),
+                to,
+                project: project.clone(),
+            })
+            .map_err(|failure| failure.message)
+        };
+
+        export_to(game.join("story.json"), "First").unwrap();
+        export_to(game.join("story.json"), "Second").unwrap();
+        let text = fs::read_to_string(game.join("story.json")).unwrap();
+        assert!(text.contains("Second") && !text.contains("First"));
+        assert_eq!(
+            fs::read_dir(&game).unwrap().count(),
+            2,
+            "nothing is left behind"
+        );
+
+        for elsewhere in [
+            game.join("package.json"),
+            game.join("story.txt"),
+            game.join("gone/story.json"),
+            opened.path.join("continuit.json"),
+            opened.path.join("scenes/story.json"),
+            "story.json".into(),
+        ] {
+            assert!(
+                export_to(elsewhere.clone(), "Third").is_err(),
+                "{elsewhere:?}"
+            );
+        }
+        let kept = fs::read_to_string(game.join("package.json")).unwrap();
+        assert_eq!(kept, r#"{"name": "mine"}"#);
     }
 
     #[test]

@@ -1,0 +1,15 @@
+{
+  "name": "org.continuit.player",
+  "displayName": "Continuit Player",
+  "version": "0.1.0",
+  "unity": "2021.3",
+  "description": "Plays stories written in Continuit, by the same rules as its simulator and checks.",
+  "license": "MIT",
+  "samples": [
+    {
+      "displayName": "Story Player",
+      "description": "A scene that plays a story as text and buttons.",
+      "path": "Samples~/StoryPlayer"
+    }
+  ]
+}

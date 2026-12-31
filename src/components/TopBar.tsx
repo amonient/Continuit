@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { editor, useEditor } from "../editor/editor";
 import { close } from "../editor/session";
 import { showSimulator } from "../simulator/simulator";
+import { ExportDialog } from "./ExportDialog";
 import { Button, IconButton, PrimaryButton } from "./fields";
 
 export function TopBar() {
   const name = useEditor((s) => s.project?.settings.name);
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
+  const [exporting, setExporting] = useState(false);
   return (
     <header className="flex items-center gap-4 border-b border-line bg-white px-4">
       <div className="flex shrink-0 items-center gap-2.5 text-navy">
@@ -33,9 +36,8 @@ export function TopBar() {
           <Button onClick={() => void close()}>
             Close project
           </Button>
-          <PrimaryButton disabled title="Export is not built yet">
-            Export
-          </PrimaryButton>
+          <PrimaryButton onClick={() => setExporting(true)}>Export</PrimaryButton>
+          {exporting && <ExportDialog onClose={() => setExporting(false)} />}
         </>
       )}
     </header>

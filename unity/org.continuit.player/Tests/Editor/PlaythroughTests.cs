@@ -1,0 +1,176 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+
+namespace Continuit.Tests
+{
+    public class PlaythroughTests
+    {
+        const string World = @"
+            ""flags"": [{""id"": ""flg_a"", ""name"": ""A""}],
+            ""items"": [{""id"": ""itm_rope"", ""name"": ""Rope"", ""start"": 1, ""max"": 3}],
+            ""stats"": [{""id"": ""stt_nerve"", ""name"": ""Nerve"", ""min"": -2, ""start"": 0, ""max"": 2}],
+            ""factions"": [{""id"": ""fac_guild"", ""name"": ""Guild"", ""min"": 0, ""start"": 0, ""max"": 9}],
+            ""areas"": [{""id"": ""are_quay"", ""name"": ""Quay"", ""unlocked"": true}, {""id"": ""are_mill"", ""name"": ""Mill""}],
+            ""npcs"": [{""id"": ""npc_mara"", ""name"": ""Mara"", ""area"": ""are_quay""}],
+            ""quests"": [{""id"": ""qst_bell"", ""name"": ""Bell"",
+                ""availability"": {""until"": {""type"": ""day"", ""compare"": "">="", ""value"": 3}},
+                ""stages"": [{""id"": ""stg_ask"", ""name"": ""Ask""}, {""id"": ""stg_dive"", ""name"": ""Dive""}]}]";
+
+        const string Scenes = @"
+            {""id"": ""scn_a"", ""name"": ""Quay"", ""area"": ""are_quay"", ""quest"": ""qst_bell"", ""presence"": ""remote"",
+             ""next"": ""leave"", ""blocks"": [
+                {""type"": ""dialogue"", ""id"": ""blk_1"", ""speaker"": {""npc"": ""npc_mara""}, ""emotion"": ""wary"",
+                 ""text"": ""Tide\u2019s \""out\"".\n\ud83d\udd14""},
+                {""type"": ""dialogue"", ""id"": ""blk_2"", ""speaker"": ""player"", ""presence"": ""flashback"", ""text"": ""Then we walk.""},
+                {""type"": ""choice"", ""id"": ""blk_3"", ""prompt"": ""Well?"", ""options"": [
+                    {""id"": ""opt_yes"", ""text"": ""Yes"", ""to"": ""continue""},
+                    {""id"": ""opt_no"", ""text"": ""No"", ""to"": ""continue"",
+                     ""when"": {""type"": ""flag"", ""flag"": ""flg_a"", ""is"": true}}]}]},
+            {""id"": ""scn_b"", ""name"": ""Mill"", ""area"": ""are_mill"", ""open"": {}, ""next"": ""ending""}";
+
+        static string Bundle(string scenes = Scenes, string extra = "") =>
+            $@"{{""continuit"": 1, ""name"": ""Test"", ""start"": ""scn_a"", ""lastDay"": 5, {extra} ""world"": {{{World}}}, ""scenes"": [{scenes}]}}";
+
+        static Playthrough New() => new Playthrough(Story.Parse(Bundle()));
+
+        [Test]
+        public void ShowsAllThereIsToALine()
+        {
+            var play = New();
+            var line = (Line)play.Now;
+            Assert.That(line.Text, Is.EqualTo("Tide\u2019s \"out\".\n\U0001F514"));
+            Assert.That((line.Speaker, line.Npc.Name, line.Emotion, line.Presence),
+                Is.EqualTo((SpeakerKind.Npc, "Mara", "wary", Presence.Remote)));
+            Assert.That((line.Scene.Name, line.Scene.Area.Name, line.Scene.Quest.Name), Is.EqualTo(("Quay", "Quay", "Bell")));
+            play.Continue();
+            line = (Line)play.Now;
+            Assert.That((line.Speaker, line.Npc, line.Emotion, line.Presence),
+                Is.EqualTo((SpeakerKind.Player, (Named)null, "", Presence.Flashback)));
+        }
+
+        [Test]
+        public void TellsWhichOptionsAreRuledOut()
+        {
+            var play = New();
+            play.Continue();
+            play.Continue();
+            var choice = (Choice)play.Now;
+            Assert.That(choice.Prompt, Is.EqualTo("Well?"));
+            Assert.That(choice.Options.Select(o => o.Text), Is.EqualTo(new[] { "Yes" }));
+            Assert.That(choice.RuledOut.Select(o => o.Text), Is.EqualTo(new[] { "No" }));
+            Assert.Throws<InvalidOperationException>(() => play.Pick("opt_no"));
+            Assert.Throws<InvalidOperationException>(() => play.Continue());
+            Assert.Throws<InvalidOperationException>(() => play.Enter("scn_b"));
+
+            // The game changes something, and the same choice has more to pick.
+            play.SetFlag("flg_a", true);
+            play.Pick("opt_no");
+            Assert.That(((Stuck)play.Now).Reason, Is.EqualTo(StuckReason.NothingOpen));
+            play.SetAreaUnlocked("are_mill", true);
+            play.Enter(((Roaming)play.Now).Scenes.Single());
+            Assert.That(((Ended)play.Now).Scene.Name, Is.EqualTo("Mill"));
+        }
+
+        [Test]
+        public void ChangesFromTheGameFollowTheSameRules()
+        {
+            var play = New();
+            var changes = 0;
+            play.Changed += () => changes++;
+            play.GiveItem("itm_rope", 9);
+            Assert.That(play.GetItem("itm_rope"), Is.EqualTo(3));
+            play.TakeItem("itm_rope", int.MinValue);
+            play.TakeItem("itm_rope", int.MaxValue);
+            Assert.That(play.GetItem("itm_rope"), Is.EqualTo(0));
+            play.AdjustStat("stt_nerve", -9);
+            play.AdjustFaction("fac_guild", 4);
+            Assert.That((play.GetStat("stt_nerve"), play.GetFaction("fac_guild")), Is.EqualTo((-2, 4)));
+            play.MoveNpc("npc_mara", "are_mill");
+            Assert.That(play.GetNpcArea("npc_mara").Name, Is.EqualTo("Mill"));
+            play.MoveNpc("npc_mara", null);
+            play.SetNpcStatus("npc_mara", NpcStatus.Dead);
+            Assert.That((play.GetNpcArea("npc_mara"), play.GetNpcStatus("npc_mara")), Is.EqualTo(((Named)null, NpcStatus.Dead)));
+
+            play.SetQuestStage("qst_bell", "stg_dive");
+            Assert.That((play.GetQuestStatus("qst_bell"), play.GetQuestStage("qst_bell").Name),
+                Is.EqualTo((QuestStatus.Active, "Dive")));
+            // On day 3 the quest runs out, and fails because it was active.
+            play.AdvanceDay(2);
+            Assert.That((play.Day, play.HasExpired("qst_bell"), play.GetQuestStatus("qst_bell")),
+                Is.EqualTo((3, true, QuestStatus.Failed)));
+            play.SetQuestStatus("qst_bell", QuestStatus.Active);
+            Assert.That(play.GetQuestStatus("qst_bell"), Is.EqualTo(QuestStatus.Failed));
+            Assert.That(changes, Is.EqualTo(11));
+        }
+
+        [Test]
+        public void SaysWhatIsNotInTheStory()
+        {
+            var play = New();
+            Assert.That(Assert.Throws<ArgumentException>(() => play.GetFlag("flg_z")).Message,
+                Is.EqualTo("The story has no flag \"flg_z\"."));
+            Assert.Throws<ArgumentException>(() => play.GetFlag(null));
+            Assert.Throws<ArgumentException>(() => play.MoveNpc("npc_mara", "are_z"));
+            Assert.Throws<ArgumentException>(() => play.SetQuestStage("qst_bell", "stg_z"));
+            Assert.Throws<ArgumentException>(() => play.HasExpired("npc_mara"));
+            Assert.Throws<ArgumentOutOfRangeException>(() => play.AdvanceDay(-1));
+            Assert.That(play.HasExpired("scn_a"), Is.False);
+        }
+
+        [Test]
+        public void ACopyGoesOnSeparately()
+        {
+            var play = New();
+            var before = play.Copy();
+            play.Continue();
+            play.SetFlag("flg_a", true);
+            Assert.That((before.Now as Line)?.Id, Is.EqualTo("blk_1"));
+            Assert.That(before.GetFlag("flg_a"), Is.False);
+        }
+
+        [Test]
+        public void ASaveOutlivesChangesToTheStory()
+        {
+            var play = New();
+            play.GiveItem("itm_rope", 2);
+            play.MoveNpc("npc_mara", "are_mill");
+            play.SetQuestStage("qst_bell", "stg_dive");
+            play.Continue();
+            var save = play.Save();
+
+            // Areas and stages now come in another order, the most rope is less, a
+            // flag is new, and the line the player was at is gone.
+            var changed = Bundle()
+                .Replace(@"{""id"": ""are_quay""", @"{""id"": ""are_new"", ""name"": """"}, {""id"": ""are_quay""")
+                .Replace(@"{""id"": ""stg_ask""", @"{""id"": ""stg_new"", ""name"": """"}, {""id"": ""stg_ask""")
+                .Replace(@"""max"": 3", @"""max"": 2")
+                .Replace(@"""flags"": [", @"""flags"": [{""id"": ""flg_new"", ""name"": """", ""start"": true},")
+                .Replace("blk_2", "blk_other");
+            var loaded = Playthrough.Load(Story.Parse(changed), save);
+            Assert.That(loaded.GetItem("itm_rope"), Is.EqualTo(2));
+            Assert.That(loaded.GetNpcArea("npc_mara").Name, Is.EqualTo("Mill"));
+            Assert.That(loaded.GetQuestStage("qst_bell").Name, Is.EqualTo("Dive"));
+            Assert.That(loaded.GetFlag("flg_new"), Is.True);
+            Assert.That(((Line)loaded.Now).Id, Is.EqualTo("blk_1"));
+
+            // Without the scene, the player is let out of it.
+            var gone = Playthrough.Load(Story.Parse(Bundle().Replace("scn_a", "scn_c")), save);
+            Assert.That(((Stuck)gone.Now).Reason, Is.EqualTo(StuckReason.NothingOpen));
+        }
+
+        [Test]
+        public void RefusesWhatIsNotAStoryOrSave()
+        {
+            foreach (var text in new[] { "", "{}", "[1", "{\"continuit\": 1.5}", "{\"continuit\": 1} x", "{\"format\": 1}" })
+                Assert.Throws<FormatException>(() => Story.Parse(text), text);
+            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 2}")).Message,
+                Does.Contain("newer version"));
+            Assert.That(Assert.Throws<FormatException>(() => Story.Parse(Bundle(Scenes.Replace("choice", "minigame")))).Message,
+                Is.EqualTo("This player does not know the block \"minigame\"."));
+            Assert.Throws<FormatException>(() => Playthrough.Load(New().Story, "{}"));
+            // Fields that a later version adds without changing how stories play.
+            Assert.That(Story.Parse("\uFEFF" + Bundle(extra: "\"later\": [1, {\"x\": null}],")).Name, Is.EqualTo("Test"));
+        }
+    }
+}

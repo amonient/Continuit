@@ -13,7 +13,10 @@ const proven: NotProven = { softLocks: false, unreached: [], speakers: [] };
 /** Stands in for the desktop app. */
 export const desktop = {
   saves: [] as { path: string; project: Project; overwrite: boolean }[],
-  /** What saving fails with, unless it overwrites. */
+  exports: [] as { to: string; project: Project }[],
+  /** Where the author chooses to put an export. */
+  chosen: null as string | null,
+  /** What saving and exporting fail with, unless it overwrites. */
   failure: null as object | null,
   disk: null as Project | null,
   /** What the checks find. */
@@ -54,6 +57,8 @@ beforeEach(() => {
   editor.close();
   localStorage.clear();
   desktop.saves = [];
+  desktop.exports = [];
+  desktop.chosen = null;
   desktop.failure = null;
   desktop.disk = null;
   desktop.instant = [];
@@ -68,7 +73,7 @@ beforeEach(() => {
     const sent: unknown = ArrayBuffer.isView(payload)
       ? JSON.parse(new TextDecoder().decode(payload))
       : payload;
-    const args = sent as { path: string; project: Project; overwrite: boolean; name: string };
+    const args = sent as { path: string; to: string; project: Project; overwrite: boolean; name: string };
     switch (command) {
       case "engine_info":
         return { version: "9.9.9" };
@@ -85,6 +90,12 @@ beforeEach(() => {
       case "save_project":
         if (desktop.failure && !args.overwrite) throw desktop.failure;
         desktop.saves.push(args);
+        return null;
+      case "plugin:dialog|save":
+        return desktop.chosen;
+      case "export_story":
+        if (desktop.failure) throw desktop.failure;
+        desktop.exports.push(args);
         return null;
       case "check_story":
         desktop.checks.push(args.project);

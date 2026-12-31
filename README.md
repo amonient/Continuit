@@ -2,8 +2,8 @@
 
 A local desktop app for writing branching game stories, with automatic
 continuity checks. Early development: you can write a whole story, see it on a
-map and in quest lanes, be told about faults as you write, and play it. Export
-is still to come.
+map and in quest lanes, be told about faults as you write, play it, and export
+it to a Unity game.
 
 ## Run it
 
@@ -22,17 +22,27 @@ npm test
 cargo test --workspace
 ```
 
+The Unity player is tested against the story engine. This needs the .NET 10 SDK,
+but not Unity:
+
+```
+$env:WALKS = "$env:TEMP\continuit-walks"
+cargo test -p continuit-core --test bundle -- --ignored
+dotnet test unity/tests/Continuit.Player.Tests.csproj
+```
+
 ## Layout
 
 - `src/`: the interface (React, TypeScript, Tailwind). Colours and fonts are in `theme.css`.
 - `crates/continuit-core/`: story format, story logic and checks. It has no dependency on the desktop app.
 - `src-tauri/`: the desktop shell that connects the two.
+- `unity/org.continuit.player/`: the Unity package that plays exported stories.
 
 ## Story files
 
 Projects are folders of plain JSON. See [the story format](docs/story-format.md),
 [how a story plays](docs/story-rules.md), and
-[how it is checked](docs/deep-checks.md). There are four in [`samples`](samples/README.md).
+[how it is checked](docs/deep-checks.md). There are four samples in [`samples`](samples/README.md).
 
 ## Editing
 
@@ -103,6 +113,20 @@ here changes the story's files.
   player only gets stuck later, you can play on to there.
 - "Edit scene", or a click on the map, goes back to editing. The playthrough
   waits, and is played again in the story as you leave it.
+
+## Export to Unity
+
+Press "Export" and choose a place in your game's `Assets` folder. The whole
+story goes into one file, without your notes and the map. Continuit remembers
+the place for the next time. Unity picks up the new story
+when you go back to it.
+
+You can export at any time. If something is broken, the window says so first.
+
+To play the file, add the [Continuit Player](unity/org.continuit.player/README.md)
+package to your game. It comes with a small scene that plays a story as text and
+buttons. For other engines, the file is described in
+[the story bundle](docs/story-bundle.md).
 
 ## Licence
 

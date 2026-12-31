@@ -1,7 +1,7 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { App } from "./App";
 import { editor } from "./editor/editor";
 import { blank, desktop, show } from "./test/desktop";
@@ -110,9 +110,6 @@ describe("Editing", () => {
   });
 
   it("shows what a deletion would break, and can undo it", async () => {
-    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-      this.open = true;
-    };
     const project = readProject(samples.linear);
     show(project);
     act(() => editor.select({ kind: "items", id: "itm_letter" }));
@@ -152,12 +149,6 @@ describe("Saving", () => {
   };
   const rename = (value: string) =>
     fireEvent.change(inspector().getByLabelText("Name"), { target: { value } });
-
-  beforeEach(() => {
-    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-      this.open = true;
-    };
-  });
 
   it("happens by itself soon after a change", async () => {
     show(blank);

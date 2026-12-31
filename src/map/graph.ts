@@ -1,5 +1,5 @@
 import { Position as Side, type Edge, type Node } from "@xyflow/react";
-import { cardHeight, cardWidth, headHeight, rowHeight } from "../story/arrange";
+import { cardHeight, cardWidth, headHeight, rowHeight, type Position } from "../story/arrange";
 import type { Alert } from "../alerts/model";
 import { exits } from "../story/links";
 import type { Project, Scene } from "../story/model";
@@ -22,6 +22,9 @@ export type LinkEdge = Edge<{ scene: string; exit: string; glows: boolean }, "li
 /** The scenes pointed out, with why. `null` when nothing is. */
 export type Lit = ReadonlyMap<string, string> | null;
 
+/** Where each scene is drawn. The map and the lanes each have their own. */
+export type Places = Readonly<Record<string, Position>>;
+
 /** What the checks and the simulator say about the scenes on the map. */
 export interface Checked {
   byId: ReadonlyMap<string, readonly Alert[]>;
@@ -39,6 +42,7 @@ const portSize = 12;
  */
 export function drawScenes(
   project: Project,
+  places: Places,
   lit: Lit,
   { byId, unproven, glow, playing }: Checked,
   last: SceneNode[],
@@ -46,7 +50,7 @@ export function drawScenes(
   const before = new Map(last.map((node) => [node.id, node]));
   return Object.entries(project.scenes).map(([id, scene]) => {
     const old = before.get(id);
-    const position = project.layout.scenes[id] ?? { x: 0, y: 0 };
+    const position = places[id] ?? { x: 0, y: 0 };
     const isStart = project.settings.start === id;
     const note = lit?.get(id) ?? "";
     const alerts = byId.get(id);
@@ -94,7 +98,7 @@ export function drawScenes(
   });
 }
 
-function port(type: "source" | "target", id: string | null, x: number, middle: number) {
+export function port(type: "source" | "target", id: string | null, x: number, middle: number) {
   const position = type === "source" ? Side.Right : Side.Left;
   return { type, id, position, x, y: middle - portSize / 2, width: portSize, height: portSize };
 }

@@ -18,6 +18,20 @@ A partial search still reports the problems it met, because each one has moves
 that show it. It never calls something unreachable unless every route that
 matters was tried.
 
+## What a quest means for an ending
+
+The quest lanes show, for every quest and ending:
+
+- **Needed for**: no route gets to the ending without completing the quest.
+- **Rules out**: no route gets there once the quest is completed.
+- **Can affect**: routes get there both ways, but what the quest changes is
+  looked at on the way.
+- **May affect**: there were too many routes to tell. It is never guessed.
+
+Quests that make no difference are left out, as are endings that no route gets
+to, which have an alert of their own. The code is in
+[`endings`](../crates/continuit-core/src/deep/endings.rs).
+
 ## Unfinished stories
 
 A link that has not been decided yet may still lead to an ending, so nothing is
@@ -50,6 +64,7 @@ on the samples and on random stories. To try many more random stories:
 
 ```
 STORIES=60000 cargo test --release -p continuit-core --test deep random_stories
+STORIES=60000 cargo test --release -p continuit-core --test endings random_stories
 ```
 
 ## What is hard to prove

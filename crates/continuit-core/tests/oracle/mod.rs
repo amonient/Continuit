@@ -4,7 +4,7 @@
 #![allow(dead_code)]
 
 use continuit_core::deep::{self, FindingKind, Limits, NotProven};
-use continuit_core::id::SceneId;
+use continuit_core::id::{QuestId, SceneId};
 use continuit_core::model::*;
 use continuit_core::play::{Action, Moment, SpeakerProblem, State, Stuck};
 use continuit_core::story::{Story, Subject, quest_status_value};
@@ -76,6 +76,41 @@ pub fn deep_checks(project: &Project, limits: Limits) -> (Results, NotProven) {
         assert!(results.insert(result, decisions).is_none(), "repeated");
     }
     (results, report.not_proven)
+}
+
+/// How an ending can come, as far as one quest goes.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Comes {
+    pub with_it_completed: bool,
+    pub without: bool,
+}
+
+/// Every ending that can be reached, by quest and ending, and the quests that
+/// can be completed at all. Returns `None` for a story that is too big.
+#[allow(clippy::type_complexity)]
+pub fn endings(project: &Project) -> Option<(BTreeMap<(QuestId, SceneId), Comes>, Vec<QuestId>)> {
+    let story = Story::new(project);
+    let all = play_everything(project, &story)?;
+    let mut found = BTreeMap::<_, Comes>::new();
+    let mut completable = Vec::new();
+    for quest in &project.world.quests {
+        let status = story
+            .variable(&Subject::QuestStatus(quest.id.clone()))
+            .unwrap();
+        let is_done = |s: &State| s.value(status) == quest_status_value(QuestStatus::Completed);
+        if all.states.iter().any(is_done) {
+            completable.push(quest.id.clone());
+        }
+        for (state, moment) in all.states.iter().zip(&all.moments) {
+            if let Moment::Ended { scene } = moment {
+                let key = (quest.id.clone(), story.scene_id(*scene).clone());
+                let comes = found.entry(key).or_default();
+                comes.with_it_completed |= is_done(state);
+                comes.without |= !is_done(state);
+            }
+        }
+    }
+    Some((found, completable))
 }
 
 /// Whether any ending can be reached from here.

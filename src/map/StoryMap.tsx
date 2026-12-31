@@ -26,9 +26,17 @@ import { hideWay, keyOf, useAlerts } from "../alerts/alerts";
 import { Icon } from "../components/fields";
 import { editor, useEditor } from "../editor/editor";
 import { arrange, cardHeight, cardWidth, type Position } from "../story/arrange";
-import { addScene } from "../story/create";
+import { addScene, setQuest } from "../story/create";
 import { setExit } from "../story/links";
 import { sceneNow, useSimulator } from "../simulator/simulator";
+import type { ViewId } from "../components/MapPane";
+import { laneAt, type Lane } from "../lanes/arrange";
+import { Bands } from "../lanes/Bands";
+import type { Effects } from "../lanes/effects";
+import { drawParts, drawTies, withEndings, type PartNode } from "../lanes/graph";
+import { LaneNames, laneNamesWidth } from "../lanes/LaneNames";
+import { PartCard } from "../lanes/PartCard";
+import { useLanes } from "../lanes/useLanes";
 import type { Project } from "../story/model";
 import { scenesUsing, searchScenes } from "../story/usage";
 import { FindBar } from "./FindBar";
@@ -38,7 +46,7 @@ import { Overview, sceneAt } from "./Overview";
 import { SceneCard } from "./SceneCard";
 import { drawWalks, glowOf } from "./way";
 
-const nodeTypes = { scene: SceneCard };
+const nodeTypes = { scene: SceneCard, part: PartCard };
 const edgeTypes = { link: LinkLine };
 
 /** Further out than this, scenes only show their names. */
@@ -49,12 +57,22 @@ const overviewZoom = 0.2;
 const readableZoom = 0.3;
 const minZoom = 0.03;
 
-const noNodes: SceneNode[] = [];
+const noNodes: (SceneNode | PartNode)[] = [];
 const noEdges: LinkEdge[] = [];
 
+/** Where a view was left, to come back to. */
+export interface Left {
+  at: Viewport;
+  /** The scene that was selected. */
+  selected: string | null;
+}
+
 interface Props {
-  /** Where the map was left, to come back to. */
-  viewport: RefObject<Viewport | null>;
+  /** The map as the author arranged it, or a lane for every quest. */
+  view: ViewId;
+  /** What the quests mean for the endings, for the lanes. */
+  effects: Effects;
+  left: RefObject<Partial<Record<ViewId, Left>>>;
   /** The switch between views, which shares the top of the map. */
   children: ReactNode;
 }
@@ -67,13 +85,16 @@ export function StoryMap(props: Props) {
   );
 }
 
-function Map({ viewport, children }: Props) {
+function Map({ view, effects, left, children }: Props) {
   const project = useEditor((s) => s.project!);
   const selection = useEditor((s) => s.selection);
   const highlight = useEditor((s) => s.highlight);
   const isPlaying = useSimulator((s) => s.mode === "play");
   // Nothing is being edited while playing. Choosing a scene goes back to that.
   const selectedId = selection?.kind === "scenes" && !isPlaying ? selection.id : null;
+
+  const lanes = useLanes(project, view === "lanes", effects);
+  const places = lanes?.places ?? project.layout.scenes;
 
   const [search, setSearch] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
@@ -92,7 +113,7 @@ function Map({ viewport, children }: Props) {
     [byId, unproven, glow, playing],
   );
   // Kept while its contents stay the same, so that typing does not redraw the map.
-  const lit = useSteady(
+  const pointedOut = useSteady(
     useMemo(() => {
       if (wanted) return searchScenes(project, wanted);
       if (glow) {
@@ -102,11 +123,17 @@ function Map({ viewport, children }: Props) {
       return highlight && scenesUsing(project, highlight.id);
     }, [project, wanted, glow, highlight]),
   );
+  /** The quest that is pointed out, whose whole lane is. */
+  const litQuest = !wanted && !glow && highlight?.kind === "quests" ? highlight.id : null;
+  const lit = useMemo(
+    () => (lanes ? withEndings(pointedOut, lanes, litQuest) : pointedOut),
+    [lanes, pointedOut, litQuest],
+  );
 
-  const [nodes, setNodes] = useState(() => drawScenes(project, lit, checked, []));
+  const [nodes, setNodes] = useState(() => drawScenes(project, places, lit, checked, []));
   useEffect(
-    () => setNodes((last) => drawScenes(project, lit, checked, last)),
-    [project, lit, checked],
+    () => setNodes((last) => drawScenes(project, places, lit, checked, last)),
+    [project, places, lit, checked],
   );
   useEffect(() => {
     setNodes((last) =>
@@ -123,44 +150,71 @@ function Map({ viewport, children }: Props) {
     () => setDrawn((last) => drawLinks(project.scenes, lit, checked, selectedLink, last)),
     [project.scenes, lit, checked, selectedLink],
   );
+  const parts = useMemo(() => lanes && drawParts(lanes, lit, litQuest), [lanes, lit, litQuest]);
+  const cards = useMemo(() => (parts ? [...parts, ...nodes] : nodes), [parts, nodes]);
+  const ties = useMemo(
+    () => (lanes ? drawTies(lanes, project, lit, litQuest) : []),
+    [lanes, project, lit, litQuest],
+  );
   const edges = useMemo(() => {
-    const links = [...drawn.values()];
+    const links = [...ties, ...drawn.values()];
     if (!glow) return links;
     // What glows goes on top.
     const isLit = (link: LinkEdge) => glow.links.has(link.id);
     const walks = drawWalks(glow).filter((w) => project.scenes[w.source] && project.scenes[w.target]);
     return [...links.filter((l) => !isLit(l)), ...links.filter(isLit), ...walks];
-  }, [drawn, glow, project.scenes]);
+  }, [drawn, ties, glow, project.scenes]);
 
-  const flow = useReactFlow<SceneNode, LinkEdge>();
+  const flow = useReactFlow<SceneNode | PartNode, LinkEdge>();
   const frame = useRef<HTMLDivElement>(null);
   const [detail, setDetail] = useState<"full" | "names" | "none">(() =>
-    detailAt(viewport.current?.zoom ?? 1),
+    detailAt(left.current[view]?.at.zoom ?? 1),
   );
   const isOverview = detail === "none";
+  /** The lane that a scene is being dragged to. */
+  const [target, setTarget] = useState<Lane | null>(null);
 
   /**
    * Where to look from to see some scenes. The library can only do this for
    * scenes it has drawn, which leaves out those off the screen.
    */
   function viewOf(ids: string[], min: number, max: number): Viewport {
-    const { layout, scenes } = editor.state.project!;
+    const { scenes } = project;
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const id of ids) {
-      const place = layout.scenes[id];
+      const place = places[id];
       if (!place || !scenes[id]) continue;
       left = Math.min(left, place.x);
       top = Math.min(top, place.y);
       right = Math.max(right, place.x + cardWidth);
       bottom = Math.max(bottom, place.y + cardHeight(scenes[id]));
     }
+    return viewOfArea(left, top, right, bottom, min, max);
+  }
+
+  function viewOfArea(
+    left: number,
+    top: number,
+    right: number,
+    bottom: number,
+    min: number,
+    max: number,
+  ): Viewport {
     const { width, height } = frame.current!.getBoundingClientRect();
     // Nothing to see, or nowhere to see it, as in a minimised window.
     if (left === Infinity || width === 0 || height === 0) return flow.getViewport();
     const bounds = { x: left, y: top, width: right - left, height: bottom - top };
     // Room for what floats along the edges.
-    const padding = { x: "32px", top: "84px", bottom: "64px" } as const;
+    const names = lanes ? laneNamesWidth(width) : 0;
+    const padding = { left: `${32 + names}px`, right: "32px", top: "84px", bottom: "64px" } as const;
     return getViewportForBounds(bounds, width, height, min, max, padding);
+  }
+
+  /** The whole story, with the lanes that nothing is in yet. */
+  function viewOfAll(max: number): Viewport {
+    if (!lanes) return viewOf(Object.keys(places), minZoom, max);
+    const { top, height } = lanes.lanes.at(-1)!;
+    return viewOfArea(0, 0, lanes.width, top + height, minZoom, max);
   }
 
   function show(ids: string[], min: number, max: number) {
@@ -169,13 +223,14 @@ function Map({ viewport, children }: Props) {
 
   /** Brings scenes into view, unless they are there already. */
   function reveal(ids: string[]) {
-    const { layout, scenes } = editor.state.project!;
+    const { scenes } = project;
     const bounds = frame.current!.getBoundingClientRect();
     const outside = ids.filter((id) => {
-      const { x, y } = layout.scenes[id]!;
+      const { x, y } = places[id]!;
       const middle = { x: x + cardWidth / 2, y: y + cardHeight(scenes[id]!) / 2 };
       const at = flow.flowToScreenPosition(middle);
-      const { left, right, top, bottom } = bounds;
+      const { right, top, bottom } = bounds;
+      const left = bounds.left + (lanes ? laneNamesWidth(bounds.width) : 0);
       return at.x < left || at.x > right || at.y < top || at.y > bottom;
     });
     if (outside.length === 0) return;
@@ -188,6 +243,11 @@ function Map({ viewport, children }: Props) {
   useEffect(() => {
     if (isReady.current && selectedId) reveal([selectedId]);
   }, [selectedId]);
+  // An edit can send a scene far off in the lanes, where nobody put it by hand.
+  const laid = lanes && selectedId ? places[selectedId] : undefined;
+  useEffect(() => {
+    if (isReady.current && laid) reveal([selectedId!]);
+  }, [laid?.x, laid?.y]);
   useEffect(() => {
     if (isReady.current && highlight) {
       reveal([...scenesUsing(editor.state.project!, highlight.id).keys()]);
@@ -208,21 +268,37 @@ function Map({ viewport, children }: Props) {
     // This comes a moment late, when the map may be gone already.
     if (!frame.current) return;
     isReady.current = true;
-    if (!viewport.current) showStart();
+    const before = left.current[view];
+    if (!before) showStart();
+    // Something else was chosen in the other view meanwhile.
+    else if (selectedId && selectedId !== before.selected) reveal([selectedId]);
   }
 
   /** Shows the whole story, or its start when that would be too small to read. */
   function showStart() {
-    const { layout, settings } = editor.state.project!;
-    const whole = viewOf(Object.keys(layout.scenes), minZoom, 1);
-    const start = settings.start && layout.scenes[settings.start];
+    const { start: first } = project.settings;
+    const whole = viewOfAll(1);
+    const start = first && places[first];
     if (whole.zoom >= readableZoom || !start) return void flow.setViewport(whole);
     const { width, height } = frame.current!.getBoundingClientRect();
+    if (lanes) {
+      // As many lanes as can be read, from where the story begins.
+      const { top, height: last } = lanes.lanes.at(-1)!;
+      const zoom = Math.max(farZoom, Math.min(0.65, (height - 148) / (top + last)));
+      return void flow.setViewport({ x: 32 + laneNamesWidth(width), y: 84, zoom });
+    }
     void flow.setViewport({
       x: Math.min(width * 0.15, 120) - start.x * 0.8,
       y: height / 2 - (start.y + 60) * 0.8,
       zoom: 0.8,
     });
+  }
+
+  function fit() {
+    const whole = viewOfAll(1);
+    // The middle of a long story says little without the ends of its lanes.
+    if (lanes && whole.zoom <= minZoom) showStart();
+    else void flow.setViewport(whole, { duration: glide() });
   }
 
   function onNodesChange(changes: NodeChangeset<SceneNode>) {
@@ -234,7 +310,16 @@ function Map({ viewport, children }: Props) {
     const moves = changes
       .getByType("position")
       .flatMap(({ id, position, dragging }) => (position && !dragging ? [{ id, to: position }] : []));
-    if (moves.length > 0) {
+    if (moves.length > 0 && lanes) {
+      setTarget(null);
+      const changed = moves.flatMap(({ id, to }) => {
+        const quest = laneAt(lanes.lanes, middleOf(id, to.y)).quest?.id;
+        return laneOf(id)?.quest?.id === quest ? [] : [{ id, quest }];
+      });
+      // In the lanes, only the lane is the author's to choose.
+      if (changed.length === 0) setNodes((last) => drawScenes(project, places, lit, checked, last));
+      else editor.edit((p) => changed.forEach(({ id, quest }) => setQuest(p, id, quest)));
+    } else if (moves.length > 0) {
       editor.edit(
         (p) => {
           for (const { id, to } of moves) {
@@ -248,6 +333,17 @@ function Map({ viewport, children }: Props) {
         { merge: `move ${moves.map((m) => m.id).join(" ")}` },
       );
     }
+  }
+
+  function middleOf(id: string, y: number): number {
+    const scene = project.scenes[id];
+    return y + (scene ? cardHeight(scene) / 2 : 0);
+  }
+
+  /** The lane that a scene is in. */
+  function laneOf(id: string): Lane | undefined {
+    const place = places[id];
+    return lanes && place ? laneAt(lanes.lanes, middleOf(id, place.y)) : undefined;
   }
 
   function onEdgesChange(changes: EdgeChangeset<LinkEdge>) {
@@ -274,21 +370,33 @@ function Map({ viewport, children }: Props) {
     if (scene) return link(from.nodeId, from.id, scene);
     if (!under?.classList.contains("react-flow__pane")) return;
     const { x, y } = flow.screenToFlowPosition({ x: clientX, y: clientY });
-    const { chapter, quest } = editor.state.project!.scenes[from.nodeId]!;
+    const { chapter, quest: own } = project.scenes[from.nodeId]!;
+    const quest = lanes ? laneAt(lanes.lanes, y).quest?.id : own;
     const exit = from.id;
-    create({ x, y: y - 29 }, { ...(chapter && { chapter }), ...(quest && { quest }) }, (p, id) =>
+    // The lanes say nothing about where on the map it should go.
+    const near = lanes ? from.nodeId : { x, y: y - 29 };
+    create(near, { ...(chapter && { chapter }), ...(quest && { quest }) }, (p, id) =>
       setExit(p, from.nodeId, exit, { scene: id }),
     );
   }
 
+  function createIn(lane: Lane) {
+    const quest = lane.quest?.id;
+    const beside = Object.keys(project.scenes).findLast((id) => laneOf(id) === lane);
+    create(beside, quest ? { quest } : {}, (p, id) => {
+      // Nothing leads to it, so it is there to walk into.
+      if (quest) p.scenes[id]!.open = {};
+    });
+  }
+
   function create(
-    near: Position,
+    near: Position | string | undefined,
     within: { chapter?: string; quest?: string },
     then?: (project: Project, id: string) => void,
   ) {
     let id = "";
     editor.edit((p) => {
-      id = addScene(p, "New scene", { near, within });
+      id = addScene(p, "New scene", { ...(near && { near }), within });
       then?.(p, id);
     });
     editor.select({ kind: "scenes", id }, { naming: true });
@@ -296,7 +404,7 @@ function Map({ viewport, children }: Props) {
 
   function onPaneClick(event: ReactMouseEvent) {
     const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    const id = isOverview && sceneAt(project, at);
+    const id = isOverview && sceneAt(project.scenes, places, at);
     if (id) return editor.select({ kind: "scenes", id });
     editor.select(null);
     editor.clearHighlight();
@@ -306,9 +414,10 @@ function Map({ viewport, children }: Props) {
   function onDoubleClick(event: ReactMouseEvent) {
     if (!(event.target as Element).classList.contains("react-flow__pane")) return;
     const { x, y } = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    const id = isOverview && sceneAt(project, { x, y });
+    const id = isOverview && sceneAt(project.scenes, places, { x, y });
     if (id) return show([id], 0.8, 0.8);
-    create({ x: x - cardWidth / 2, y: y - 29 }, {});
+    if (lanes) createIn(laneAt(lanes.lanes, y));
+    else create({ x: x - cardWidth / 2, y: y - 29 }, {});
   }
 
   function tidy() {
@@ -320,8 +429,7 @@ function Map({ viewport, children }: Props) {
 
   /** Goes to the next scene that is pointed out, from left to right. */
   function step(by: 1 | -1) {
-    const { layout } = editor.state.project!;
-    const place = (id: string) => layout.scenes[id]!;
+    const place = (id: string) => places[id]!;
     const ids = [...(lit?.keys() ?? [])];
     // A way already has an order.
     if (!glow) ids.sort((a, b) => place(a).x - place(b).x || place(a).y - place(b).y);
@@ -363,23 +471,29 @@ function Map({ viewport, children }: Props) {
     : glow
       ? `Way there: ${scenes}`
       : highlight
-      ? `${highlighted || "Untitled"}: ${count === 0 ? "no scenes" : scenes}`
-      : "";
+        ? `${highlighted || "Untitled"}: ${count === 0 ? "no scenes" : scenes}`
+        : "";
 
   return (
     <div
       ref={frame}
       data-far={detail === "names" || undefined}
+      data-lanes={lanes !== null || undefined}
       className="group/map @container h-full"
       onDoubleClick={onDoubleClick}
     >
       <ReactFlow
         forceColorMode="light"
-        nodes={isOverview ? noNodes : nodes}
+        nodes={isOverview ? noNodes : cards}
         edges={isOverview ? noEdges : edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        onNodesChange={onNodesChange}
+        onNodesChange={(changes) => onNodesChange(changes as NodeChangeset<SceneNode>)}
+        onNodeDrag={(_, { id, position }) => {
+          if (!lanes) return;
+          const over = laneAt(lanes.lanes, middleOf(id, position.y));
+          setTarget(over === laneOf(id) ? null : over);
+        }}
         onEdgesChange={onEdgesChange}
         onConnect={({ source, sourceHandle, target }) => {
           if (sourceHandle) link(source, sourceHandle, target);
@@ -389,9 +503,9 @@ function Map({ viewport, children }: Props) {
         onInit={onInit}
         onMove={(_, { zoom }) => setDetail(detailAt(zoom))}
         onMoveEnd={(_, at) => {
-          viewport.current = at;
+          left.current[view] = { at, selected: selectedId };
         }}
-        defaultViewport={viewport.current ?? undefined}
+        defaultViewport={left.current[view]?.at}
         minZoom={minZoom}
         maxZoom={2}
         onlyRenderVisibleElements
@@ -402,9 +516,26 @@ function Map({ viewport, children }: Props) {
         attributionPosition="bottom-center"
       >
         {isOverview && (
-          <Overview project={project} lit={lit} checked={checked} selected={selectedId} frame={frame} />
+          <Overview
+            project={project}
+            places={places}
+            lit={lit}
+            checked={checked}
+            selected={selectedId}
+            frame={frame}
+          />
         )}
-        <Panel position="top-left" className="right-0 flex flex-wrap items-start justify-between gap-2">
+        {lanes && (
+          <>
+            <Bands lanes={lanes} target={target} />
+            <LaneNames
+              lanes={lanes.lanes}
+              marked={target ? (target.quest?.id ?? null) : (litQuest ?? undefined)}
+              onAddScene={createIn}
+            />
+          </>
+        )}
+        <Panel position="top-left" className="right-0 flex flex-wrap items-start justify-between gap-2 group-data-lanes/map:@xl:left-44">
           <FindBar
             input={searchInput}
             search={search}
@@ -416,11 +547,11 @@ function Map({ viewport, children }: Props) {
           />
           {children}
         </Panel>
-        <Panel position="bottom-left" className="@max-xl:hidden">
-          <Legend />
+        <Panel position="bottom-left" className="group-data-lanes/map:left-44 @max-xl:hidden">
+          <Legend isLanes={lanes !== null} />
         </Panel>
         <Panel position="bottom-right">
-          <Controls onFit={() => show(Object.keys(editor.state.project!.scenes), minZoom, 1)} onTidy={tidy} />
+          <Controls onFit={fit} onTidy={lanes ? null : tidy} />
         </Panel>
       </ReactFlow>
     </div>
@@ -445,20 +576,48 @@ function useSteady<T extends ReadonlyMap<string, string> | null>(next: T): T {
   return isSame ? kept : next;
 }
 
-function Legend() {
+function Legend({ isLanes }: { isLanes: boolean }) {
   const isUnproven = useAlerts((s) => s.unproven.size > 0);
+  // The lanes need the room more.
+  const [isOpen, setIsOpen] = useState(!isLanes);
   return (
-    <div className="max-w-60 rounded-[3px] border border-line bg-white px-3 py-2 text-[15px]">
+    <div className="max-w-60 rounded-[3px] border border-line bg-white text-[15px]">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        className="flex h-8 w-full items-center gap-1.5 rounded-[3px] pr-3 pl-2 font-medium hover:bg-field"
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <Icon name={isOpen ? "down" : "up"} />
+        Key
+      </button>
+      {isOpen && <KeyList isLanes={isLanes} isUnproven={isUnproven} />}
+    </div>
+  );
+}
+
+function KeyList({ isLanes, isUnproven }: { isLanes: boolean; isUnproven: boolean }) {
+  return (
+    <div className="px-3 pb-2">
       <ul>
         <Key className="bg-story">Main story</Key>
         <Key className="bg-quest">Side quest</Key>
+        {isLanes && (
+          <>
+            <LineKey className="text-quest" dashes="5 3">Helps open it</LineKey>
+            <LineKey className="text-muted" dashes="0.1 4">Helps close it for good</LineKey>
+            <LineKey className="text-quest opacity-50">Matters to an ending</LineKey>
+          </>
+        )}
         <Key className="border-2 border-warning bg-white">Link to decide</Key>
         <AlertKey kind="broken">Broken</AlertKey>
         <AlertKey kind="warning">Worth a look</AlertKey>
         {isUnproven && <AlertKey kind="unproven">Not proven</AlertKey>}
       </ul>
       <p className="mt-1.5 text-muted">
-        Drag from a dot to link scenes. Double-click to add one.
+        {isLanes
+          ? "Drag a scene to another lane to change its quest. Double-click a lane to add one."
+          : "Drag from a dot to link scenes. Double-click to add one."}
       </p>
     </div>
   );
@@ -473,6 +632,23 @@ function AlertKey(props: { kind: "broken" | "warning" | "unproven"; children: Re
   );
 }
 
+function LineKey(props: { className: string; dashes?: string; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-2">
+      <svg viewBox="0 0 12 12" className={`size-3 overflow-visible ${props.className}`} aria-hidden="true">
+        <path
+          d="M-1 6h14"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray={props.dashes}
+        />
+      </svg>
+      {props.children}
+    </li>
+  );
+}
+
 function Key({ className, children }: { className: string; children: ReactNode }) {
   return (
     <li className="flex items-center gap-2">
@@ -482,7 +658,7 @@ function Key({ className, children }: { className: string; children: ReactNode }
   );
 }
 
-function Controls({ onFit, onTidy }: { onFit: () => void; onTidy: () => void }) {
+function Controls({ onFit, onTidy }: { onFit: () => void; onTidy: (() => void) | null }) {
   const flow = useReactFlow();
   const { zoom } = useViewport();
   const button = "grid h-8 place-items-center px-2 font-medium hover:bg-field";
@@ -504,9 +680,11 @@ function Controls({ onFit, onTidy }: { onFit: () => void; onTidy: () => void }) 
       <button type="button" className={button} title="Show the whole story" onClick={onFit}>
         Fit
       </button>
-      <button type="button" className={button} title="Arrange every scene from left to right" onClick={onTidy}>
-        Tidy
-      </button>
+      {onTidy && (
+        <button type="button" className={button} title="Arrange every scene from left to right" onClick={onTidy}>
+          Tidy
+        </button>
+      )}
     </div>
   );
 }

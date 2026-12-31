@@ -8,6 +8,7 @@ import type { Alert, NotProven, Route } from "./alerts/model";
 import type { Failure } from "./editor/editor";
 import { pack } from "./pack";
 import type { Played, Playthrough, Replay } from "./simulator/model";
+import type { QuestEffect } from "./lanes/effects";
 import type { Project } from "./story/model";
 
 export interface Opened {
@@ -52,6 +53,11 @@ export function alertReplay(number: number, route: number): Promise<Replay | nul
 /** Plays the last draft that was checked. */
 export function play(playthrough: Playthrough): Promise<Played | null> {
   return invoke("play", { playthrough });
+}
+
+/** What each quest means for each ending. Nothing when there is a newer draft. */
+export function questEffects(number: number): Promise<QuestEffect[] | null> {
+  return invoke("quest_effects", { number });
 }
 
 export async function stopChecks(): Promise<void> {

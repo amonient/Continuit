@@ -26,6 +26,8 @@ export interface AlertState {
   /** The IDs that `notProven` is about. */
   unproven: ReadonlySet<string>;
   way: Way | null;
+  /** The last draft that had every route tried, or 0. */
+  tried: number;
 }
 
 const proven: NotProven = { softLocks: false, unreached: [], speakers: [] };
@@ -38,6 +40,7 @@ const empty: AlertState = {
   notProven: proven,
   unproven: none,
   way: null,
+  tried: 0,
 };
 
 let state = empty;
@@ -219,7 +222,7 @@ async function tryRoutes(number: number) {
     tried = { number, alerts: result.alerts };
     const { notProven } = result;
     const unproven = [...notProven.unreached, ...notProven.speakers].map((spot) => spot.id);
-    set({ status: "checked", notProven, unproven: unproven.length ? new Set(unproven) : none });
+    set({ status: "checked", tried: number, notProven, unproven: unproven.length ? new Set(unproven) : none });
     combine();
     refreshWay();
   } catch {

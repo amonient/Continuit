@@ -4,6 +4,7 @@ import { beforeEach } from "vitest";
 import type { Alert, NotProven, Route } from "../alerts/model";
 import { App } from "../App";
 import { editor } from "../editor/editor";
+import type { QuestEffect } from "../lanes/effects";
 import type { Played, Playthrough, Replay } from "../simulator/model";
 import type { Project } from "../story/model";
 
@@ -19,6 +20,8 @@ export const desktop = {
   instant: [] as Alert[],
   tried: { alerts: [] as Alert[], notProven: proven },
   route: null as Route | null,
+  /** What the quests mean for the endings. */
+  effects: [] as QuestEffect[],
   checks: [] as Project[],
   replay: null as Replay | null,
   /** What the engine makes of a playthrough. */
@@ -56,6 +59,7 @@ beforeEach(() => {
   desktop.instant = [];
   desktop.tried = { alerts: [], notProven: proven };
   desktop.route = null;
+  desktop.effects = [];
   desktop.checks = [];
   desktop.replay = null;
   desktop.play = () => null;
@@ -89,6 +93,8 @@ beforeEach(() => {
         return desktop.tried;
       case "alert_route":
         return desktop.route;
+      case "quest_effects":
+        return desktop.effects;
       case "alert_replay":
         return desktop.replay;
       case "play":

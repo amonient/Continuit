@@ -97,8 +97,8 @@ describe("Story map", () => {
 
   it("knows which scene is under the mouse from far away", () => {
     const { x, y } = linear.layout.scenes["scn_dawn"]!;
-    expect(sceneAt(linear, { x: x + 5, y: y + 5 })).toBe("scn_dawn");
-    expect(sceneAt(linear, { x: x - 5, y: y + 5 })).toBeUndefined();
+    expect(sceneAt(linear.scenes, linear.layout.scenes, { x: x + 5, y: y + 5 })).toBe("scn_dawn");
+    expect(sceneAt(linear.scenes, linear.layout.scenes, { x: x - 5, y: y + 5 })).toBeUndefined();
   });
 
   it("does not save places it made up until something is edited", async () => {

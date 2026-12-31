@@ -25,6 +25,7 @@ pub fn run() {
             checks::alert_route,
             checks::alert_replay,
             checks::play,
+            checks::quest_effects,
             checks::stop_checks
         ])
         .run(tauri::generate_context!())

@@ -42,12 +42,14 @@ impl BitSet {
 }
 
 /// What one scene reads and where it leads.
-struct SceneFacts {
+pub(super) struct SceneFacts {
     /// Read while the scene plays.
     reads: Vec<Var>,
+    /// The part of `reads` that decides more than whether a line is shown.
+    pub steers: Vec<Var>,
     /// Read to decide whether the player can walk in.
-    gate: Vec<Var>,
-    writes: Vec<Var>,
+    pub gate: Vec<Var>,
+    pub writes: Vec<Var>,
     links: Vec<usize>,
     leaves: bool,
     ends: bool,
@@ -63,12 +65,12 @@ pub(super) struct Group {
 pub(super) struct Structure {
     pub groups: Vec<Group>,
     pub group_of: Vec<usize>,
-    scenes: Vec<SceneFacts>,
+    pub scenes: Vec<SceneFacts>,
     /// Variables that decide another through expiry.
-    depends_on: Vec<Vec<Var>>,
+    pub depends_on: Vec<Vec<Var>>,
     /// Groups that change each variable.
-    changed_by: Vec<Vec<usize>>,
-    start: usize,
+    pub changed_by: Vec<Vec<usize>>,
+    pub start: usize,
 }
 
 /// Part of a story that can be searched by itself.
@@ -295,6 +297,7 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
     let scene = &story.scenes[index];
     let mut facts = SceneFacts {
         reads: Vec::new(),
+        steers: Vec::new(),
         gate: Vec::new(),
         writes: vec![scene.played],
         links: Vec::new(),
@@ -339,13 +342,13 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
             }
             Step::Choice(choices) => {
                 for choice in choices {
-                    read(&mut facts.reads, &choice.when);
+                    read(&mut facts.steers, &choice.when);
                     write(&choice.changes);
                     destinations.push(choice.to);
                 }
             }
             Step::Trigger { when, changes } => {
-                read(&mut facts.reads, when);
+                read(&mut facts.steers, when);
                 write(changes);
             }
             Step::Check {
@@ -353,7 +356,7 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
                 otherwise,
             } => {
                 for (when, to) in branches {
-                    visit_tests(when, &mut |var, _, _| facts.reads.push(var));
+                    visit_tests(when, &mut |var, _, _| facts.steers.push(var));
                     destinations.push(*to);
                 }
                 destinations.push(*otherwise);
@@ -368,5 +371,6 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
             Go::Continue | Go::Undecided | Go::Nowhere => {}
         }
     }
+    facts.reads.extend(&facts.steers);
     facts
 }

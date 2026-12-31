@@ -65,7 +65,7 @@ interface Placed {
 }
 
 /** Sorts what can be reached into columns, each after all that lead to it. */
-function layers(root: string, links: Map<string, string[]>, visited: Set<string>): string[][] {
+export function layers(root: string, links: Map<string, string[]>, visited: Set<string>): string[][] {
   // Depth first, without recursion, since stories can be thousands of scenes long.
   const finished: string[] = [];
   const open = new Set([root]);
@@ -175,6 +175,11 @@ export function placeAll(project: Project): Project {
   const placed = { ...layout.scenes };
   for (const [id, { x, y }] of arrange(project, missing)) placed[id] = { x: x + left, y: y + bottom };
   return { ...project, layout: { ...layout, scenes: placed } };
+}
+
+/** Whether every way out of a scene ends the story. */
+export function onlyEnds(scene: Scene): boolean {
+  return exits(scene).every(({ to }) => to === "ending");
 }
 
 /** The nearest free place to the right of a scene, or at a point. */

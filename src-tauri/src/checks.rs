@@ -6,7 +6,7 @@
 //! simulator plays the latest draft.
 
 use crate::packed::unpack;
-use continuit_core::deep::Limits;
+use continuit_core::deep::{self, Limits, QuestEffect};
 use continuit_core::model::Project;
 use continuit_core::report::{self, Alert, NotProven, Replay, Route, Routes};
 use continuit_core::simulator::{self, Played, Playthrough};
@@ -85,6 +85,13 @@ pub fn alert_replay(checks: State<Checks>, number: u32, route: usize) -> Option<
     checks.replay(number, route)
 }
 
+/// What each quest means for each ending, for the quest lanes. Returns nothing
+/// when a newer draft has come in.
+#[tauri::command(async)]
+pub fn quest_effects(checks: State<Checks>, number: u32) -> Option<Vec<QuestEffect>> {
+    checks.quest_effects(number)
+}
+
 /// Plays the latest draft. Returns nothing when no story is open.
 #[tauri::command(async)]
 pub fn play(checks: State<Checks>, playthrough: Playthrough) -> Option<Played> {
@@ -153,6 +160,17 @@ impl Checks {
         Some(tried)
     }
 
+    fn quest_effects(&self, number: u32) -> Option<Vec<QuestEffect>> {
+        let draft = self.latest().draft.clone();
+        let draft = draft.filter(|draft| draft.number == number)?;
+        let limits = Limits {
+            cancel: Some(&draft.stop),
+            ..Limits::default()
+        };
+        let effects = deep::quest_effects(&draft.project, &draft.story, limits);
+        (!draft.stop.load(Ordering::Relaxed)).then_some(effects)
+    }
+
     fn route(&self, number: u32, route: usize) -> Option<Route> {
         let finished = self.latest().finished.clone();
         let Finished { draft, routes } = &*finished.filter(|f| f.draft.number == number)?;
@@ -207,12 +225,14 @@ mod tests {
         assert!(checks.route(first.number, index).is_some());
         assert!(checks.route(first.number, 99).is_none());
         assert!(checks.replay(first.number, index).is_some());
+        assert_eq!(checks.quest_effects(first.number), Some(vec![]));
 
         // The routes stay on show until the next draft has its own.
         let second = checks.start(wandering());
         assert_ne!(first.number, second.number);
         assert!(checks.route(first.number, index).is_some());
         assert!(checks.try_routes(first.number).is_none());
+        assert!(checks.quest_effects(first.number).is_none());
         checks.try_routes(second.number).unwrap();
         assert!(checks.route(first.number, index).is_none());
 

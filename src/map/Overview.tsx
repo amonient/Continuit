@@ -5,11 +5,12 @@ import { exits } from "../story/links";
 import type { Project } from "../story/model";
 import { worst } from "../alerts/alerts";
 import type { Severity } from "../alerts/model";
-import type { Checked, Lit } from "./graph";
+import type { Checked, Lit, Places } from "./graph";
 import type { Glow } from "./way";
 
 interface Props {
   project: Project;
+  places: Places;
   lit: Lit;
   checked: Checked;
   selected: string | null;
@@ -20,12 +21,12 @@ interface Props {
  * The whole story from far away, as one picture. Thousands of separate scenes
  * would be too slow to move, and too small to read or link anyway.
  */
-export function Overview({ project, lit, checked, selected, frame }: Props) {
+export function Overview({ project, places, lit, checked, selected, frame }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useViewport();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hovered, setHovered] = useState<{ name: string; x: number; y: number } | null>(null);
-  const { scenes, layout } = project;
+  const { scenes } = project;
 
   useEffect(() => {
     const element = canvas.current!;
@@ -37,11 +38,11 @@ export function Overview({ project, lit, checked, selected, frame }: Props) {
   }, []);
 
   const picture = useMemo(
-    () => sketch(scenes, layout, lit, checked.byId),
-    [scenes, layout, lit, checked.byId],
+    () => sketch(scenes, places, lit, checked.byId),
+    [scenes, places, lit, checked.byId],
   );
   const { glow, playing } = checked;
-  const wayThere = useMemo(() => glow && sketchWay(scenes, layout, glow), [scenes, layout, glow]);
+  const wayThere = useMemo(() => glow && sketchWay(scenes, places, glow), [scenes, places, glow]);
 
   useLayoutEffect(() => {
     const element = canvas.current!;
@@ -81,7 +82,7 @@ export function Overview({ project, lit, checked, selected, frame }: Props) {
       pen.fill(wayThere.cards);
     }
     for (const id of new Set([selected, playing])) {
-      const place = id && layout.scenes[id];
+      const place = id && places[id];
       if (!place || !scenes[id]) continue;
       const gap = 3 / view.zoom;
       pen.globalAlpha = 1;
@@ -90,7 +91,7 @@ export function Overview({ project, lit, checked, selected, frame }: Props) {
       const tall = cardHeight(scenes[id]);
       pen.strokeRect(place.x - gap, place.y - gap, cardWidth + gap * 2, tall + gap * 2);
     }
-  }, [picture, wayThere, glow, playing, view, size, selected, scenes, layout]);
+  }, [picture, wayThere, glow, playing, view, size, selected, scenes, places]);
 
   // The picture lets the mouse through, so that the map underneath can be moved.
   useEffect(() => {
@@ -100,12 +101,12 @@ export function Overview({ project, lit, checked, selected, frame }: Props) {
       const [x, y] = [event.clientX - left, event.clientY - top];
       const overMap = (event.target as Element).classList.contains("react-flow__pane");
       const at = { x: (x - view.x) / view.zoom, y: (y - view.y) / view.zoom };
-      const id = overMap && event.buttons === 0 ? sceneAt(project, at) : undefined;
+      const id = overMap && event.buttons === 0 ? sceneAt(scenes, places, at) : undefined;
       setHovered(id ? { name: scenes[id]!.name || "Untitled", x, y } : null);
     };
     element.addEventListener("pointermove", onMove);
     return () => element.removeEventListener("pointermove", onMove);
-  }, [frame, project, scenes, view]);
+  }, [frame, scenes, places, view]);
 
   return (
     <>
@@ -128,9 +129,13 @@ export function Overview({ project, lit, checked, selected, frame }: Props) {
 }
 
 /** The scene at a point on the map. */
-export function sceneAt({ scenes, layout }: Project, { x, y }: Position): string | undefined {
+export function sceneAt(
+  scenes: Project["scenes"],
+  places: Places,
+  { x, y }: Position,
+): string | undefined {
   return Object.keys(scenes).findLast((id) => {
-    const place = layout.scenes[id];
+    const place = places[id];
     return (
       place &&
       x >= place.x &&
@@ -161,21 +166,21 @@ function drawLine(path: Path2D, from: Position, exit: number, to: Position | und
   path.bezierCurveTo(x + bend, y, to.x - bend, endY, to.x, endY);
 }
 
-function sketchWay(scenes: Project["scenes"], layout: Project["layout"], glow: Glow) {
+function sketchWay(scenes: Project["scenes"], places: Places, glow: Glow) {
   const cards = new Path2D();
   const lines = new Path2D();
   for (const id of glow.scenes) {
-    const [scene, place] = [scenes[id], layout.scenes[id]];
+    const [scene, place] = [scenes[id], places[id]];
     if (!scene || !place) continue;
     cards.rect(place.x, place.y, cardWidth, cardHeight(scene));
     exits(scene).forEach((exit, index) => {
       const { to } = exit;
       if (glow.links.has(`${id}:${exit.id}`) && typeof to === "object") {
-        drawLine(lines, place, index, layout.scenes[to.scene]);
+        drawLine(lines, place, index, places[to.scene]);
       }
       for (const walk of glow.walks) {
         if (walk.from === id && walk.exit === exit.id) {
-          drawLine(lines, place, index, layout.scenes[walk.to]);
+          drawLine(lines, place, index, places[walk.to]);
         }
       }
     });
@@ -186,7 +191,7 @@ function sketchWay(scenes: Project["scenes"], layout: Project["layout"], glow: G
 /** Shapes of the same colour are drawn together, which is much faster. */
 function sketch(
   scenes: Project["scenes"],
-  layout: Project["layout"],
+  places: Places,
   lit: Lit,
   byId: Checked["byId"],
 ): Layer[] {
@@ -201,7 +206,7 @@ function sketch(
   const layer = (kind: Layer["kind"], isDim: boolean) =>
     layers[(isDim ? 0 : kinds.length) + kinds.indexOf(kind)]!;
   for (const [id, scene] of Object.entries(scenes)) {
-    const from = layout.scenes[id];
+    const from = places[id];
     if (!from) continue;
     const kind = scene.quest === undefined ? "story" : "quest";
     const isDim = lit !== null && !lit.has(id);
@@ -209,7 +214,7 @@ function sketch(
     exits(scene).forEach(({ to }, index) => {
       if (typeof to !== "object" || !scenes[to.scene]) return;
       const { links } = layer(kind, isDim || (lit !== null && !lit.has(to.scene)));
-      drawLine(links, from, index, layout.scenes[to.scene]);
+      drawLine(links, from, index, places[to.scene]);
     });
   }
   return layers;

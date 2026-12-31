@@ -135,6 +135,30 @@
     stroke-linecap: round;
   }
 
+  /* What opens or closes something in the lanes, and what matters to an ending. */
+  .react-flow__edge.tie {
+    --xy-edge-stroke: var(--color-quest);
+    pointer-events: none;
+  }
+
+  .react-flow__edge.opens .react-flow__edge-path {
+    stroke-dasharray: 8 7;
+  }
+
+  .react-flow__edge.closes {
+    --xy-edge-stroke: var(--color-muted);
+  }
+
+  .react-flow__edge.closes .react-flow__edge-path {
+    stroke-dasharray: 1 7;
+    stroke-linecap: round;
+    stroke-width: 3;
+  }
+
+  .react-flow__edge.effect:not(.dim) {
+    opacity: 0.45;
+  }
+
   .halo {
     fill: none;
     stroke: var(--xy-edge-stroke);

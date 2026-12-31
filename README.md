@@ -2,8 +2,8 @@
 
 A local desktop app for writing branching game stories, with automatic
 continuity checks. Early development: you can write a whole story, see it on a
-map, be told about faults as you write, and play it. Quest lanes and export are
-still to come.
+map and in quest lanes, be told about faults as you write, and play it. Export
+is still to come.
 
 ## Run it
 
@@ -55,6 +55,24 @@ Projects are folders of plain JSON. See [the story format](docs/story-format.md)
 - Ctrl+F searches names and script. Enter goes to the next scene found.
 - Far out, the story is drawn as one picture. Point at a scene for its name,
   click to open it, or double-click to zoom in on it.
+
+## Quest lanes
+
+"Quest lanes" at the top of the map shows the same story with the main story on
+top and a lane underneath for every side quest. What comes later is further to
+the right, and Continuit works out where everything goes.
+
+- **Opens** says when a quest can be started, and **Closes for good** when it no
+  longer can. In between, its lane is green. Click either card to change it.
+- A dashed green line runs from a scene to what it helps open, and a dotted grey
+  line to what it helps close for good.
+- **Effect on endings** says what completing the quest means for each ending:
+  the ending needs it, is ruled out by it, or can be affected by it. This is
+  worked out by trying the routes, so it follows a moment after a change.
+- Drag a scene to another lane to change its quest. Double-click a lane, or use
+  the plus beside its name, to add a scene to it.
+- Linking, searching, alerts and undo work as they do on the map. Nothing here
+  moves a scene on the map.
 
 ## Alerts
 

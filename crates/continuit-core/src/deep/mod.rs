@@ -4,8 +4,11 @@
 //! fine; or not proven, when a story has too many routes to try within the
 //! limits. Nothing is ever reported broken on a guess.
 
+mod endings;
 mod search;
 mod slice;
+
+pub use endings::{Effect, QuestEffect, quest_effects};
 
 use crate::checks::possible;
 use crate::model::*;

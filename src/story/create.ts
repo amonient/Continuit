@@ -93,6 +93,14 @@ export function addScene(project: Project, name: string, { within, near }: NewSc
   return id;
 }
 
+/** Puts a scene in a quest, or back in the main story. */
+export function setQuest(project: Project, sceneId: string, quest: string | undefined) {
+  const scene = project.scenes[sceneId];
+  if (!scene) return;
+  if (quest === undefined) delete scene.quest;
+  else scene.quest = quest;
+}
+
 export function newBlock(type: Block["type"]): Block {
   const id = newId("blocks");
   switch (type) {

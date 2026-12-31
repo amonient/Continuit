@@ -59,7 +59,8 @@ pub struct Fault {
     pub kind: FaultKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The part of a project that something is about.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Place {
     Settings,
     Quest(QuestId),
@@ -67,8 +68,32 @@ pub enum Place {
     Item(ItemId),
     Faction(FactionId),
     Stat(StatId),
+    Area(AreaId),
+    Flag(FlagId),
     Scene(SceneId),
     Block(SceneId, BlockId),
+    Option(SceneId, BlockId, OptionId),
+    Branch(SceneId, BlockId, BranchId),
+}
+
+impl Place {
+    /// The ID of the thing itself, or `settings`.
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Settings => "settings",
+            Self::Quest(id) => id.as_str(),
+            Self::Npc(id) => id.as_str(),
+            Self::Item(id) => id.as_str(),
+            Self::Faction(id) => id.as_str(),
+            Self::Stat(id) => id.as_str(),
+            Self::Area(id) => id.as_str(),
+            Self::Flag(id) => id.as_str(),
+            Self::Scene(id) => id.as_str(),
+            Self::Block(_, id) => id.as_str(),
+            Self::Option(_, _, id) => id.as_str(),
+            Self::Branch(_, _, id) => id.as_str(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -421,7 +446,8 @@ impl<'a> Compiler<'a> {
         | Block::Choice { id, .. }
         | Block::Trigger { id, .. }
         | Block::Check { id, .. }) = block;
-        self.place = Place::Block(scene_id.clone(), id.clone());
+        let here = Place::Block(scene_id.clone(), id.clone());
+        self.place = here.clone();
 
         match block {
             Block::Dialogue {
@@ -441,10 +467,13 @@ impl<'a> Compiler<'a> {
             Block::Choice { options, .. } => Step::Choice(
                 options
                     .iter()
-                    .map(|option| Choice {
-                        when: self.optional_condition(&option.when),
-                        changes: self.effects(&option.effects),
-                        to: self.destination(&option.to),
+                    .map(|option| {
+                        self.place = Place::Option(scene_id.clone(), id.clone(), option.id.clone());
+                        Choice {
+                            when: self.optional_condition(&option.when),
+                            changes: self.effects(&option.effects),
+                            to: self.destination(&option.to),
+                        }
                     })
                     .collect(),
             ),
@@ -459,9 +488,15 @@ impl<'a> Compiler<'a> {
             } => Step::Check {
                 branches: branches
                     .iter()
-                    .map(|b| (self.condition(&b.when), self.destination(&b.to)))
+                    .map(|b| {
+                        self.place = Place::Branch(scene_id.clone(), id.clone(), b.id.clone());
+                        (self.condition(&b.when), self.destination(&b.to))
+                    })
                     .collect(),
-                otherwise: self.destination(otherwise),
+                otherwise: {
+                    self.place = here;
+                    self.destination(otherwise)
+                },
             },
         }
     }

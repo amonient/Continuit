@@ -24,15 +24,23 @@ project folder.
 | `missing <where> <id>` | Refers to something that does not exist |
 | `limits <id>` | The start value is outside the limits |
 | `noDayCounter <where>` | Uses days in a project without a day counter |
+| `unfinished <where>` | A link was never decided, or a choice has no options |
 | `neverSet <id>` | Checked or needed, but nothing ever changes it |
 | `neverChecked <id>` | Changed, but nothing ever checks it |
+| `unused <id>` | Neither changed nor checked |
 | `contradiction <where>` | The condition can never hold, whatever happens in the story, because of its own parts or the limits |
+| `neverExpires <where>` | An `until` that can never hold, for the same reasons |
 | `ghostSpeaker <line> <problem>` | A line is spoken by someone `dead`, `missing` or `elsewhere` |
 | `softLock <move>` | The option, line or scene entered that puts every ending out of reach. It is the start scene when no ending can ever be reached |
 | `unreachable <id>` | No playthrough gets to this scene, line, option, branch or trigger, or completes this quest. The contents of an unreachable scene are not listed |
 
-The tests confirm these results by trying every possible playthrough, except
-`contradiction`: for that they confirm only that the thing is unreachable.
+The last three need playthroughs, so they come from the deep checks. The rest
+are instant.
+
+The tests confirm these results without the checker, by trying every possible
+playthrough. The exceptions are `contradiction`, where they confirm only that
+the thing is unreachable, and `unfinished` and `neverExpires`, which rest on the
+checker's own tests.
 
 When adding a fault, keep the sample small enough for that, and break one thing
 at a time.

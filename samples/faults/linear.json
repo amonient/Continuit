@@ -10,7 +10,8 @@
       }
     ],
     "expect": [
-      "softLock opt_refuse"
+      "softLock opt_refuse",
+      "unfinished scn_quiet"
     ]
   },
   {
@@ -100,6 +101,24 @@
     "expect": [
       "ghostSpeaker blk_carriage_ask elsewhere",
       "ghostSpeaker blk_dawn_ines elsewhere"
+    ]
+  },
+  {
+    "id": "item-never-used",
+    "why": "A lighter was planned, but no scene mentions it.",
+    "edits": [
+      {
+        "file": "world/items.json",
+        "at": "/-",
+        "set": {
+          "id": "itm_lighter",
+          "name": "Brass lighter",
+          "max": 1
+        }
+      }
+    ],
+    "expect": [
+      "unused itm_lighter"
     ]
   }
 ]

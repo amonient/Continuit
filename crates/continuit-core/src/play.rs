@@ -4,7 +4,7 @@
 //! functions, so what the checker reports is exactly what a player would meet.
 //! `docs/story-rules.md` describes the same rules for authors.
 
-use crate::model::{Compare, NpcStatus, QuestStatus};
+use crate::model::{NpcStatus, QuestStatus};
 use crate::story::*;
 
 /// How many blocks may run without the player doing anything. Reaching this
@@ -332,17 +332,7 @@ fn holds_or_none(condition: &Option<Cond>, state: &State) -> bool {
 fn holds(condition: &Cond, state: &State) -> bool {
     match condition {
         Cond::Never => false,
-        Cond::Test(var, compare, value) => {
-            let actual = state.value(*var);
-            match compare {
-                Compare::Equal => actual == *value,
-                Compare::NotEqual => actual != *value,
-                Compare::Less => actual < *value,
-                Compare::AtMost => actual <= *value,
-                Compare::Greater => actual > *value,
-                Compare::AtLeast => actual >= *value,
-            }
-        }
+        Cond::Test(var, compare, value) => compare.holds(state.value(*var), *value),
         Cond::All(of) => of.iter().all(|c| holds(c, state)),
         Cond::Any(of) => of.iter().any(|c| holds(c, state)),
         Cond::AtLeast(count, of) => {

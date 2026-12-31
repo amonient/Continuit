@@ -444,6 +444,19 @@ pub enum Compare {
     AtLeast,
 }
 
+impl Compare {
+    pub(crate) fn holds(self, actual: i32, value: i32) -> bool {
+        match self {
+            Self::Equal => actual == value,
+            Self::NotEqual => actual != value,
+            Self::Less => actual < value,
+            Self::AtMost => actual <= value,
+            Self::Greater => actual > value,
+            Self::AtLeast => actual >= value,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "type",

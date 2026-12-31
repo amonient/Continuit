@@ -124,5 +124,23 @@
       "unreachable scn_sleep",
       "unreachable scn_wren"
     ]
+  },
+  {
+    "id": "never-expires",
+    "why": "The bread quest expires on day 6 of 5, so it never does.",
+    "edits": [
+      {
+        "file": "world/quests.json",
+        "at": "/0/availability/until",
+        "set": {
+          "type": "day",
+          "compare": ">=",
+          "value": 6
+        }
+      }
+    ],
+    "expect": [
+      "neverExpires qst_bread"
+    ]
   }
 ]

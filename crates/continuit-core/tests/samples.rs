@@ -4,10 +4,11 @@
 //! The samples are small enough to try every possible playthrough, so the
 //! expected results here do not rest on the checker they will be used to test.
 
+use continuit_core::checks::{self, AlertKind};
 use continuit_core::model::*;
 use continuit_core::play::{Action, Moment, SpeakerProblem, State, Stuck};
 use continuit_core::store::Store;
-use continuit_core::story::{FaultKind, Place, Story, Subject, quest_status_value};
+use continuit_core::story::{FaultKind, Story, Subject, quest_status_value};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
@@ -228,7 +229,7 @@ type SceneBlock = (continuit_core::id::SceneId, usize);
 // ---- What is wrong with a project ----
 
 /// Everything wrong that can be found without the checker, in the wording used
-/// by `samples/faults`. Contradictions are not looked for.
+/// by `samples/faults`. The kinds in [`UNCONFIRMED`] are not looked for.
 fn findings(project: &Project) -> BTreeSet<String> {
     let story = Story::new(project);
     let mut found = BTreeSet::new();
@@ -243,16 +244,7 @@ fn findings(project: &Project) -> BTreeSet<String> {
 
 fn faults(story: &Story, found: &mut BTreeSet<String>) {
     for fault in story.faults() {
-        let place = match &fault.place {
-            Place::Settings => "settings",
-            Place::Quest(id) => id.as_str(),
-            Place::Npc(id) => id.as_str(),
-            Place::Item(id) => id.as_str(),
-            Place::Faction(id) => id.as_str(),
-            Place::Stat(id) => id.as_str(),
-            Place::Scene(id) => id.as_str(),
-            Place::Block(_, id) => id.as_str(),
-        };
+        let place = fault.place.id();
         found.insert(match &fault.kind {
             FaultKind::Missing(id) => format!("missing {place} {id}"),
             FaultKind::Limits => format!("limits {place}"),
@@ -299,12 +291,12 @@ fn orphans(project: &Project, found: &mut BTreeSet<String>) {
         .chain(world.stats.iter().map(|x| x.id.as_str()))
         .chain(world.factions.iter().map(|x| x.id.as_str()));
     for id in ids {
-        if !set.contains(id) {
-            found.insert(format!("neverSet {id}"));
-        }
-        if !checked.contains(id) {
-            found.insert(format!("neverChecked {id}"));
-        }
+        match (set.contains(id), checked.contains(id)) {
+            (false, true) => found.insert(format!("neverSet {id}")),
+            (true, false) => found.insert(format!("neverChecked {id}")),
+            (false, false) => found.insert(format!("unused {id}")),
+            (true, true) => false,
+        };
     }
     for area in world.areas.iter().filter(|area| !area.unlocked) {
         if !set.contains(area.id.as_str()) {
@@ -428,12 +420,48 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
     }
 }
 
+// ---- The checker ----
+
+/// Results that playing every route cannot confirm by itself.
+const UNCONFIRMED: [&str; 3] = ["contradiction", "neverExpires", "unfinished"];
+
+/// Results that need playthroughs, so the instant checks do not give them.
+const DEEP: [&str; 3] = ["ghostSpeaker", "softLock", "unreachable"];
+
+fn is_one_of(kinds: &[&str], result: &str) -> bool {
+    kinds.contains(&result.split(' ').next().unwrap())
+}
+
+fn instant_checks(project: &Project) -> BTreeSet<String> {
+    let alerts = checks::check(project, &Story::new(project));
+    let results: BTreeSet<_> = alerts
+        .iter()
+        .map(|alert| {
+            let place = alert.place.id();
+            match &alert.kind {
+                AlertKind::Missing(id) => format!("missing {place} {id}"),
+                AlertKind::Limits => format!("limits {place}"),
+                AlertKind::NoDayCounter => format!("noDayCounter {place}"),
+                AlertKind::Unfinished => format!("unfinished {place}"),
+                AlertKind::NeverSet => format!("neverSet {place}"),
+                AlertKind::NeverChecked => format!("neverChecked {place}"),
+                AlertKind::Unused => format!("unused {place}"),
+                AlertKind::Contradiction => format!("contradiction {place}"),
+                AlertKind::NeverExpires => format!("neverExpires {place}"),
+            }
+        })
+        .collect();
+    assert_eq!(results.len(), alerts.len(), "an alert was repeated");
+    results
+}
+
 // ---- Tests ----
 
 fn check_sample(sample: &str) {
     let root = samples().join(sample);
     let project = open(&root);
     assert_eq!(findings(&project), BTreeSet::new(), "{sample} is not clean");
+    assert_eq!(instant_checks(&project), BTreeSet::new(), "{sample}");
 
     // Opening and saving a sample must not leave changes in Git.
     let dir = tempfile::tempdir().unwrap();
@@ -446,15 +474,25 @@ fn check_sample(sample: &str) {
     let mut wrong = String::new();
     for fault in planted(sample) {
         let project = open(plant(sample, &fault.edits).path());
+        let instant: BTreeSet<_> = fault.expect.iter().cloned().collect();
+        let instant = instant.into_iter().filter(|e| !is_one_of(&DEEP, e));
+        assert_eq!(
+            instant_checks(&project),
+            instant.collect(),
+            "{sample}/{}",
+            fault.id
+        );
+
         let found = findings(&project);
-        let (contradictions, expected): (BTreeSet<_>, BTreeSet<_>) = fault
+        let (unconfirmed, expected): (BTreeSet<_>, BTreeSet<_>) = fault
             .expect
             .into_iter()
-            .partition(|e| e.starts_with("contradiction "));
+            .partition(|e| is_one_of(&UNCONFIRMED, e));
         // Something with a contradictory condition can never be reached.
-        for contradiction in contradictions {
-            let id = contradiction.strip_prefix("contradiction ").unwrap();
-            assert!(found.contains(&format!("unreachable {id}")), "{id}");
+        for result in unconfirmed {
+            if let Some(id) = result.strip_prefix("contradiction ") {
+                assert!(found.contains(&format!("unreachable {id}")), "{id}");
+            }
         }
         assert!(!fault.why.is_empty());
         if found != expected {

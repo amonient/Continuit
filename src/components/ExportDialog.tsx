@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAlerts } from "../alerts/alerts";
 import { editor, useEditor, type Failure } from "../editor/editor";
-import { asFailure, chooseExport, exportStory } from "../platform";
+import { addPlayer, asFailure, chooseExport, exportStory, gameWithoutPlayer } from "../platform";
 import { Button, Dialog, PrimaryButton, Titled } from "./fields";
 
 const exportsKey = "continuit.exports";
@@ -59,6 +59,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </div>
         </Titled>
       </div>
+      {to && <Player key={to} file={to} />}
       <Faults onShow={onClose} />
       <div className="mt-5 flex items-center justify-end gap-2">
         <p role="status" className="mr-auto text-muted">
@@ -76,6 +77,51 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </p>
       )}
     </Dialog>
+  );
+}
+
+/** Offers to add the player to a game that cannot play stories yet. */
+function Player({ file }: { file: string }) {
+  const [game, setGame] = useState<string | null>(null);
+  const [state, setState] = useState<"ready" | "busy" | "done" | Failure>("ready");
+  useEffect(() => {
+    let isStale = false;
+    gameWithoutPlayer(file).then(
+      (found) => isStale || setGame(found),
+      // Only an offer, and exporting works without it.
+      () => {},
+    );
+    return () => {
+      isStale = true;
+    };
+  }, [file]);
+  if (!game) return null;
+
+  async function add(game: string) {
+    setState("busy");
+    try {
+      await addPlayer(game);
+      setState("done");
+    } catch (error) {
+      setState(asFailure(error));
+    }
+  }
+
+  return (
+    <div className="mt-4 flex items-center gap-3 border-t border-line pt-4">
+      <p className="flex-1" role="status">
+        {state === "done"
+          ? "The Continuit Player was added. Unity sets it up when you go back to it."
+          : typeof state === "object"
+            ? state.message
+            : "This game needs the Continuit Player package to play stories."}
+      </p>
+      {state !== "done" && (
+        <Button disabled={state === "busy"} onClick={() => void add(game)}>
+          Add it
+        </Button>
+      )}
+    </div>
   );
 }
 

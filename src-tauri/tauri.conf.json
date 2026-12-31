@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Continuit",
-  "version": "0.1.0",
   "identifier": "org.continuit.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -26,13 +25,39 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "nsis",
+      "app",
+      "dmg",
+      "deb",
+      "appimage"
+    ],
+    "publisher": "Continuit contributors",
+    "copyright": "Copyright (c) 2026 Continuit contributors. MIT licence.",
+    "license": "MIT",
+    "category": "DeveloperTool",
+    "shortDescription": "Write branching game stories with automatic continuity checks",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": {
+      "../samples/linear": "samples/linear",
+      "../samples/hub": "samples/hub",
+      "../samples/open": "samples/open",
+      "../samples/days": "samples/days",
+      "../unity/org.continuit.player": "unity/org.continuit.player"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }

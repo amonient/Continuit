@@ -48,6 +48,18 @@ test("says why an export failed", async () => {
   expect(dialog.queryByText("Exported")).toBeNull();
 });
 
+test("offers the player to a game that has none", async () => {
+  show(blank);
+  desktop.chosen = file;
+  desktop.game = "C:\\Game";
+  const { user, dialog, run } = await openDialog();
+  expect(dialog.queryByRole("button", { name: "Add it" })).toBeNull();
+  await run();
+  await user.click(await dialog.findByRole("button", { name: "Add it" }));
+  expect(await dialog.findByText(/Player was added/)).toBeTruthy();
+  expect(desktop.asked).toEqual(["C:\\Game"]);
+});
+
 test("warns about broken things without standing in the way", async () => {
   desktop.instant = [
     {

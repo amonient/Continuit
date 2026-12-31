@@ -33,6 +33,24 @@ export function exportStory(path: string, to: string, project: Project): Promise
   return invoke("export_story", pack({ path, to }, project));
 }
 
+/** The Unity project an export goes into, when it cannot play stories yet. */
+export function gameWithoutPlayer(file: string): Promise<string | null> {
+  return invoke("game_without_player", { file });
+}
+
+export function addPlayer(game: string): Promise<void> {
+  return invoke("add_player", { game });
+}
+
+/** Makes a copy of a sample to play with, unless there is one. Gives its folder. */
+export function copySample(sample: string, parent: string): Promise<string> {
+  return invoke("copy_sample", { sample, parent });
+}
+
+export function showGuide(): Promise<void> {
+  return invoke("show_guide");
+}
+
 /** Checks a draft, and stops trying routes for the one before. */
 export function checkStory(project: Project): Promise<{ number: number; alerts: Alert[] }> {
   return invoke("check_story", pack({}, project));

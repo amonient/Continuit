@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { editor, useEditor } from "../editor/editor";
 import { close } from "../editor/session";
+import { showGuide } from "../platform";
 import { showSimulator } from "../simulator/simulator";
 import { ExportDialog } from "./ExportDialog";
 import { Button, IconButton, PrimaryButton } from "./fields";
@@ -32,6 +33,9 @@ export function TopBar() {
           </div>
           <Button className="ml-auto" title="Play the story here" onClick={showSimulator}>
             Play
+          </Button>
+          <Button title="How everything works, with a tutorial" onClick={() => void showGuide()}>
+            Guide
           </Button>
           <Button onClick={() => void close()}>
             Close project

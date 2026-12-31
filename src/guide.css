@@ -1,0 +1,124 @@
+/* The guide's own window. It shares the app's colours and font. */
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+
+:root {
+  --navy: #152240;
+  --ink: #181f2c;
+  --muted: #545a5f;
+  --line: #d5d9dd;
+  --field: #eef1f7;
+  --story: #2b5db0;
+}
+
+html {
+  color-scheme: light;
+  background: white;
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 17px/1.5 "Barlow", "Segoe UI", sans-serif;
+  overflow-wrap: break-word;
+}
+
+main,
+footer {
+  max-width: 68ch;
+  margin: 0 auto;
+  padding: 24px 28px;
+}
+
+footer {
+  border-top: 1px solid var(--line);
+}
+
+h1,
+h2,
+h3 {
+  margin: 1.6em 0 0.4em;
+  color: var(--navy);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+h1 {
+  margin-top: 0;
+  font-size: 32px;
+}
+
+h2 {
+  padding-top: 1em;
+  border-top: 1px solid var(--line);
+  font-size: 25px;
+}
+
+h3 {
+  font-size: 19px;
+}
+
+a {
+  color: var(--story);
+}
+
+:focus-visible {
+  outline: 2px solid var(--story);
+  outline-offset: 2px;
+}
+
+strong {
+  font-weight: 600;
+}
+
+ul,
+ol {
+  padding-left: 1.4em;
+}
+
+li {
+  margin: 0.3em 0;
+}
+
+code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--field);
+  font: inherit;
+}
+
+img {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 7px 14px 7px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  font-weight: 600;
+}
+
+pre {
+  font: 12px/1.45 Consolas, "Cascadia Mono", monospace;
+  white-space: pre-wrap;
+}

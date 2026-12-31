@@ -27,6 +27,16 @@ describe("Projects", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Not a project.");
   });
 
+  it("opens a copy of a sample, and the tutorial", async () => {
+    desktop.disk = blank;
+    render(<App />);
+    await userEvent.click(screen.getByRole("button", { name: "Start the tutorial" }));
+    await userEvent.click(screen.getByRole("button", { name: /^The Lantern Festival/ }));
+    await screen.findByRole("button", { name: "Close project" });
+    expect(desktop.asked).toEqual(["guide", "hub"]);
+    expect(editor.state.path).toBe("C:\\Documents\\hub");
+  });
+
   it("says so when the story engine does not answer", async () => {
     mockIPC(() => {
       throw new Error("no engine");
@@ -37,6 +47,13 @@ describe("Projects", () => {
 });
 
 describe("Editing", () => {
+  it("puts the cursor where a new line is written", async () => {
+    show(blank);
+    await userEvent.click(inspector().getByRole("button", { name: "Add dialogue" }));
+    await userEvent.keyboard("All aboard!");
+    expect(inspector().getByLabelText("Line")).toHaveProperty("value", "All aboard!");
+  });
+
   it("renames without touching anything that refers to it", async () => {
     const project = readProject(samples.linear);
     show(project);

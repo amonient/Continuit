@@ -48,7 +48,7 @@ pub struct FileProblem {
 }
 
 impl Failure {
-    fn new(message: impl Into<String>) -> Self {
+    pub fn new(message: impl Into<String>) -> Self {
         Self {
             kind: FailureKind::Other,
             message: message.into(),

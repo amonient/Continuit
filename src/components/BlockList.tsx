@@ -149,7 +149,9 @@ function BlockEditor(props: BlockProps) {
   useEffect(() => {
     if (!takesFocus) return;
     card.current?.scrollIntoView?.({ block: "nearest" });
-    card.current?.querySelector<HTMLElement>("textarea, [data-body] input")?.focus();
+    // What is said comes before who says it, which is above it.
+    const find = (what: string) => card.current?.querySelector<HTMLElement>(what);
+    (find("textarea") ?? find("[data-body] input"))?.focus();
   }, [takesFocus]);
 
   return (

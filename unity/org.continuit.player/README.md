@@ -5,11 +5,17 @@ Continuit's simulator and checks. It is plain C# with no other packages.
 
 ## Add it to your game
 
-1. In Unity, open the **Package Manager**, which is in the **Window** menu.
-2. Choose **+ > Install package from disk** and pick `package.json` in this folder.
-3. In Continuit, press **Export** and choose a place in your game's `Assets`.
+1. In Continuit, press **Export** and choose a place in your game's `Assets`.
+2. In the same window, press **Add it**. That puts this package in your game's
+   `Packages` folder.
 
-To see it work first, open the package's **Samples** tab and import **Story
+Or add it by hand: open Unity's **Package Manager**, which is in the **Window** menu,
+choose **+ > Install package from disk** and pick `package.json` in this folder.
+
+To get a newer version later, close Unity, delete `Packages/org.continuit.player`
+and press **Add it** again.
+
+To see it work, open the package's **Samples** tab and import **Story
 Player**. Open its scene and press Play. To try your own story, put the exported
 file in **Story** on the `Story Player` object.
 

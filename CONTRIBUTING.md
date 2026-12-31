@@ -1,0 +1,112 @@
+# Contributing
+
+Thank you for helping. Bug reports, story ideas that Continuit cannot express, and fixes are
+all welcome. For anything large, open an issue first, so that nobody does work that cannot be
+used.
+
+A bug report is most useful with the story that shows it. Projects are plain folders, so you
+can zip one. Leave out anything you do not want others to read.
+
+By contributing you agree that your work is released under the [MIT licence](LICENSE).
+
+## Set up
+
+You need Node 24, Rust, and the [Tauri requirements](https://tauri.app/start/prerequisites/)
+for your system. The Unity player's tests also need the .NET 10 SDK, but not Unity.
+
+```
+npm install
+npm run tauri dev
+```
+
+## How it is put together
+
+| Folder | Holds |
+| --- | --- |
+| `crates/continuit-core` | The story engine: file format, rules of play, checks, export. It knows nothing about the app |
+| `src-tauri` | The desktop app around it: windows, files, and commands for the interface |
+| `src` | The interface, in React and TypeScript. Colours and fonts are in `theme.css` |
+| `unity/org.continuit.player` | The Unity package that plays exported stories |
+| `docs` | What the engine promises, and the guide. The app shows `guide.md` in its own window |
+| `samples` | Sample stories, and faults to plant in them |
+
+In the engine, a project (`model.rs`) is compiled to a story (`story.rs`), in which everything
+that can change is a numbered variable. `play.rs` says how a story moves. The checks, the
+simulator and the quest lanes all play by it, so there is one set of rules.
+
+What the engine must never do is guess. It says that something is broken only with moves that
+show it, and that a story is sound only when every route that matters was tried. Otherwise the
+answer is "not proven". [How it is checked](docs/deep-checks.md) explains more.
+
+## Test it
+
+```
+npm run typecheck
+npm test
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Cargo needs a `dist` folder to exist. `npm run build` makes one.
+
+The Unity player is compared with the engine, situation by situation. In PowerShell:
+
+```
+$env:WALKS = "$env:TEMP\continuit-walks"
+cargo test -p continuit-core --test bundle -- --ignored
+dotnet test unity/tests/Continuit.Player.Tests.csproj
+```
+
+The same tests run in Unity when `org.continuit.player` is listed under `testables` in a
+project's `Packages/manifest.json`.
+
+Some tests are worth knowing about:
+
+- `tests/oracle` finds faults by the simplest means there is, trying every route. The checks
+  are compared with it on random stories. Change it only when the rules change.
+- `samples/faults` lists faults to plant and exactly what should be reported.
+  [Its README](samples/README.md) says how to add one.
+- `tests/checks.rs`, `deep.rs` and `endings.rs` measure speed on large stories. They are
+  skipped unless you ask, as described above each.
+
+## Common changes
+
+**A new condition or effect** touches these places:
+
+1. The format in `model.rs` and `docs/story-format.md`, and the rules in `docs/story-rules.md`
+2. How it compiles, in `story.rs`
+3. The `every-feature` project in the engine's test fixtures, and `tests/random`, so that it
+   is part of the comparisons
+4. The interface: `src/story/model.ts`, `create.ts`, `describe.ts` and `causes.ts`, then
+   `ConditionEditor.tsx` or `EffectList.tsx`
+5. The Unity player: `Compiler.cs`
+6. The version of the story format, and of the bundle if older players would get it wrong
+
+**The hub sample** is also in the Unity package. After changing it, run
+`cargo test -p continuit-core --test bundle` with `UPDATE` set to export it again.
+
+**A new or updated dependency** needs `npm run notices`, which writes
+`THIRD-PARTY-NOTICES.txt`. It stops at a licence that nobody has agreed to yet.
+
+**The guide's tutorial** should be followed from start to finish after a change to it, or to
+the parts of the app that it names.
+
+## Style
+
+- `cargo fmt` for Rust. For the rest, follow what is there.
+- Comments say why, not what.
+- Text in the app is plain and short. It says what happened and what to do about it.
+- Red and amber are for alerts only.
+
+## Release
+
+1. Set the new version in `Cargo.toml` and in `unity/org.continuit.player/package.json`, and
+   run `cargo check` to update `Cargo.lock`.
+2. Say what changed in `CHANGELOG.md`, and commit.
+3. Tag the commit with `v` and the version, such as `v0.2.0`, and push the tag.
+4. GitHub builds the installers and puts them in a draft release. Install the Windows one,
+   follow the tutorial with it, and then publish the draft.
+
+To build an installer yourself, run `npm run tauri build`. It ends up in
+`target/release/bundle`.

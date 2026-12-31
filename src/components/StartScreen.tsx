@@ -1,8 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Failure } from "../editor/editor";
 import { create, forget, open, recentProjects } from "../editor/session";
-import { asFailure, chooseFolder, documentsFolder } from "../platform";
+import { asFailure, chooseFolder, copySample, documentsFolder, showGuide } from "../platform";
 import { Button, Field, IconButton, PrimaryButton, TextInput, Titled } from "./fields";
+
+const samples = [
+  ["linear", "The Last Train", "Choices that matter later"],
+  ["hub", "The Lantern Festival", "Side quests in any order"],
+  ["open", "Salt Flats", "Free roam, and people who move"],
+  ["days", "Five Days to Midwinter", "Quests that run out of time"],
+] as const;
 
 export function StartScreen() {
   const [name, setName] = useState("");
@@ -49,7 +56,7 @@ export function StartScreen() {
 
   return (
     <main className="overflow-y-auto bg-linear-to-b from-canvas-top to-canvas-bottom p-6">
-      <div className="mx-auto mt-[8vh] grid max-w-3xl grid-cols-2 gap-10 rounded-[3px] bg-white p-7">
+      <div className="mx-auto mt-[5vh] grid max-w-3xl grid-cols-2 gap-10 rounded-[3px] bg-white p-7">
         <form className="space-y-4" onSubmit={onCreate}>
           <h2 className="text-xl font-semibold">New project</h2>
           <Field label="Name">
@@ -118,6 +125,35 @@ export function StartScreen() {
           <p role="status" className="mt-3 truncate text-muted">
             {opening && `Opening ${opening}…`}
           </p>
+        </section>
+
+        <section aria-label="New to Continuit?" className="col-span-2 border-t border-line pt-5">
+          <div className="flex items-center gap-4">
+            <h2 className="flex-1 text-xl font-semibold">New to Continuit?</h2>
+            <Button onClick={() => void attempt(showGuide)}>Start the tutorial</Button>
+          </div>
+          <p className="mt-2 text-muted">
+            Or look around in a finished story. You get a copy in your Documents folder.
+          </p>
+          <ul className="mt-2 grid grid-cols-2 gap-x-10">
+            {samples.map(([id, name, about]) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="-ml-2.5 w-full rounded-[3px] px-2.5 py-1.5 text-left hover:bg-field"
+                  onClick={() =>
+                    void attempt(async () =>
+                      openFolder(await copySample(id, await documentsFolder())),
+                    )
+                  }
+                >
+                  <span className="block font-medium">{name}</span>
+                  <span className="block text-[15px] text-muted">{about}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
 
         {failure && (

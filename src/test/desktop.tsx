@@ -13,6 +13,10 @@ const proven: NotProven = { softLocks: false, unreached: [], speakers: [] };
 /** Stands in for the desktop app. */
 export const desktop = {
   saves: [] as { path: string; project: Project; overwrite: boolean }[],
+  /** What was asked of the guide, the samples and the player. */
+  asked: [] as string[],
+  /** A game that has no player yet. */
+  game: null as string | null,
   exports: [] as { to: string; project: Project }[],
   /** Where the author chooses to put an export. */
   chosen: null as string | null,
@@ -58,6 +62,8 @@ beforeEach(() => {
   localStorage.clear();
   desktop.saves = [];
   desktop.exports = [];
+  desktop.asked = [];
+  desktop.game = null;
   desktop.chosen = null;
   desktop.failure = null;
   desktop.disk = null;
@@ -73,7 +79,7 @@ beforeEach(() => {
     const sent: unknown = ArrayBuffer.isView(payload)
       ? JSON.parse(new TextDecoder().decode(payload))
       : payload;
-    const args = sent as { path: string; to: string; project: Project; overwrite: boolean; name: string };
+    const args = sent as { path: string; to: string; project: Project; overwrite: boolean; name: string; sample: string; parent: string; game: string };
     switch (command) {
       case "engine_info":
         return { version: "9.9.9" };
@@ -96,6 +102,18 @@ beforeEach(() => {
       case "export_story":
         if (desktop.failure) throw desktop.failure;
         desktop.exports.push(args);
+        return null;
+      case "show_guide":
+        desktop.asked.push("guide");
+        return null;
+      case "copy_sample":
+        desktop.asked.push(args.sample);
+        return `${args.parent}\\${args.sample}`;
+      case "game_without_player":
+        return desktop.game;
+      case "add_player":
+        if (desktop.failure) throw desktop.failure;
+        desktop.asked.push(args.game);
         return null;
       case "check_story":
         desktop.checks.push(args.project);

@@ -89,10 +89,11 @@ pub(crate) enum Passed {
         scene: usize,
         block: usize,
     },
+    /// A check was made. `branch` is `None` when no branch holds.
     Branch {
         scene: usize,
         block: usize,
-        branch: usize,
+        branch: Option<usize>,
     },
     /// A link was followed out of a scene.
     Out {
@@ -137,20 +138,36 @@ impl State {
 impl Story {
     /// A new game, at the first thing that waits for the player.
     pub fn start(&self) -> State {
-        self.start_watched(&mut |_| {})
+        self.start_watched(&mut |_, _| {})
     }
 
-    pub(crate) fn start_watched(&self, passed: &mut impl FnMut(Passed)) -> State {
-        let mut state = State {
-            values: self.variables.iter().map(|v| v.start).collect(),
-            at: At::Stuck(Stuck::NoStart),
-        };
+    pub(crate) fn start_watched(&self, passed: &mut impl FnMut(Passed, &State)) -> State {
+        let mut state = self.fresh();
         self.expire(&mut state);
         if let Some(scene) = self.start {
-            state.at = At::Block { scene, block: 0 };
-            self.run(&mut state, passed);
+            self.begin_scene(&mut state, scene, passed);
         }
         state
+    }
+
+    /// The start values, before anything has been looked at.
+    pub(crate) fn fresh(&self) -> State {
+        State {
+            values: self.variables.iter().map(|v| v.start).collect(),
+            at: At::Stuck(Stuck::NoStart),
+        }
+    }
+
+    /// Goes to a scene, open or not, and on to the first thing in it that waits
+    /// for the player.
+    pub(crate) fn begin_scene(
+        &self,
+        state: &mut State,
+        scene: usize,
+        passed: &mut impl FnMut(Passed, &State),
+    ) {
+        state.at = At::Block { scene, block: 0 };
+        self.run(state, passed);
     }
 
     pub fn moment(&self, state: &State) -> Moment {
@@ -200,7 +217,7 @@ impl Story {
             return Err(NotPossible);
         }
         let mut next = state.clone();
-        self.perform(&mut next, action, &mut |_| {});
+        self.perform(&mut next, action, &mut |_, _| {});
         Ok(next)
     }
 
@@ -209,7 +226,7 @@ impl Story {
         &self,
         state: &mut State,
         action: Action,
-        passed: &mut impl FnMut(Passed),
+        passed: &mut impl FnMut(Passed, &State),
     ) {
         match (state.at, action) {
             (At::Block { scene, block }, Action::Continue) => {
@@ -261,12 +278,12 @@ impl Story {
     }
 
     /// Runs blocks that need nothing from the player.
-    fn run(&self, state: &mut State, passed: &mut impl FnMut(Passed)) {
+    fn run(&self, state: &mut State, passed: &mut impl FnMut(Passed, &State)) {
         for _ in 0..AUTOMATIC_LIMIT {
             let At::Block { scene, block } = state.at else {
                 return;
             };
-            passed(Passed::Scene(scene));
+            passed(Passed::Scene(scene), state);
             let Some(step) = self.scenes[scene].steps.get(block) else {
                 self.go(self.scenes[scene].next, scene, Exit::Next, state, passed);
                 continue;
@@ -274,14 +291,14 @@ impl Story {
             let on = Exit::Otherwise { block };
             let (to, exit) = match step {
                 Step::Line { when, .. } if holds_or_none(when, state) => {
-                    passed(Passed::Step { scene, block });
+                    passed(Passed::Step { scene, block }, state);
                     return;
                 }
                 Step::Choice(_) => return,
                 Step::Line { .. } => (Go::Continue, on),
                 Step::Trigger { when, changes } => {
                     if holds_or_none(when, state) {
-                        passed(Passed::Step { scene, block });
+                        passed(Passed::Step { scene, block }, state);
                         self.apply(changes, state);
                     }
                     (Go::Continue, on)
@@ -290,16 +307,30 @@ impl Story {
                     branches,
                     otherwise,
                 } => match branches.iter().position(|(when, _)| holds(when, state)) {
-                    Some(branch) => {
-                        passed(Passed::Branch {
-                            scene,
-                            block,
-                            branch,
-                        });
-                        let part = branch;
-                        (branches[branch].1, Exit::Part { block, part })
+                    Some(part) => {
+                        let branch = Some(part);
+                        passed(
+                            Passed::Branch {
+                                scene,
+                                block,
+                                branch,
+                            },
+                            state,
+                        );
+                        (branches[part].1, Exit::Part { block, part })
                     }
-                    None => (*otherwise, on),
+                    None => {
+                        let branch = None;
+                        passed(
+                            Passed::Branch {
+                                scene,
+                                block,
+                                branch,
+                            },
+                            state,
+                        );
+                        (*otherwise, on)
+                    }
                 },
             };
             self.go(to, scene, exit, state, passed);
@@ -316,14 +347,14 @@ impl Story {
         scene: usize,
         exit: Exit,
         state: &mut State,
-        passed: &mut impl FnMut(Passed),
+        passed: &mut impl FnMut(Passed, &State),
     ) {
         let block = match exit {
             Exit::Part { block, .. } | Exit::Otherwise { block } => Some(block),
             Exit::Next => None,
         };
         if !matches!(to, Go::Continue) {
-            passed(Passed::Out { scene, exit, to });
+            passed(Passed::Out { scene, exit, to }, state);
         }
         let at = match to {
             Go::Continue => {
@@ -363,7 +394,7 @@ impl Story {
     /// Closes what has run out of time. One quest failing can end another, so
     /// this repeats until nothing changes. Each round looks at every `until`
     /// before closing anything, so the order of the lists never matters.
-    fn expire(&self, state: &mut State) {
+    pub(crate) fn expire(&self, state: &mut State) {
         let active = quest_status_value(QuestStatus::Active);
         loop {
             let closing: Vec<_> = self

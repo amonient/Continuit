@@ -9,9 +9,10 @@ use crate::deep::{self, FindingKind, Limits};
 use crate::id::SceneId;
 use crate::model::*;
 use crate::play::{Action, At, Exit, Moment, Passed, SpeakerProblem, State, Stuck};
+use crate::simulator::{Move, to_move, to_moves};
 use crate::story::*;
 use serde::Serialize;
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -305,7 +306,7 @@ impl Routes {
             }
         };
         let mut opening = Vec::new();
-        let mut state = story.start_watched(&mut |passed| out(&mut opening, passed));
+        let mut state = story.start_watched(&mut |passed, _| out(&mut opening, passed));
         steps.push(RouteStep::Start {
             scene: id(story.start?),
         });
@@ -324,24 +325,54 @@ impl Routes {
                 (_, Action::Enter(scene)) => steps.push(RouteStep::Enter { scene: id(scene) }),
                 _ => {}
             }
-            story.perform(&mut state, action, &mut |passed| out(&mut steps, passed));
+            story.perform(&mut state, action, &mut |passed, _| out(&mut steps, passed));
         }
         Some(Route {
             steps,
-            after: after(story, state),
+            after: after(story, state).0,
+        })
+    }
+
+    /// Turns the way to an alert into moves. `project` and `story` must be the
+    /// ones these routes came from.
+    pub fn replay(&self, project: &Project, story: &Story, index: usize) -> Option<Replay> {
+        let path = self.paths.get(index)?;
+        let mut state = story.start();
+        for &action in path {
+            story.perform(&mut state, action, &mut |_, _| {});
+        }
+        let (_, rest) = after(story, state);
+        Some(Replay {
+            moves: to_moves(project, story, path),
+            rest: rest
+                .into_iter()
+                .map(|(state, action)| to_move(project, story, &state, action))
+                .collect(),
         })
     }
 }
 
-/// The nearest way that play can get stuck from here.
-fn after(story: &Story, state: State) -> After {
+/// How to play to a problem in the simulator.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Replay {
+    /// From a new game to the problem.
+    pub moves: Vec<Move>,
+    /// From there to where play gets stuck, when it is not stuck already.
+    pub rest: Vec<Move>,
+}
+
+/// The nearest way that play can get stuck from here, and how to get there.
+fn after(story: &Story, state: State) -> (After, Vec<(State, Action)>) {
     let id = |scene: usize| story.scene_id(scene).to_string();
     let mut seen = HashSet::from([state.clone()]);
-    let mut waiting = VecDeque::from([state]);
-    while let Some(state) = waiting.pop_front() {
+    // Each with the one before it, and the action between them.
+    let mut found: Vec<(State, Option<(usize, Action)>)> = vec![(state, None)];
+    let mut at = 0;
+    while let Some((state, _)) = found.get(at) {
+        let state = state.clone();
         let actions: Vec<_> = match story.moment(&state) {
             Moment::Stuck(stuck) => {
-                return match stuck {
+                let after = match stuck {
                     Stuck::NoOption { scene, .. } => After::NoOption { scene: id(scene) },
                     Stuck::NothingOpen | Stuck::NoStart => After::NothingOpen,
                     Stuck::Undecided { scene, .. } | Stuck::NoDestination { scene, .. } => {
@@ -349,6 +380,13 @@ fn after(story: &Story, state: State) -> After {
                     }
                     Stuck::Loop { scene } => After::Loop { scene: id(scene) },
                 };
+                let mut way = Vec::new();
+                while let Some((before, action)) = found[at].1 {
+                    way.push((found[before].0.clone(), action));
+                    at = before;
+                }
+                way.reverse();
+                return (after, way);
             }
             Moment::Ended { .. } => vec![],
             Moment::Line { .. } => vec![Action::Continue],
@@ -357,13 +395,14 @@ fn after(story: &Story, state: State) -> After {
         };
         for action in actions {
             let mut next = state.clone();
-            story.perform(&mut next, action, &mut |_| {});
+            story.perform(&mut next, action, &mut |_, _| {});
             if seen.len() < LOOK_AHEAD && seen.insert(next.clone()) {
-                waiting.push_back(next);
+                found.push((next, Some((at, action))));
             }
         }
+        at += 1;
     }
-    After::GoesOn
+    (After::GoesOn, Vec::new())
 }
 
 fn exit_id(project: &Project, scene: &SceneId, exit: Exit) -> String {

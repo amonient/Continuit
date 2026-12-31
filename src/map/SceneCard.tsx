@@ -11,14 +11,14 @@ import type { SceneNode } from "./graph";
 
 /** A scene on the map, with a port for each way out of it. */
 export const SceneCard = memo(function SceneCard({ data, selected }: NodeProps<SceneNode>) {
-  const { scene, isStart, note, alerts, isUnproven } = data;
+  const { scene, isStart, note, alerts, isUnproven, isPlaying } = data;
   const mark = worst(alerts);
   const area = useProject((p) => p.world.areas.find((a) => a.id === scene.area)?.name);
   const color = scene.quest ? "bg-quest" : "bg-story";
   const about = [isStart && "Start", scene.open && "Open to walk in", area].filter(Boolean);
   return (
     <div
-      className={`h-full rounded-[3px] shadow-sm ${mark ? tints[mark] : "bg-white"} ${selected ? `${thick} ring-navy` : mark ? `${thick} ${rings[mark]}` : note ? `${thick} ring-story` : "ring-1 ring-control"}`}
+      className={`h-full rounded-[3px] shadow-sm ${mark ? tints[mark] : "bg-white"} ${selected || isPlaying ? `${thick} ring-navy` : mark ? `${thick} ${rings[mark]}` : note ? `${thick} ring-story` : "ring-1 ring-control"}`}
     >
       {(mark || isUnproven) && (
         <span className="absolute -top-3 -right-3 z-1 flex items-center rounded-full bg-white p-0.5 shadow-sm group-data-far/map:-top-7 group-data-far/map:-right-7">
@@ -29,9 +29,9 @@ export const SceneCard = memo(function SceneCard({ data, selected }: NodeProps<S
           />
         </span>
       )}
-      {note && (
+      {(isPlaying || note) && (
         <p className="absolute bottom-full left-0 mb-1.5 max-w-full truncate rounded-[3px] bg-navy px-1.5 text-[14px] font-medium text-white group-data-far/map:mb-3 group-data-far/map:text-[28px]">
-          {note}
+          {isPlaying ? "▶ Playing" : note}
         </p>
       )}
       <Handle

@@ -13,6 +13,7 @@ export interface SceneData extends Record<string, unknown> {
   note: string;
   alerts: readonly Alert[] | undefined;
   isUnproven: boolean;
+  isPlaying: boolean;
 }
 
 export type SceneNode = Node<SceneData, "scene">;
@@ -21,11 +22,13 @@ export type LinkEdge = Edge<{ scene: string; exit: string; glows: boolean }, "li
 /** The scenes pointed out, with why. `null` when nothing is. */
 export type Lit = ReadonlyMap<string, string> | null;
 
-/** What the checks say about the scenes on the map. */
+/** What the checks and the simulator say about the scenes on the map. */
 export interface Checked {
   byId: ReadonlyMap<string, readonly Alert[]>;
   unproven: ReadonlySet<string>;
   glow: Glow | null;
+  /** The scene being played. */
+  playing: string | null;
 }
 
 const portSize = 12;
@@ -37,7 +40,7 @@ const portSize = 12;
 export function drawScenes(
   project: Project,
   lit: Lit,
-  { byId, unproven, glow }: Checked,
+  { byId, unproven, glow, playing }: Checked,
   last: SceneNode[],
 ): SceneNode[] {
   const before = new Map(last.map((node) => [node.id, node]));
@@ -48,9 +51,10 @@ export function drawScenes(
     const note = lit?.get(id) ?? "";
     const alerts = byId.get(id);
     const isUnproven = unproven.has(id);
+    const isPlaying = id === playing;
     const className = glow?.scenes.has(id)
       ? `glow ${glow.severity}`
-      : lit && !lit.has(id)
+      : lit && !lit.has(id) && !isPlaying
         ? "dim"
         : "";
     if (
@@ -60,6 +64,7 @@ export function drawScenes(
       old.data.note === note &&
       old.data.alerts === alerts &&
       old.data.isUnproven === isUnproven &&
+      old.data.isPlaying === isPlaying &&
       old.className === className &&
       old.position.x === position.x &&
       old.position.y === position.y
@@ -71,7 +76,7 @@ export function drawScenes(
       type: "scene",
       position,
       className,
-      data: { scene, isStart, note, alerts, isUnproven },
+      data: { scene, isStart, note, alerts, isUnproven, isPlaying },
       selected: old?.selected ?? false,
       // Scenes are deleted in the inspector, which shows what that breaks.
       deletable: false,

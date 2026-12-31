@@ -175,7 +175,7 @@ impl<'a> Search<'a> {
         };
         let most = limits.states_per_search.min(*budget);
 
-        let mut state = story.start_watched(&mut |passed| met_on_the_way(passed, items, met));
+        let mut state = story.start_watched(&mut |passed, _| met_on_the_way(passed, items, met));
         let opening = Moment {
             decisions: 0,
             from: None,
@@ -256,7 +256,7 @@ impl<'a> Search<'a> {
     ) {
         let mut next = state.clone();
         let items = self.items;
-        self.story.perform(&mut next, action, &mut |passed| {
+        self.story.perform(&mut next, action, &mut |passed, _| {
             met_on_the_way(passed, items, met);
         });
         let moment = Moment {
@@ -283,9 +283,10 @@ impl<'a> Search<'a> {
             if !matches!(self.story.scenes[scene].steps[block], Step::Line { .. }) {
                 return;
             }
-            self.story.perform(state, Action::Continue, &mut |passed| {
-                met_on_the_way(passed, items, met);
-            });
+            self.story
+                .perform(state, Action::Continue, &mut |passed, _| {
+                    met_on_the_way(passed, items, met);
+                });
             if !matches!(state.at, At::Block { scene: s, block: b } if s == scene && b > block) {
                 self.look(state, moment, met);
                 return;
@@ -617,8 +618,8 @@ fn met_on_the_way(passed: Passed, items: &Items, met: &mut Met) {
         Passed::Branch {
             scene,
             block,
-            branch,
+            branch: Some(branch),
         } => items.part(scene, block, branch),
-        Passed::Out { .. } => return,
+        Passed::Branch { branch: None, .. } | Passed::Out { .. } => return,
     });
 }

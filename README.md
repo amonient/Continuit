@@ -2,8 +2,8 @@
 
 A local desktop app for writing branching game stories, with automatic
 continuity checks. Early development: you can write a whole story, see it on a
-map, and be told about faults as you write. The simulator and export are still
-to come.
+map, be told about faults as you write, and play it. Quest lanes and export are
+still to come.
 
 ## Run it
 
@@ -70,6 +70,21 @@ the bottom of the window for the whole list.
 Click an alert to open what it is about. If there is a way to run into it, the
 shortest one glows on the map and is listed step by step. It goes away once the
 fault is fixed. A dashed line is a walk through free roam.
+
+## The simulator
+
+Press "Play" for a new game, or "Play from here" in any scene. Nothing you do
+here changes the story's files.
+
+- Everything the story remembers is on the left. Change any of it at any time.
+  Changes made before the first move count from the start of the scene.
+- Options that are ruled out are shown with what they need.
+- "Jump to…" goes to any scene and keeps the state as it is. "Step back" undoes
+  the last thing you did, back to the start.
+- "Load in the simulator" on an alert plays to the moment it goes wrong. If the
+  player only gets stuck later, you can play on to there.
+- "Edit scene", or a click on the map, goes back to editing. The playthrough
+  waits, and is played again in the story as you leave it.
 
 ## Licence
 

@@ -2,12 +2,14 @@
 //!
 //! The interface sends each draft once, with [`check_story`], and gets the
 //! instant alerts back. It then asks for the routes, which can take longer. A
-//! newer draft stops whatever is still being tried for an older one.
+//! newer draft stops whatever is still being tried for an older one. The
+//! simulator plays the latest draft.
 
 use crate::packed::unpack;
 use continuit_core::deep::Limits;
 use continuit_core::model::Project;
-use continuit_core::report::{self, Alert, NotProven, Route, Routes};
+use continuit_core::report::{self, Alert, NotProven, Replay, Route, Routes};
+use continuit_core::simulator::{self, Played, Playthrough};
 use continuit_core::story::Story;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -77,6 +79,19 @@ pub fn alert_route(checks: State<Checks>, number: u32, route: usize) -> Option<R
     checks.route(number, route)
 }
 
+/// The moves that lead to an alert, for the simulator.
+#[tauri::command(async)]
+pub fn alert_replay(checks: State<Checks>, number: u32, route: usize) -> Option<Replay> {
+    checks.replay(number, route)
+}
+
+/// Plays the latest draft. Returns nothing when no story is open.
+#[tauri::command(async)]
+pub fn play(checks: State<Checks>, playthrough: Playthrough) -> Option<Played> {
+    let draft = checks.latest().draft.clone()?;
+    Some(simulator::play(&draft.project, &draft.story, &playthrough))
+}
+
 /// Forgets the story, for when no project is open.
 #[tauri::command]
 pub fn stop_checks(checks: State<Checks>) {
@@ -144,6 +159,12 @@ impl Checks {
         routes.route(&draft.project, &draft.story, route)
     }
 
+    fn replay(&self, number: u32, route: usize) -> Option<Replay> {
+        let finished = self.latest().finished.clone();
+        let Finished { draft, routes } = &*finished.filter(|f| f.draft.number == number)?;
+        routes.replay(&draft.project, &draft.story, route)
+    }
+
     fn stop(&self) {
         let mut latest = self.latest();
         latest.stop();
@@ -185,6 +206,7 @@ mod tests {
         let index = tried.alerts[0].route.unwrap();
         assert!(checks.route(first.number, index).is_some());
         assert!(checks.route(first.number, 99).is_none());
+        assert!(checks.replay(first.number, index).is_some());
 
         // The routes stay on show until the next draft has its own.
         let second = checks.start(wandering());

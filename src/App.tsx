@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { startChecks } from "./alerts/alerts";
+import { IconButton } from "./components/fields";
 import { Inspector } from "./components/Inspector";
 import { MapPane } from "./components/MapPane";
 import { SaveDialogs } from "./components/SaveDialogs";
@@ -10,12 +10,15 @@ import { WorldDrawer } from "./components/WorldDrawer";
 import { editor, useEditor } from "./editor/editor";
 import { save, startAutosave } from "./editor/session";
 import { useEngineStatus } from "./engine";
+import { showEditor, showSimulator, startSimulator, stopPlaying, useSimulator } from "./simulator/simulator";
+import { SimulatorPane } from "./simulator/SimulatorPane";
+import { StatePanel } from "./simulator/StatePanel";
 
 export function App() {
   const engine = useEngineStatus();
   const path = useEditor((s) => (s.project ? s.path : null));
   useEffect(startAutosave, []);
-  useEffect(startChecks, []);
+  useEffect(startSimulator, []);
   useEffect(() => {
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
@@ -53,6 +56,8 @@ const narrowest = 340;
 const widest = 720;
 
 function Workspace() {
+  const isPlaying = useSimulator((s) => s.mode === "play");
+  const hasPlay = useSimulator((s) => s.playthrough !== null);
   const [width, setWidth] = useState(() => {
     const kept = Number(localStorage.getItem(widthKey));
     return kept >= narrowest && kept <= widest ? kept : 440;
@@ -74,10 +79,18 @@ function Workspace() {
       className="relative grid min-h-0"
       style={{ gridTemplateColumns: `240px minmax(200px, 1fr) minmax(${narrowest}px, ${width}px)` }}
     >
-      <WorldDrawer />
+      {/* Hidden rather than gone, so that it keeps its place. */}
+      <div className={isPlaying ? "hidden" : "grid min-h-0"}>
+        <WorldDrawer />
+      </div>
+      {isPlaying && <StatePanel />}
       <MapPane />
-      <div className="relative grid min-h-0">
-        <Inspector />
+      <div className={`relative grid min-h-0 ${hasPlay ? "grid-rows-[auto_minmax(0,1fr)]" : ""}`}>
+        {hasPlay && <ModeSwitch isPlaying={isPlaying} />}
+        <div className={isPlaying ? "hidden" : "grid min-h-0"}>
+          <Inspector />
+        </div>
+        {isPlaying && <SimulatorPane />}
         <div
           role="separator"
           aria-orientation="vertical"
@@ -96,6 +109,29 @@ function Workspace() {
           }}
         />
       </div>
+    </div>
+  );
+}
+
+/** Goes between the editor and a playthrough, which waits meanwhile. */
+function ModeSwitch({ isPlaying }: { isPlaying: boolean }) {
+  const button =
+    "h-8 px-2.5 font-medium hover:bg-field aria-pressed:bg-navy aria-pressed:text-white";
+  return (
+    <div className="flex items-center justify-between border-b border-l border-line bg-white py-2 pr-2.5 pl-[18px]">
+      <div
+        role="group"
+        aria-label="Right pane"
+        className="flex divide-x divide-control rounded-[3px] border border-control bg-white"
+      >
+        <button type="button" aria-pressed={!isPlaying} className={button} onClick={showEditor}>
+          Edit
+        </button>
+        <button type="button" aria-pressed={isPlaying} className={button} onClick={showSimulator}>
+          Simulator
+        </button>
+      </div>
+      <IconButton icon="remove" label="Stop playing" onClick={stopPlaying} />
     </div>
   );
 }

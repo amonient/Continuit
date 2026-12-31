@@ -4,6 +4,7 @@ import { beforeEach } from "vitest";
 import type { Alert, NotProven, Route } from "../alerts/model";
 import { App } from "../App";
 import { editor } from "../editor/editor";
+import type { Played, Playthrough, Replay } from "../simulator/model";
 import type { Project } from "../story/model";
 
 const proven: NotProven = { softLocks: false, unreached: [], speakers: [] };
@@ -19,6 +20,9 @@ export const desktop = {
   tried: { alerts: [] as Alert[], notProven: proven },
   route: null as Route | null,
   checks: [] as Project[],
+  replay: null as Replay | null,
+  /** What the engine makes of a playthrough. */
+  play: (() => null) as (playthrough: Playthrough) => Played | null,
 };
 
 export const blank: Project = {
@@ -53,6 +57,8 @@ beforeEach(() => {
   desktop.tried = { alerts: [], notProven: proven };
   desktop.route = null;
   desktop.checks = [];
+  desktop.replay = null;
+  desktop.play = () => null;
   mockIPC((command, payload) => {
     // Whole projects come as bytes.
     const sent: unknown = ArrayBuffer.isView(payload)
@@ -83,6 +89,10 @@ beforeEach(() => {
         return desktop.tried;
       case "alert_route":
         return desktop.route;
+      case "alert_replay":
+        return desktop.replay;
+      case "play":
+        return desktop.play((payload as { playthrough: Playthrough }).playthrough);
       case "stop_checks":
         return null;
       default:

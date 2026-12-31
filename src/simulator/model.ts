@@ -1,0 +1,75 @@
+/** Mirrors crates/continuit-core/src/simulator.rs, which describes each part. */
+
+import type { NpcStatus, QuestStatus } from "../story/model";
+
+export interface Playthrough {
+  /** Where to begin. `null` is the start of a new game. */
+  scene: string | null;
+  /** What the author changed before play began. */
+  setup: Fact[];
+  moves: Move[];
+}
+
+export type Move =
+  | { type: "continue" }
+  | { type: "skip" }
+  | { type: "pick"; option: string }
+  | { type: "enter"; scene: string }
+  | { type: "jump"; scene: string }
+  | { type: "set"; fact: Fact };
+
+/** One thing a story remembers, and what it is now. */
+export type Fact =
+  | { type: "flag"; id: string; value: boolean }
+  | { type: "item"; id: string; value: number }
+  | { type: "stat"; id: string; value: number }
+  | { type: "faction"; id: string; value: number }
+  | { type: "npcStatus"; id: string; value: NpcStatus }
+  | { type: "npcArea"; id: string; value: string | null }
+  | { type: "areaUnlocked"; id: string; value: boolean }
+  | { type: "questStatus"; id: string; value: QuestStatus }
+  | { type: "questStage"; id: string; value: string }
+  | { type: "questExpired"; id: string; value: boolean }
+  | { type: "day"; value: number }
+  | { type: "scenePlayed"; id: string; value: boolean }
+  | { type: "sceneExpired"; id: string; value: boolean };
+
+export interface Played {
+  /** How many of the moves could be made. */
+  moves: number;
+  events: PlayEvent[];
+  eventsLeftOut: number;
+  now: Now;
+  /** Everything that is not as in a new game. */
+  facts: Fact[];
+}
+
+export type SpeakerProblem = "dead" | "missing" | "elsewhere";
+
+export type PlayEvent =
+  | { type: "scene"; scene: string }
+  | { type: "roaming" }
+  | { type: "line"; scene: string; block: string; problem: SpeakerProblem | null }
+  | { type: "picked"; scene: string; block: string; option: string }
+  | { type: "checked"; scene: string; block: string; branch: string | null }
+  | { type: "changed"; facts: Fact[] }
+  | { type: "set"; facts: Fact[] }
+  | { type: "jumped" };
+
+export type Now =
+  | { type: "line"; scene: string; block: string; problem: SpeakerProblem | null }
+  | { type: "choice"; scene: string; block: string; options: string[] }
+  | { type: "roaming"; scenes: string[] }
+  | { type: "ended"; scene: string }
+  | { type: "noStart" }
+  | { type: "undecided"; scene: string }
+  | { type: "noDestination"; scene: string }
+  | { type: "noOption"; scene: string; block: string }
+  | { type: "nothingOpen" }
+  | { type: "loop"; scene: string };
+
+export interface Replay {
+  moves: Move[];
+  /** From there to where play gets stuck, when it is not stuck already. */
+  rest: Move[];
+}

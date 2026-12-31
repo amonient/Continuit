@@ -28,6 +28,7 @@ import { editor, useEditor } from "../editor/editor";
 import { arrange, cardHeight, cardWidth, type Position } from "../story/arrange";
 import { addScene } from "../story/create";
 import { setExit } from "../story/links";
+import { sceneNow, useSimulator } from "../simulator/simulator";
 import type { Project } from "../story/model";
 import { scenesUsing, searchScenes } from "../story/usage";
 import { FindBar } from "./FindBar";
@@ -70,7 +71,9 @@ function Map({ viewport, children }: Props) {
   const project = useEditor((s) => s.project!);
   const selection = useEditor((s) => s.selection);
   const highlight = useEditor((s) => s.highlight);
-  const selectedId = selection?.kind === "scenes" ? selection.id : null;
+  const isPlaying = useSimulator((s) => s.mode === "play");
+  // Nothing is being edited while playing. Choosing a scene goes back to that.
+  const selectedId = selection?.kind === "scenes" && !isPlaying ? selection.id : null;
 
   const [search, setSearch] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
@@ -83,7 +86,11 @@ function Map({ viewport, children }: Props) {
     () => (way?.route && !wanted ? glowOf(way.route, way.alert.severity) : null),
     [way, wanted],
   );
-  const checked = useMemo(() => ({ byId, unproven, glow }), [byId, unproven, glow]);
+  const playing = useSimulator((s) => (s.mode === "play" ? sceneNow(s) : null));
+  const checked = useMemo(
+    () => ({ byId, unproven, glow, playing }),
+    [byId, unproven, glow, playing],
+  );
   // Kept while its contents stay the same, so that typing does not redraw the map.
   const lit = useSteady(
     useMemo(() => {
@@ -192,6 +199,10 @@ function Map({ viewport, children }: Props) {
     reveal([...glow.scenes].filter((id) => scenes[id]));
     // Only when another way is shown, not each time the story is checked again.
   }, [way && glow ? keyOf(way.alert) : null]);
+
+  useEffect(() => {
+    if (isReady.current && playing && editor.state.project!.scenes[playing]) reveal([playing]);
+  }, [playing]);
 
   function onInit() {
     // This comes a moment late, when the map may be gone already.

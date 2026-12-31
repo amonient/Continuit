@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type Rea
 import { AlertsHere, AllAlerts } from "../alerts/AlertList";
 import { marksOf, useAlerts } from "../alerts/alerts";
 import { editor, useEditor, useProject, type Selection } from "../editor/editor";
+import { playFrom } from "../simulator/simulator";
 import { addScene, kindNames, newId, type WorldKind } from "../story/create";
 import type { Area, Flag, Item, Npc, Presence, Project, Quest, Scene, Score } from "../story/model";
 import { reachesEnd } from "../story/links";
@@ -141,7 +142,12 @@ function SceneEditor({ id }: { id: string }) {
   return (
     <div className="space-y-4">
       <Header kind="scenes" id={id} name={scene.name} onRename={(name, merge) => change({ ...scene, name }, merge)} />
-      {isStart && <p className="text-muted">A new game starts here.</p>}
+      <div className="flex items-center gap-3">
+        <Button title="Play this scene, with everything as in a new game" onClick={() => playFrom(id)}>
+          Play from here
+        </Button>
+        {isStart && <p className="text-muted">A new game starts here.</p>}
+      </div>
       <AlertsHere id={id} />
 
       <section aria-label="Script">

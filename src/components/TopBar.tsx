@@ -1,5 +1,6 @@
 import { editor, useEditor } from "../editor/editor";
 import { close } from "../editor/session";
+import { showSimulator } from "../simulator/simulator";
 import { Button, IconButton, PrimaryButton } from "./fields";
 
 export function TopBar() {
@@ -26,7 +27,10 @@ export function TopBar() {
             <IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={() => editor.undo()} />
             <IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={() => editor.redo()} />
           </div>
-          <Button className="ml-auto" onClick={() => void close()}>
+          <Button className="ml-auto" title="Play the story here" onClick={showSimulator}>
+            Play
+          </Button>
+          <Button onClick={() => void close()}>
             Close project
           </Button>
           <PrimaryButton disabled title="Export is not built yet">

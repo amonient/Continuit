@@ -9,6 +9,8 @@ mod oracle;
 use continuit_core::checks::{self, AlertKind};
 use continuit_core::deep::Limits;
 use continuit_core::model::*;
+use continuit_core::report::{self, Problem, Replay};
+use continuit_core::simulator::{self, Move, Now, Playthrough};
 use continuit_core::store::Store;
 use continuit_core::story::{FaultKind, Story};
 use serde::Deserialize;
@@ -303,4 +305,68 @@ fn open_world() {
 #[test]
 fn days() {
     check_sample("days");
+}
+
+// ---- The simulator ----
+
+/// Every alert with a way there opens in the simulator where things go wrong.
+#[test]
+fn alerts_open_in_the_simulator_at_the_point_of_failure() {
+    let mut opened = 0;
+    for sample in ["linear", "hub", "open", "days"] {
+        for fault in planted(sample) {
+            let name = format!("{sample}/{}", fault.id);
+            let project = open(plant(sample, &fault.edits).path());
+            let story = Story::new(&project);
+            let instant = report::instant(&project, &story);
+            let routes = report::routes(&project, &story, &instant, Limits::default());
+            for alert in &routes.alerts {
+                let Some(index) = alert.route else { continue };
+                let Replay { mut moves, rest } = routes.replay(&project, &story, index).unwrap();
+                let play = |moves: &[Move]| {
+                    let playthrough = Playthrough {
+                        moves: moves.to_vec(),
+                        ..Playthrough::default()
+                    };
+                    let played = simulator::play(&project, &story, &playthrough);
+                    assert_eq!(played.moves, moves.len(), "{name}");
+                    played
+                };
+                let there = play(&moves);
+                let place = &alert.place;
+                match &alert.problem {
+                    Problem::GhostSpeaker { because } => {
+                        let Now::Line { block, problem, .. } = there.now else {
+                            panic!("{name}: {:?}", there.now);
+                        };
+                        assert_eq!(Some(block.as_str()), place.block.as_deref(), "{name}");
+                        assert_eq!(problem, Some(*because), "{name}");
+                    }
+                    Problem::SoftLock => match (moves.last().unwrap(), &place.part) {
+                        (Move::Pick { option }, Some(part)) => assert_eq!(option.as_str(), part),
+                        (Move::Enter { scene }, None) => assert_eq!(scene.as_str(), place.id),
+                        (Move::Continue, None) => {}
+                        other => panic!("{name}: {other:?}"),
+                    },
+                    Problem::NeverEnds => assert!(moves.is_empty(), "{name}"),
+                    other => panic!("{name}: {other:?} should have no way there"),
+                }
+                if !rest.is_empty() {
+                    moves.extend(rest);
+                    let end = play(&moves).now;
+                    let is_stuck = matches!(
+                        end,
+                        Now::NoOption { .. }
+                            | Now::NothingOpen
+                            | Now::NoDestination { .. }
+                            | Now::Undecided { .. }
+                            | Now::Loop { .. }
+                    );
+                    assert!(is_stuck, "{name}: {end:?}");
+                }
+                opened += 1;
+            }
+        }
+    }
+    assert!(opened >= 10, "only {opened} alerts had a way there");
 }

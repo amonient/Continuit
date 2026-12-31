@@ -9,6 +9,7 @@ pub mod id;
 pub mod model;
 pub mod play;
 pub mod report;
+pub mod simulator;
 pub mod store;
 pub mod story;
 

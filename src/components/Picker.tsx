@@ -18,7 +18,10 @@ interface Props {
   onCreate?: (name: string) => void;
   /** What `onCreate` makes, such as "flag". */
   creates?: string;
-  /** What is chosen still needs the author's attention. */
+  /**
+   * What is chosen still needs the author's attention. That goes for nothing
+   * being chosen too, unless this says otherwise.
+   */
   unfinished?: boolean;
   className?: string;
 }
@@ -91,7 +94,7 @@ export function Picker(props: Props) {
         aria-activedescendant={open && count > 0 ? `${listId}-${active}` : undefined}
         autoComplete="off"
         spellCheck={false}
-        className={`select h-9 w-full min-w-0 truncate rounded-[3px] bg-field pr-7 pl-2.5 hover:bg-field-hover focus:bg-white focus:outline-2 focus:-outline-offset-2 focus:outline-navy placeholder:text-muted ${open || (chosen && !unfinished) ? "" : "text-warning-ink"}`}
+        className={`select h-9 w-full min-w-0 truncate rounded-[3px] bg-field pr-7 pl-2.5 hover:bg-field-hover focus:bg-white focus:outline-2 focus:-outline-offset-2 focus:outline-navy placeholder:text-muted ${open || !(unfinished ?? !chosen) ? "" : "text-warning-ink"}`}
         value={open ? typed : (chosen?.name ?? otherwise)}
         placeholder={open ? (chosen?.name ?? "Type to search") : undefined}
         title={open ? undefined : chosen?.name}

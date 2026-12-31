@@ -7,6 +7,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import type { Alert, NotProven, Route } from "./alerts/model";
 import type { Failure } from "./editor/editor";
 import { pack } from "./pack";
+import type { Played, Playthrough, Replay } from "./simulator/model";
 import type { Project } from "./story/model";
 
 export interface Opened {
@@ -41,6 +42,16 @@ export function checkRoutes(
 /** The way to an alert that `checkRoutes` gave for the same draft. */
 export function alertRoute(number: number, route: number): Promise<Route | null> {
   return invoke("alert_route", { number, route });
+}
+
+/** The moves that lead to an alert, for the simulator. */
+export function alertReplay(number: number, route: number): Promise<Replay | null> {
+  return invoke("alert_replay", { number, route });
+}
+
+/** Plays the last draft that was checked. */
+export function play(playthrough: Playthrough): Promise<Played | null> {
+  return invoke("play", { playthrough });
 }
 
 export async function stopChecks(): Promise<void> {

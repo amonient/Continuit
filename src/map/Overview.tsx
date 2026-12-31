@@ -40,7 +40,7 @@ export function Overview({ project, lit, checked, selected, frame }: Props) {
     () => sketch(scenes, layout, lit, checked.byId),
     [scenes, layout, lit, checked.byId],
   );
-  const { glow } = checked;
+  const { glow, playing } = checked;
   const wayThere = useMemo(() => glow && sketchWay(scenes, layout, glow), [scenes, layout, glow]);
 
   useLayoutEffect(() => {
@@ -80,16 +80,17 @@ export function Overview({ project, lit, checked, selected, frame }: Props) {
       pen.stroke(wayThere.lines);
       pen.fill(wayThere.cards);
     }
-    const place = selected && layout.scenes[selected];
-    if (place && scenes[selected]) {
+    for (const id of new Set([selected, playing])) {
+      const place = id && layout.scenes[id];
+      if (!place || !scenes[id]) continue;
       const gap = 3 / view.zoom;
       pen.globalAlpha = 1;
       pen.lineWidth = 2 / view.zoom;
       pen.strokeStyle = color("navy");
-      const tall = cardHeight(scenes[selected]);
+      const tall = cardHeight(scenes[id]);
       pen.strokeRect(place.x - gap, place.y - gap, cardWidth + gap * 2, tall + gap * 2);
     }
-  }, [picture, wayThere, glow, view, size, selected, scenes, layout]);
+  }, [picture, wayThere, glow, playing, view, size, selected, scenes, layout]);
 
   // The picture lets the mouse through, so that the map underneath can be moved.
   useEffect(() => {

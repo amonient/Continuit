@@ -1,0 +1,192 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import type { Alert } from "../alerts/model";
+import { editor } from "../editor/editor";
+import { desktop, show } from "../test/desktop";
+import { readProject, samples } from "../test/samples";
+import type { Now, Played, Playthrough } from "./model";
+
+const linear = readProject(samples.linear);
+
+const pane = () => within(screen.getByRole("complementary", { name: "Simulator" }));
+const state = () => within(screen.getByRole("navigation", { name: "Story state" }));
+const click = (element: HTMLElement) => userEvent.click(element);
+
+const played = (change: Partial<Played>): Played => ({
+  moves: 0,
+  events: [],
+  eventsLeftOut: 0,
+  now: { type: "noStart" },
+  facts: [],
+  ...change,
+});
+
+/** Stays at one moment, whatever is done, and remembers what was asked. */
+function stayAt(change: Partial<Played>) {
+  const asked: Playthrough[] = [];
+  desktop.play = (playthrough) => {
+    asked.push(playthrough);
+    return played({ moves: playthrough.moves.length, ...change });
+  };
+  return asked;
+}
+
+const choice: Now = {
+  type: "choice",
+  scene: "scn_carriage",
+  block: "blk_carriage_answer",
+  options: ["opt_lie"],
+};
+
+describe("The simulator", () => {
+  it("plays a new game, a move at a time, and steps back", async () => {
+    const asked = stayAt({
+      events: [
+        { type: "scene", scene: "scn_platform" },
+        { type: "line", scene: "scn_platform", block: "blk_platform_ines", problem: "dead" },
+        { type: "changed", facts: [{ type: "item", id: "itm_letter", value: 1 }] },
+      ],
+      now: { type: "line", scene: "scn_platform", block: "blk_platform_ines", problem: "dead" },
+    });
+    show(linear);
+    await click(screen.getByRole("button", { name: "Play" }));
+    expect(await pane().findByText("You came. Take this, and don't open it.")).toBeTruthy();
+    expect(pane().getByText("Ines is dead by now.")).toBeTruthy();
+    expect(pane().getByText("Sealed letter: 1")).toBeTruthy();
+    expect(pane().getByRole("button", { name: "Step back" })).toHaveProperty("disabled", true);
+
+    await click(pane().getByRole("button", { name: "Continue" }));
+    // Ready for the next one from the keyboard.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Continue"));
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(asked.at(-1)!.moves).toHaveLength(2));
+    await click(pane().getByRole("button", { name: "Step back" }));
+    await waitFor(() => expect(asked.at(-1)!.moves).toEqual([{ type: "continue" }]));
+    expect(asked[0]).toEqual({ scene: null, setup: [], moves: [] });
+  });
+
+  it("starts at any scene, and shows which options are ruled out and why", async () => {
+    const project = structuredClone(linear);
+    const answer = project.scenes["scn_carriage"]!.blocks[1]!;
+    if (answer.type === "choice") {
+      answer.options[0]!.when = { type: "flag", flag: "flg_honest", is: true };
+    }
+    const asked = stayAt({ now: choice });
+    show(project);
+    act(() => editor.select({ kind: "scenes", id: "scn_carriage" }));
+    await click(screen.getByRole("button", { name: "Play from here" }));
+    const closed = await pane().findByRole("button", { name: /^Because .*Needs: Told Ines the truth on$/ });
+    expect(closed).toHaveProperty("disabled", true);
+    await click(pane().getByRole("button", { name: "I had nothing better to do." }));
+    await waitFor(() =>
+      expect(asked.at(-1)).toEqual({
+        scene: "scn_carriage",
+        setup: [],
+        moves: [{ type: "pick", option: "opt_lie" }],
+      }),
+    );
+  });
+
+  it("changes the state before the scene begins, and later as a move", async () => {
+    const asked = stayAt({ now: choice });
+    show(linear);
+    await click(screen.getByRole("button", { name: "Play" }));
+    const flag = await state().findByRole("switch", { name: "Told Ines the truth" });
+    const on = { type: "flag", id: "flg_honest", value: true };
+    await click(flag);
+    await waitFor(() => expect(asked.at(-1)).toEqual({ scene: null, setup: [on], moves: [] }));
+
+    await click(await pane().findByRole("button", { name: "I had nothing better to do." }));
+    await waitFor(() => expect(asked.at(-1)!.moves).toHaveLength(1));
+    await userEvent.selectOptions(state().getByRole("combobox", { name: "Ines status" }), "Dead");
+    await userEvent.selectOptions(state().getByRole("combobox", { name: "Ines status" }), "Missing");
+    // Changing the same thing twice is one step back.
+    await waitFor(() =>
+      expect(asked.at(-1)!.moves.slice(1)).toEqual([
+        { type: "set", fact: { type: "npcStatus", id: "npc_ines", value: "missing" } },
+      ]),
+    );
+    await click(pane().getByRole("button", { name: "Start again" }));
+    await waitFor(() => expect(asked.at(-1)).toEqual({ scene: null, setup: [on], moves: [] }));
+    await click(state().getByRole("button", { name: "Start without my changes" }));
+    await waitFor(() => expect(asked.at(-1)!.setup).toEqual([]));
+  });
+
+  it("loads the broken moment from an alert", async () => {
+    const alert: Alert = {
+      place: { kind: "scenes", id: "scn_carriage", block: "blk_carriage_answer", part: "opt_lie" },
+      severity: "broken",
+      problem: { type: "softLock" },
+      route: 0,
+    };
+    desktop.tried.alerts = [alert];
+    desktop.route = { steps: [], after: { type: "goesOn" } };
+    const moves = [{ type: "skip" }, { type: "pick", option: "opt_lie" }] as const;
+    desktop.replay = { moves: [...moves], rest: [{ type: "continue" }] };
+    const asked = stayAt({ now: { type: "nothingOpen" } });
+    show(linear);
+    act(() => editor.select({ kind: "scenes", id: "scn_carriage" }));
+    await click(await screen.findByRole("button", { name: "Load in the simulator" }));
+    expect(await pane().findByText(/^After picking “.+”, no ending can be reached\.$/)).toBeTruthy();
+    expect(asked.at(-1)).toEqual({ scene: null, setup: [], moves });
+    expect((await pane().findByRole("alert")).textContent).toContain("no scene is open");
+
+    await click(pane().getByRole("button", { name: "Play on to where it gets stuck" }));
+    await waitFor(() => expect(asked.at(-1)!.moves).toHaveLength(3));
+    expect(pane().queryByRole("button", { name: "Play on to where it gets stuck" })).toBeNull();
+  });
+
+  it("goes on in the story as it is edited", async () => {
+    const asked = stayAt({ now: choice });
+    show(linear);
+    await click(screen.getByRole("button", { name: "Play" }));
+    await click(await pane().findByRole("button", { name: "Edit scene" }));
+    expect(editor.state.selection).toEqual({ kind: "scenes", id: "scn_carriage" });
+    expect(screen.queryByRole("complementary", { name: "Simulator" })).toBeNull();
+
+    const before = asked.length;
+    desktop.play = () => played({ now: { type: "noStart" } });
+    act(() => editor.edit((p) => void delete p.settings.start));
+    await click(screen.getByRole("button", { name: "Simulator" }));
+    expect(await pane().findByText("There is no scene to start in.")).toBeTruthy();
+    expect(asked.length).toBe(before);
+
+    await click(screen.getByRole("button", { name: "Stop playing" }));
+    expect(screen.getByRole("complementary", { name: "Inspector" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Simulator" })).toBeNull();
+  });
+
+  it("copes with something being removed while it is shown", async () => {
+    stayAt({ now: choice, facts: [{ type: "flag", id: "flg_honest", value: true }] });
+    show(linear);
+    await click(screen.getByRole("button", { name: "Play" }));
+    expect(await state().findByRole("switch", { name: "Told Ines the truth" })).toBeTruthy();
+    act(() =>
+      editor.edit((p) => {
+        p.world.flags = [];
+        p.world.npcs = [];
+        delete p.scenes["scn_carriage"];
+      }),
+    );
+    expect(state().queryByRole("switch", { name: "Told Ines the truth" })).toBeNull();
+    expect(pane().getByRole("heading", { name: "Untitled" })).toBeTruthy();
+  });
+
+  it("says when an edit has cut the playthrough short, and plays on from there", async () => {
+    const asked = stayAt({ now: choice });
+    show(linear);
+    await click(screen.getByRole("button", { name: "Play" }));
+    const lie = () => pane().findByRole("button", { name: "I had nothing better to do." });
+    await click(await lie());
+    await click(await lie());
+    await waitFor(() => expect(asked.at(-1)!.moves).toHaveLength(2));
+    stayAt({ now: choice, moves: 1 });
+    act(() => editor.edit((p) => void (p.settings.lastDay = 3)));
+    expect(await pane().findByText(/^The story has changed/)).toBeTruthy();
+    const after = stayAt({ now: choice });
+    await click(await lie());
+    await waitFor(() => expect(after.at(-1)!.moves).toHaveLength(2));
+    expect(pane().queryByText(/^The story has changed/)).toBeNull();
+  });
+});

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { editor } from "../editor/editor";
 import * as platform from "../platform";
+import type { Replay } from "../simulator/model";
 import type { Project } from "../story/model";
 import type { Alert, NotProven, Route, Severity } from "./model";
 import { stillThere } from "./words";
@@ -90,8 +91,13 @@ const patience = 400;
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let waitingSince = 0;
-let sending = false;
-let sendAgain = false;
+/** Whether the engine has yet to be sent the story as it is now. */
+let isBehind = false;
+let sending: Promise<void> | null = null;
+/** Whether the engine could not take the last draft. */
+let hasFailed = false;
+/** Told each time the engine has a new draft. */
+let onDraft = () => {};
 /** Grows when another project is opened, so that old answers are ignored. */
 let session = 0;
 
@@ -100,8 +106,12 @@ let instant: readonly Alert[] = [];
 let tried: { number: number; alerts: readonly Alert[] } = { number: 0, alerts: [] };
 let trying = 0;
 
-/** Checks the story after every change to it. Returns a way to stop. */
-export function startChecks(): () => void {
+/**
+ * Checks the story after every change to it. `whenSent` runs each time the
+ * engine has caught up with the story. Returns a way to stop.
+ */
+export function startChecks(whenSent: () => void): () => void {
+  onDraft = whenSent;
   let path = "";
   let last: Project | null = null;
   let highlight = editor.state.highlight;
@@ -126,9 +136,11 @@ export function startChecks(): () => void {
     [path, last] = [now.path, project];
     if (isOther) {
       forget();
+      isBehind = project !== null;
       if (project) void send();
       else platform.stopChecks().catch(() => {});
     } else if (!isSame) {
+      isBehind = true;
       waitingSince ||= Date.now();
       clearTimeout(timer);
       const wait = Math.min(pause, waitingSince + longest - Date.now());
@@ -154,33 +166,39 @@ function forget() {
   set(empty);
 }
 
+/** Waits until the engine has the story as it is now, if that works. */
+export async function storyInEngine(): Promise<boolean> {
+  if (isBehind || sending) await send();
+  return !hasFailed;
+}
+
 /** Sends the story to be checked, one draft at a time. */
-async function send() {
+function send(): Promise<void> {
   clearTimeout(timer);
   waitingSince = 0;
-  if (sending) {
-    sendAgain = true;
-    return;
-  }
-  sending = true;
-  const { project } = editor.state;
-  const current = session;
-  try {
-    if (project) {
+  sending ??= sendAll().finally(() => {
+    sending = null;
+  });
+  return sending;
+}
+
+async function sendAll() {
+  while (isBehind) {
+    isBehind = false;
+    const { project } = editor.state;
+    if (!project) return;
+    const current = session;
+    try {
       const { number, alerts } = await platform.checkStory(project);
-      if (current === session) {
-        instant = alerts;
-        combine();
-        void tryRoutes(number);
-      }
-    }
-  } catch {
-    if (current === session) set({ status: "unavailable" });
-  } finally {
-    sending = false;
-    if (sendAgain) {
-      sendAgain = false;
-      void send();
+      hasFailed = false;
+      if (current !== session) continue;
+      instant = alerts;
+      combine();
+      void tryRoutes(number);
+      if (!isBehind) onDraft();
+    } catch {
+      hasFailed = true;
+      if (current === session) set({ status: "unavailable" });
     }
   }
 }
@@ -250,6 +268,12 @@ async function fetchWay(alert: Alert) {
   const route = await platform.alertRoute(number, alert.route!).catch(() => null);
   // Another alert may have been chosen meanwhile, or the story changed.
   if (route && state.way?.alert === alert) set({ way: { alert, route } });
+}
+
+/** How to play to an alert, unless the story has changed since. */
+export async function replayOf(alert: Alert): Promise<Replay | null> {
+  if (alert.route === null) return null;
+  return platform.alertReplay(tried.number, alert.route).catch(() => null);
 }
 
 /** Follows the story: a fault that is fixed has no way there any more. */

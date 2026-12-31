@@ -15,7 +15,7 @@ import { Picker, type PickerOption } from "./Picker";
 type Kind = WorldKind | "scenes";
 
 /** Everything of one kind, by name. */
-function useOptions(kind: Kind): PickerOption[] {
+export function useOptions(kind: Kind): PickerOption[] {
   const source = useProject((p) => (kind === "scenes" ? p.scenes : p.world[kind]));
   return useMemo(() => {
     const options = Array.isArray(source)
@@ -123,7 +123,7 @@ function LinkPicker<T extends string>(
       className={className}
       value={id}
       otherwise={notFound(id, "scene")}
-      unfinished={needed && id === "unset"}
+      unfinished={(needed && id === "unset") || undefined}
       options={[...fixed.map((place) => ({ id: place, name: places[place] })), ...scenes]}
       onChange={(id) => onChange(id in places ? (id as T) : { scene: id })}
       creates="scene"

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { editor, useEditor, useProject, type Selection } from "../editor/editor";
+import { playAlert } from "../simulator/simulator";
 import type { Project } from "../story/model";
 import { AlertIcon } from "./AlertIcon";
 import { hideWay, keyOf, showWay, useAlerts, type Way } from "./alerts";
@@ -52,6 +53,9 @@ function AlertCard({ alert }: { alert: Alert }) {
             <TextButton pressed={way !== null} onClick={() => (way ? hideWay() : showWay(alert))}>
               {way ? "Hide the way there" : "Show the way there"}
             </TextButton>
+          )}
+          {alert.route !== null && (
+            <TextButton onClick={() => void playAlert(alert)}>Load in the simulator</TextButton>
           )}
           {block && <TextButton onClick={() => scrollToBlock(block)}>Go to the block</TextButton>}
         </div>

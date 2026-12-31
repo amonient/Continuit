@@ -1,12 +1,21 @@
-# Continuit
+<p align="center">
+  <img alt="Continuit Logo" src="Continuit (1).png" width="260">
+</p>
 
-Write branching game stories, and be told where they break.
+<h1 align="center">Continuit</h1>
 
-Continuit is a free desktop app for stories in which the player decides. You write
+<p align="center">
+  <strong>Write branching game stories, and be told where they break.</strong>
+</p>
+
+<p align="center">
+  Continuit is a free desktop app for stories in which the player decides. You write
 scenes and link them on a map. While you do, it plays through the routes on its own
 and shows you where a player would get stuck, hear from someone who is already dead,
 or never reach what you wrote.
+</p>
 
+# The App
 ![A story on the map, with a fault pointed out](docs/images/alert.png)
 
 - **Any kind of game**: scenes one after another, side quests in any order, free roam,

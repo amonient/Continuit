@@ -1,0 +1,53 @@
+{
+  "name": "The tunnel",
+  "chapter": "chp_night",
+  "area": "are_train",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_tunnel_dark",
+      "speaker": "narrator",
+      "text": "The lights go out. When they come back, her seat is empty."
+    },
+    {
+      "type": "trigger",
+      "id": "blk_tunnel_gone",
+      "effects": [
+        {
+          "type": "setNpcStatus",
+          "npc": "npc_ines",
+          "status": "missing"
+        }
+      ]
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_tunnel_memory",
+      "speaker": {
+        "npc": "npc_ines"
+      },
+      "text": "If we get separated, wait for the morning.",
+      "presence": "flashback"
+    },
+    {
+      "type": "check",
+      "id": "blk_tunnel_trust",
+      "branches": [
+        {
+          "id": "brn_honest",
+          "when": {
+            "type": "flag",
+            "flag": "flg_honest",
+            "is": true
+          },
+          "to": {
+            "scene": "scn_dawn"
+          }
+        }
+      ],
+      "otherwise": {
+        "scene": "scn_alone"
+      }
+    }
+  ]
+}

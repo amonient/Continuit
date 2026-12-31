@@ -1,0 +1,34 @@
+{
+  "name": "Wren's cart",
+  "quest": "qst_letter",
+  "area": "are_village",
+  "open": {
+    "when": {
+      "type": "npcIn",
+      "npc": "npc_wren",
+      "area": "are_village"
+    }
+  },
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_wren_offer",
+      "speaker": {
+        "npc": "npc_wren"
+      },
+      "text": "I go south on day four. Anything to send?"
+    },
+    {
+      "type": "trigger",
+      "id": "blk_wren_letter",
+      "effects": [
+        {
+          "type": "setQuestStatus",
+          "quest": "qst_letter",
+          "status": "completed"
+        }
+      ]
+    }
+  ],
+  "next": "leave"
+}

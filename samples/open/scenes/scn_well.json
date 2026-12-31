@@ -1,0 +1,33 @@
+{
+  "name": "The old well",
+  "area": "are_well",
+  "open": {},
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_well_dark",
+      "speaker": "narrator",
+      "text": "Pipes run off in every direction."
+    },
+    {
+      "type": "check",
+      "id": "blk_well_pipes",
+      "branches": [
+        {
+          "id": "brn_map",
+          "when": {
+            "type": "flag",
+            "flag": "flg_map",
+            "is": true
+          },
+          "to": {
+            "scene": "scn_water"
+          }
+        }
+      ],
+      "otherwise": {
+        "scene": "scn_salt"
+      }
+    }
+  ]
+}

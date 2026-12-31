@@ -1,0 +1,57 @@
+{
+  "name": "The dunes",
+  "open": {},
+  "repeatable": true,
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_dunes_pipe",
+      "speaker": "narrator",
+      "text": "Something metal under the salt."
+    },
+    {
+      "type": "choice",
+      "id": "blk_dunes_choice",
+      "options": [
+        {
+          "id": "opt_dig",
+          "text": "Dig for it",
+          "when": {
+            "type": "all",
+            "of": [
+              {
+                "type": "stat",
+                "stat": "stt_water",
+                "compare": ">=",
+                "value": 1
+              },
+              {
+                "type": "flag",
+                "flag": "flg_map",
+                "is": false
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "adjustStat",
+              "stat": "stt_water",
+              "by": -1
+            },
+            {
+              "type": "setFlag",
+              "flag": "flg_map",
+              "value": true
+            }
+          ],
+          "to": "leave"
+        },
+        {
+          "id": "opt_turn_back",
+          "text": "Turn back",
+          "to": "leave"
+        }
+      ]
+    }
+  ]
+}

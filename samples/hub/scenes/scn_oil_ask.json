@@ -1,0 +1,46 @@
+{
+  "name": "Odile needs oil",
+  "quest": "qst_oil",
+  "area": "are_square",
+  "open": {
+    "when": {
+      "type": "questStatus",
+      "quest": "qst_oil",
+      "is": "notStarted"
+    }
+  },
+  "repeatable": true,
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_oil_ask_odile",
+      "speaker": {
+        "npc": "npc_odile"
+      },
+      "text": "The jars are dry. Would you fetch some from Pell?"
+    },
+    {
+      "type": "choice",
+      "id": "blk_oil_ask_choice",
+      "options": [
+        {
+          "id": "opt_oil_yes",
+          "text": "Of course",
+          "effects": [
+            {
+              "type": "setQuestStage",
+              "quest": "qst_oil",
+              "stage": "stg_fetch"
+            }
+          ],
+          "to": "leave"
+        },
+        {
+          "id": "opt_oil_no",
+          "text": "Not now",
+          "to": "leave"
+        }
+      ]
+    }
+  ]
+}

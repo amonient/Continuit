@@ -1,0 +1,39 @@
+{
+  "name": "Ash's camp",
+  "area": "are_camp",
+  "open": {},
+  "repeatable": true,
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_camp_ash",
+      "speaker": {
+        "npc": "npc_ash"
+      },
+      "text": "Sit. Drink. Then go and be useful."
+    },
+    {
+      "type": "choice",
+      "id": "blk_camp_choice",
+      "options": [
+        {
+          "id": "opt_rest",
+          "text": "Fill your flask",
+          "effects": [
+            {
+              "type": "adjustStat",
+              "stat": "stt_water",
+              "by": 1
+            }
+          ],
+          "to": "leave"
+        },
+        {
+          "id": "opt_camp_go",
+          "text": "Move on",
+          "to": "leave"
+        }
+      ]
+    }
+  ]
+}

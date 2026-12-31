@@ -1,0 +1,40 @@
+{
+  "name": "The search",
+  "chapter": "chp_night",
+  "area": "are_train",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_search_look",
+      "speaker": "narrator",
+      "text": "He is looking at your coat pocket."
+    },
+    {
+      "type": "choice",
+      "id": "blk_search_choice",
+      "options": [
+        {
+          "id": "opt_hand_over",
+          "text": "Hand him the letter",
+          "effects": [
+            {
+              "type": "takeItem",
+              "item": "itm_letter",
+              "count": 1
+            }
+          ],
+          "to": {
+            "scene": "scn_tunnel"
+          }
+        },
+        {
+          "id": "opt_keep",
+          "text": "Say nothing",
+          "to": {
+            "scene": "scn_tunnel"
+          }
+        }
+      ]
+    }
+  ]
+}

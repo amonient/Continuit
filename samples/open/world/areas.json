@@ -1,0 +1,17 @@
+[
+  {
+    "id": "are_camp",
+    "name": "Camp",
+    "unlocked": true
+  },
+  {
+    "id": "are_ruins",
+    "name": "Ruins",
+    "unlocked": true
+  },
+  {
+    "id": "are_well",
+    "name": "Old well",
+    "unlocked": false
+  }
+]

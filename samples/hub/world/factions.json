@@ -1,0 +1,9 @@
+[
+  {
+    "id": "fac_town",
+    "name": "Townsfolk",
+    "min": 0,
+    "start": 0,
+    "max": 3
+  }
+]

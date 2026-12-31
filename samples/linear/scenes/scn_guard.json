@@ -1,0 +1,37 @@
+{
+  "name": "Tickets, please",
+  "chapter": "chp_night",
+  "area": "are_train",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_guard_ask",
+      "speaker": {
+        "npc": "npc_guard"
+      },
+      "emotion": "bored",
+      "text": "Anything to declare?"
+    },
+    {
+      "type": "check",
+      "id": "blk_guard_letter",
+      "branches": [
+        {
+          "id": "brn_letter",
+          "when": {
+            "type": "item",
+            "item": "itm_letter",
+            "compare": ">=",
+            "value": 1
+          },
+          "to": {
+            "scene": "scn_search"
+          }
+        }
+      ],
+      "otherwise": {
+        "scene": "scn_quiet"
+      }
+    }
+  ]
+}

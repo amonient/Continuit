@@ -1,0 +1,12 @@
+[
+  {
+    "id": "npc_odile",
+    "name": "Odile",
+    "area": "are_square"
+  },
+  {
+    "id": "npc_pell",
+    "name": "Pell",
+    "area": "are_workshop"
+  }
+]

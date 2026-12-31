@@ -1,0 +1,121 @@
+[
+  {
+    "id": "one-chance-to-accept",
+    "why": "Odile only asks once. Saying no closes two quests, and the tower needs two.",
+    "edits": [
+      {
+        "file": "scenes/scn_oil_ask.json",
+        "at": "/repeatable",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "softLock opt_oil_no"
+    ]
+  },
+  {
+    "id": "exclusive-requirement",
+    "why": "The tower needs all three quests, but making up a verse now fails one of them. Anyone who gets in has full reputation, so the dim ending is lost too.",
+    "edits": [
+      {
+        "file": "scenes/scn_gate.json",
+        "at": "/open/when/count",
+        "set": 3
+      },
+      {
+        "file": "scenes/scn_song.json",
+        "at": "/blocks/1/options/1/effects/0/status",
+        "set": "failed"
+      }
+    ],
+    "expect": [
+      "softLock opt_song_new",
+      "unreachable scn_dim"
+    ]
+  },
+  {
+    "id": "quests-need-each-other",
+    "why": "The oil quest waits for the kite quest, which waits for the oil quest.",
+    "edits": [
+      {
+        "file": "world/quests.json",
+        "at": "/0/availability",
+        "set": {
+          "when": {
+            "type": "questStatus",
+            "quest": "qst_kite",
+            "is": "completed"
+          }
+        }
+      }
+    ],
+    "expect": [
+      "softLock scn_arrival",
+      "unreachable qst_kite",
+      "unreachable qst_oil",
+      "unreachable scn_bright",
+      "unreachable scn_dim",
+      "unreachable scn_gate",
+      "unreachable scn_kite",
+      "unreachable scn_oil_ask",
+      "unreachable scn_oil_deliver",
+      "unreachable scn_oil_fetch",
+      "unreachable scn_tower"
+    ]
+  },
+  {
+    "id": "above-the-limit",
+    "why": "The tower asks for a reputation of 4, but it stops at 3.",
+    "edits": [
+      {
+        "file": "scenes/scn_tower.json",
+        "at": "/open/when",
+        "set": {
+          "type": "faction",
+          "faction": "fac_town",
+          "compare": ">=",
+          "value": 4
+        }
+      }
+    ],
+    "expect": [
+      "contradiction scn_tower",
+      "softLock scn_arrival",
+      "unreachable scn_bright",
+      "unreachable scn_dim",
+      "unreachable scn_tower"
+    ]
+  },
+  {
+    "id": "area-never-unlocked",
+    "why": "The tower door opens in the story, but the area is never unlocked.",
+    "edits": [
+      {
+        "file": "scenes/scn_gate.json",
+        "at": "/blocks/1",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "neverSet are_tower",
+      "softLock scn_arrival",
+      "unreachable scn_bright",
+      "unreachable scn_dim",
+      "unreachable scn_tower"
+    ]
+  },
+  {
+    "id": "item-never-checked",
+    "why": "The oil is collected, but nothing ever asks whether the player has it.",
+    "edits": [
+      {
+        "file": "scenes/scn_oil_deliver.json",
+        "at": "/blocks/0/options/0/when",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "neverChecked itm_oil"
+    ]
+  }
+]

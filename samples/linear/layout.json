@@ -1,0 +1,36 @@
+{
+  "scenes": {
+    "scn_alone": {
+      "x": 1600,
+      "y": 180
+    },
+    "scn_carriage": {
+      "x": 320,
+      "y": 0
+    },
+    "scn_dawn": {
+      "x": 1600,
+      "y": -180
+    },
+    "scn_guard": {
+      "x": 640,
+      "y": 0
+    },
+    "scn_platform": {
+      "x": 0,
+      "y": 0
+    },
+    "scn_quiet": {
+      "x": 960,
+      "y": 180
+    },
+    "scn_search": {
+      "x": 960,
+      "y": -180
+    },
+    "scn_tunnel": {
+      "x": 1280,
+      "y": 0
+    }
+  }
+}

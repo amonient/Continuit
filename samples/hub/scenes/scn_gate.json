@@ -1,0 +1,48 @@
+{
+  "name": "The tower door",
+  "notes": "Needs any two of the three side quests.",
+  "area": "are_square",
+  "open": {
+    "when": {
+      "type": "atLeast",
+      "count": 2,
+      "of": [
+        {
+          "type": "questStatus",
+          "quest": "qst_oil",
+          "is": "completed"
+        },
+        {
+          "type": "questStatus",
+          "quest": "qst_song",
+          "is": "completed"
+        },
+        {
+          "type": "questStatus",
+          "quest": "qst_kite",
+          "is": "completed"
+        }
+      ]
+    }
+  },
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_gate_open",
+      "speaker": "narrator",
+      "text": "Odile hands you the tower key. \"You've earned it.\""
+    },
+    {
+      "type": "trigger",
+      "id": "blk_gate_unlock",
+      "effects": [
+        {
+          "type": "setAreaUnlocked",
+          "area": "are_tower",
+          "unlocked": true
+        }
+      ]
+    }
+  ],
+  "next": "leave"
+}

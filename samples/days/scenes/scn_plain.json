@@ -1,0 +1,13 @@
+{
+  "name": "A quiet table",
+  "area": "are_home",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_plain_end",
+      "speaker": "narrator",
+      "text": "Enough, and warm. Next year, more."
+    }
+  ],
+  "next": "ending"
+}

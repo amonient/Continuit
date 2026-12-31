@@ -1,0 +1,12 @@
+[
+  {
+    "id": "are_station",
+    "name": "Station",
+    "unlocked": true
+  },
+  {
+    "id": "are_train",
+    "name": "Train",
+    "unlocked": true
+  }
+]

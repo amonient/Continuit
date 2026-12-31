@@ -1,0 +1,42 @@
+{
+  "name": "Empty carriage",
+  "chapter": "chp_night",
+  "area": "are_train",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_carriage_ask",
+      "speaker": {
+        "npc": "npc_ines"
+      },
+      "text": "Why did you really come?"
+    },
+    {
+      "type": "choice",
+      "id": "blk_carriage_answer",
+      "options": [
+        {
+          "id": "opt_truth",
+          "text": "Because I was afraid you'd go without me.",
+          "effects": [
+            {
+              "type": "setFlag",
+              "flag": "flg_honest",
+              "value": true
+            }
+          ],
+          "to": {
+            "scene": "scn_guard"
+          }
+        },
+        {
+          "id": "opt_lie",
+          "text": "I had nothing better to do.",
+          "to": {
+            "scene": "scn_guard"
+          }
+        }
+      ]
+    }
+  ]
+}

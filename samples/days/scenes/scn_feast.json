@@ -1,0 +1,49 @@
+{
+  "name": "Midwinter",
+  "area": "are_home",
+  "open": {
+    "when": {
+      "type": "day",
+      "compare": "==",
+      "value": 5
+    }
+  },
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_feast_table",
+      "speaker": "narrator",
+      "text": "The table is set."
+    },
+    {
+      "type": "check",
+      "id": "blk_feast_check",
+      "branches": [
+        {
+          "id": "brn_both",
+          "when": {
+            "type": "all",
+            "of": [
+              {
+                "type": "questStatus",
+                "quest": "qst_bread",
+                "is": "completed"
+              },
+              {
+                "type": "questStatus",
+                "quest": "qst_letter",
+                "is": "completed"
+              }
+            ]
+          },
+          "to": {
+            "scene": "scn_full"
+          }
+        }
+      ],
+      "otherwise": {
+        "scene": "scn_plain"
+      }
+    }
+  ]
+}

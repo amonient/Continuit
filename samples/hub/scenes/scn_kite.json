@@ -1,0 +1,46 @@
+{
+  "name": "The highest kite",
+  "quest": "qst_kite",
+  "area": "are_workshop",
+  "open": {},
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_kite_pell",
+      "speaker": {
+        "npc": "npc_pell"
+      },
+      "text": "With oil on the reel she'll go twice as high."
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_kite_song",
+      "speaker": {
+        "npc": "npc_pell"
+      },
+      "text": "I heard you singing, by the way.",
+      "when": {
+        "type": "questStatus",
+        "quest": "qst_song",
+        "is": "completed"
+      }
+    },
+    {
+      "type": "trigger",
+      "id": "blk_kite_done",
+      "effects": [
+        {
+          "type": "setQuestStatus",
+          "quest": "qst_kite",
+          "status": "completed"
+        },
+        {
+          "type": "adjustFaction",
+          "faction": "fac_town",
+          "by": 1
+        }
+      ]
+    }
+  ],
+  "next": "leave"
+}

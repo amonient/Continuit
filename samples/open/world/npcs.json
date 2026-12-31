@@ -1,0 +1,12 @@
+[
+  {
+    "id": "npc_ash",
+    "name": "Ash",
+    "area": "are_camp"
+  },
+  {
+    "id": "npc_bram",
+    "name": "Bram",
+    "area": "are_ruins"
+  }
+]

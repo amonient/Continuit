@@ -1,0 +1,33 @@
+{
+  "name": "Go to bed",
+  "area": "are_home",
+  "open": {
+    "when": {
+      "type": "day",
+      "compare": "<",
+      "value": 5
+    }
+  },
+  "repeatable": true,
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_sleep_night",
+      "speaker": "narrator",
+      "text": "You bank the fire and sleep."
+    },
+    {
+      "type": "trigger",
+      "id": "blk_sleep_day",
+      "effects": [
+        {
+          "type": "advanceDay",
+          "by": 1
+        }
+      ]
+    }
+  ],
+  "next": {
+    "scene": "scn_dawn"
+  }
+}

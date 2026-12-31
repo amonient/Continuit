@@ -1,0 +1,128 @@
+[
+  {
+    "id": "closed-before-it-opens",
+    "why": "The letter quest opens on day 2 and expires on day 2.",
+    "edits": [
+      {
+        "file": "world/quests.json",
+        "at": "/1/availability/until",
+        "set": {
+          "type": "day",
+          "compare": ">=",
+          "value": 2
+        }
+      }
+    ],
+    "expect": [
+      "unreachable brn_both",
+      "unreachable qst_letter",
+      "unreachable scn_full",
+      "unreachable scn_wren"
+    ]
+  },
+  {
+    "id": "no-time-to-finish",
+    "why": "The bread quest expires on day 2, but fetching flour takes a day.",
+    "edits": [
+      {
+        "file": "world/quests.json",
+        "at": "/0/availability/until",
+        "set": {
+          "type": "day",
+          "compare": ">=",
+          "value": 2
+        }
+      }
+    ],
+    "expect": [
+      "unreachable brn_both",
+      "unreachable qst_bread",
+      "unreachable scn_bake",
+      "unreachable scn_full"
+    ]
+  },
+  {
+    "id": "day-can-be-skipped",
+    "why": "The feast is on day 4 only, and the player can sleep through it.",
+    "edits": [
+      {
+        "file": "scenes/scn_feast.json",
+        "at": "/open/when",
+        "set": {
+          "type": "day",
+          "compare": "==",
+          "value": 4
+        }
+      }
+    ],
+    "expect": [
+      "softLock scn_sleep"
+    ]
+  },
+  {
+    "id": "speaker-has-left",
+    "why": "Wren's scene stays open on day 4, after Wren has gone south.",
+    "edits": [
+      {
+        "file": "scenes/scn_wren.json",
+        "at": "/open/when",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "ghostSpeaker blk_wren_offer elsewhere"
+    ]
+  },
+  {
+    "id": "after-the-last-day",
+    "why": "The feast waits for day 6 of 5.",
+    "edits": [
+      {
+        "file": "scenes/scn_feast.json",
+        "at": "/open/when",
+        "set": {
+          "type": "day",
+          "compare": "==",
+          "value": 6
+        }
+      }
+    ],
+    "expect": [
+      "contradiction scn_feast",
+      "softLock scn_morning",
+      "unreachable scn_feast",
+      "unreachable scn_full",
+      "unreachable scn_plain"
+    ]
+  },
+  {
+    "id": "no-day-counter",
+    "why": "The story uses days, but the day counter is off.",
+    "edits": [
+      {
+        "file": "continuit.json",
+        "at": "/lastDay",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "noDayCounter blk_dawn_gone",
+      "noDayCounter blk_dawn_wren",
+      "noDayCounter blk_mill_flour",
+      "noDayCounter blk_sleep_day",
+      "noDayCounter qst_bread",
+      "noDayCounter qst_letter",
+      "noDayCounter scn_feast",
+      "noDayCounter scn_sleep",
+      "softLock scn_morning",
+      "unreachable blk_dawn_gone",
+      "unreachable blk_dawn_wren",
+      "unreachable qst_letter",
+      "unreachable scn_feast",
+      "unreachable scn_full",
+      "unreachable scn_plain",
+      "unreachable scn_sleep",
+      "unreachable scn_wren"
+    ]
+  }
+]

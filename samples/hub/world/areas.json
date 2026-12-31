@@ -1,0 +1,17 @@
+[
+  {
+    "id": "are_square",
+    "name": "Square",
+    "unlocked": true
+  },
+  {
+    "id": "are_workshop",
+    "name": "Workshop",
+    "unlocked": true
+  },
+  {
+    "id": "are_tower",
+    "name": "Lantern tower",
+    "unlocked": false
+  }
+]

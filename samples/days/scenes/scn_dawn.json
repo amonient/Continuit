@@ -1,0 +1,39 @@
+{
+  "name": "A new day",
+  "notes": "Everything that moves the day on comes through here.",
+  "blocks": [
+    {
+      "type": "trigger",
+      "id": "blk_dawn_wren",
+      "when": {
+        "type": "day",
+        "compare": ">=",
+        "value": 4
+      },
+      "effects": [
+        {
+          "type": "moveNpc",
+          "npc": "npc_wren"
+        }
+      ]
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_dawn_gone",
+      "speaker": "narrator",
+      "text": "Cart tracks lead south. Wren has gone.",
+      "when": {
+        "type": "day",
+        "compare": "==",
+        "value": 4
+      }
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_dawn_light",
+      "speaker": "narrator",
+      "text": "A new day."
+    }
+  ],
+  "next": "leave"
+}

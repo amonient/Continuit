@@ -1,0 +1,12 @@
+[
+  {
+    "id": "npc_ines",
+    "name": "Ines",
+    "area": "are_station"
+  },
+  {
+    "id": "npc_guard",
+    "name": "The guard",
+    "area": "are_train"
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "name": "Dawn",
+  "chapter": "chp_morning",
+  "area": "are_train",
+  "blocks": [
+    {
+      "type": "trigger",
+      "id": "blk_dawn_back",
+      "effects": [
+        {
+          "type": "setNpcStatus",
+          "npc": "npc_ines",
+          "status": "alive"
+        }
+      ]
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_dawn_ines",
+      "speaker": {
+        "npc": "npc_ines"
+      },
+      "emotion": "relieved",
+      "text": "You waited."
+    }
+  ],
+  "next": "ending"
+}

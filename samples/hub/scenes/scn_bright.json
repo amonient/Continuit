@@ -1,0 +1,13 @@
+{
+  "name": "A hundred lights",
+  "area": "are_tower",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_bright_end",
+      "speaker": "narrator",
+      "text": "Every lantern catches at once."
+    }
+  ],
+  "next": "ending"
+}

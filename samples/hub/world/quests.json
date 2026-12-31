@@ -1,0 +1,31 @@
+[
+  {
+    "id": "qst_oil",
+    "name": "Oil for the lanterns",
+    "stages": [
+      {
+        "id": "stg_fetch",
+        "name": "Fetch the oil"
+      },
+      {
+        "id": "stg_deliver",
+        "name": "Bring it back"
+      }
+    ]
+  },
+  {
+    "id": "qst_song",
+    "name": "The missing verse"
+  },
+  {
+    "id": "qst_kite",
+    "name": "The highest kite",
+    "availability": {
+      "when": {
+        "type": "questStatus",
+        "quest": "qst_oil",
+        "is": "completed"
+      }
+    }
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "name": "Festival eve",
+  "area": "are_square",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_arrival_sky",
+      "speaker": "narrator",
+      "text": "A hundred lanterns, and not one of them lit."
+    }
+  ],
+  "next": "leave"
+}

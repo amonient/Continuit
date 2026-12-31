@@ -1,0 +1,40 @@
+{
+  "name": "Three at the fire",
+  "area": "are_camp",
+  "open": {
+    "when": {
+      "type": "all",
+      "of": [
+        {
+          "type": "npcStatus",
+          "npc": "npc_bram",
+          "is": "alive"
+        },
+        {
+          "type": "npcIn",
+          "npc": "npc_bram",
+          "area": "are_camp"
+        }
+      ]
+    }
+  },
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_campfire_ash",
+      "speaker": {
+        "npc": "npc_ash"
+      },
+      "text": "Didn't think you'd bring company."
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_campfire_bram",
+      "speaker": {
+        "npc": "npc_bram"
+      },
+      "text": "Didn't think I'd come."
+    }
+  ],
+  "next": "leave"
+}

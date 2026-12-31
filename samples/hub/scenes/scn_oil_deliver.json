@@ -1,0 +1,59 @@
+{
+  "name": "Back to Odile",
+  "quest": "qst_oil",
+  "area": "are_square",
+  "open": {
+    "when": {
+      "type": "questStage",
+      "quest": "qst_oil",
+      "compare": "==",
+      "stage": "stg_deliver"
+    }
+  },
+  "blocks": [
+    {
+      "type": "choice",
+      "id": "blk_oil_deliver_choice",
+      "options": [
+        {
+          "id": "opt_oil_give",
+          "text": "Hand over the oil",
+          "when": {
+            "type": "item",
+            "item": "itm_oil",
+            "compare": ">=",
+            "value": 1
+          },
+          "effects": [
+            {
+              "type": "takeItem",
+              "item": "itm_oil",
+              "count": 1
+            },
+            {
+              "type": "setQuestStatus",
+              "quest": "qst_oil",
+              "status": "completed"
+            },
+            {
+              "type": "adjustFaction",
+              "faction": "fac_town",
+              "by": 1
+            }
+          ],
+          "to": "continue"
+        }
+      ]
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_oil_deliver_thanks",
+      "speaker": {
+        "npc": "npc_odile"
+      },
+      "emotion": "happy",
+      "text": "Now we'll have light."
+    }
+  ],
+  "next": "leave"
+}

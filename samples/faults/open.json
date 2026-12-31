@@ -1,0 +1,126 @@
+[
+  {
+    "id": "dead-in-one-order",
+    "why": "The campfire opens once the player has the key, but Bram may have died for it.",
+    "edits": [
+      {
+        "file": "scenes/scn_campfire.json",
+        "at": "/open/when",
+        "set": {
+          "type": "item",
+          "item": "itm_key",
+          "compare": ">=",
+          "value": 1
+        }
+      }
+    ],
+    "expect": [
+      "ghostSpeaker blk_campfire_bram dead"
+    ]
+  },
+  {
+    "id": "water-runs-out",
+    "why": "The camp no longer refills water, so digging spends the only mouthful the key costs.",
+    "edits": [
+      {
+        "file": "scenes/scn_camp.json",
+        "at": "/blocks/1/options/0/effects",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "softLock opt_dig",
+      "unreachable brn_map",
+      "unreachable opt_fight",
+      "unreachable scn_water"
+    ]
+  },
+  {
+    "id": "wandering-for-ever",
+    "why": "Nothing opens the pump house. The player can always walk somewhere, but never finish. That was also the only check for the key.",
+    "edits": [
+      {
+        "file": "scenes/scn_pump.json",
+        "at": "/open",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "neverChecked itm_key",
+      "softLock scn_wake",
+      "unreachable scn_pump",
+      "unreachable scn_salt",
+      "unreachable scn_water",
+      "unreachable scn_well"
+    ]
+  },
+  {
+    "id": "hidden-branch",
+    "why": "A second branch repeats the first one's condition, so it is never taken.",
+    "edits": [
+      {
+        "file": "scenes/scn_well.json",
+        "at": "/blocks/1/branches/-",
+        "set": {
+          "id": "brn_again",
+          "when": {
+            "type": "flag",
+            "flag": "flg_map",
+            "is": true
+          },
+          "to": {
+            "scene": "scn_salt"
+          }
+        }
+      }
+    ],
+    "expect": [
+      "unreachable brn_again"
+    ]
+  },
+  {
+    "id": "cannot-both-be-true",
+    "why": "Fighting asks for plenty of water and none at the same time.",
+    "edits": [
+      {
+        "file": "scenes/scn_bram.json",
+        "at": "/blocks/1/options/1/when",
+        "set": {
+          "type": "all",
+          "of": [
+            {
+              "type": "stat",
+              "stat": "stt_water",
+              "compare": ">=",
+              "value": 2
+            },
+            {
+              "type": "stat",
+              "stat": "stt_water",
+              "compare": "<",
+              "value": 1
+            }
+          ]
+        }
+      }
+    ],
+    "expect": [
+      "contradiction opt_fight",
+      "unreachable opt_fight"
+    ]
+  },
+  {
+    "id": "start-above-limit",
+    "why": "The player starts with more water than they can carry.",
+    "edits": [
+      {
+        "file": "world/stats.json",
+        "at": "/0/start",
+        "set": 5
+      }
+    ],
+    "expect": [
+      "limits stt_water"
+    ]
+  }
+]

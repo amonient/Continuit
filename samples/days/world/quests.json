@@ -1,0 +1,39 @@
+[
+  {
+    "id": "qst_bread",
+    "name": "Midwinter bread",
+    "availability": {
+      "until": {
+        "type": "day",
+        "compare": ">=",
+        "value": 4
+      }
+    },
+    "stages": [
+      {
+        "id": "stg_flour",
+        "name": "Get flour"
+      },
+      {
+        "id": "stg_bake",
+        "name": "Bake it"
+      }
+    ]
+  },
+  {
+    "id": "qst_letter",
+    "name": "A letter south",
+    "availability": {
+      "when": {
+        "type": "day",
+        "compare": ">=",
+        "value": 2
+      },
+      "until": {
+        "type": "day",
+        "compare": ">=",
+        "value": 5
+      }
+    }
+  }
+]

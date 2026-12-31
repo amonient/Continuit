@@ -1,0 +1,44 @@
+{
+  "scenes": {
+    "scn_arrival": {
+      "x": 0,
+      "y": 0
+    },
+    "scn_bright": {
+      "x": 1600,
+      "y": -180
+    },
+    "scn_dim": {
+      "x": 1600,
+      "y": 180
+    },
+    "scn_gate": {
+      "x": 960,
+      "y": 0
+    },
+    "scn_kite": {
+      "x": 960,
+      "y": 720
+    },
+    "scn_oil_ask": {
+      "x": 0,
+      "y": 360
+    },
+    "scn_oil_deliver": {
+      "x": 640,
+      "y": 360
+    },
+    "scn_oil_fetch": {
+      "x": 320,
+      "y": 360
+    },
+    "scn_song": {
+      "x": 0,
+      "y": 540
+    },
+    "scn_tower": {
+      "x": 1280,
+      "y": 0
+    }
+  }
+}

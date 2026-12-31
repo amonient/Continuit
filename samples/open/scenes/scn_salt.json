@@ -1,0 +1,13 @@
+{
+  "name": "Salt",
+  "area": "are_well",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_salt_end",
+      "speaker": "narrator",
+      "text": "You turn valves until dark. Only salt."
+    }
+  ],
+  "next": "ending"
+}

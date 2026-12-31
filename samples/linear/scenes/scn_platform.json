@@ -1,0 +1,60 @@
+{
+  "name": "Platform nine",
+  "chapter": "chp_night",
+  "area": "are_station",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_platform_rain",
+      "speaker": "narrator",
+      "text": "Rain on the glass roof. One train left tonight."
+    },
+    {
+      "type": "dialogue",
+      "id": "blk_platform_ines",
+      "speaker": {
+        "npc": "npc_ines"
+      },
+      "emotion": "tense",
+      "text": "You came. Take this, and don't open it."
+    },
+    {
+      "type": "choice",
+      "id": "blk_platform_letter",
+      "prompt": "Ines holds out a sealed letter.",
+      "options": [
+        {
+          "id": "opt_take",
+          "text": "Take it",
+          "effects": [
+            {
+              "type": "giveItem",
+              "item": "itm_letter",
+              "count": 1
+            }
+          ],
+          "to": "continue"
+        },
+        {
+          "id": "opt_refuse",
+          "text": "Leave it in her hand",
+          "to": "continue"
+        }
+      ]
+    },
+    {
+      "type": "trigger",
+      "id": "blk_platform_board",
+      "effects": [
+        {
+          "type": "moveNpc",
+          "npc": "npc_ines",
+          "to": "are_train"
+        }
+      ]
+    }
+  ],
+  "next": {
+    "scene": "scn_carriage"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "The missing verse",
+  "quest": "qst_song",
+  "area": "are_square",
+  "open": {},
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_song_hum",
+      "speaker": "narrator",
+      "text": "The band has a tune, but no last verse."
+    },
+    {
+      "type": "choice",
+      "id": "blk_song_choice",
+      "options": [
+        {
+          "id": "opt_song_old",
+          "text": "Sing the old words",
+          "effects": [
+            {
+              "type": "setQuestStatus",
+              "quest": "qst_song",
+              "status": "completed"
+            },
+            {
+              "type": "adjustFaction",
+              "faction": "fac_town",
+              "by": 1
+            }
+          ],
+          "to": "leave"
+        },
+        {
+          "id": "opt_song_new",
+          "text": "Make something up",
+          "effects": [
+            {
+              "type": "setQuestStatus",
+              "quest": "qst_song",
+              "status": "completed"
+            }
+          ],
+          "to": "leave"
+        }
+      ]
+    }
+  ]
+}

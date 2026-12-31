@@ -1,0 +1,105 @@
+[
+  {
+    "id": "unfinished-link",
+    "why": "What follows \"Nothing to declare\" was never decided, so refusing the letter leads nowhere.",
+    "edits": [
+      {
+        "file": "scenes/scn_quiet.json",
+        "at": "/next",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "softLock opt_refuse"
+    ]
+  },
+  {
+    "id": "missing-scene",
+    "why": "\"Nothing to declare\" leads to a scene that was deleted.",
+    "edits": [
+      {
+        "file": "scenes/scn_quiet.json",
+        "at": "/next",
+        "set": {
+          "scene": "scn_deleted"
+        }
+      }
+    ],
+    "expect": [
+      "missing scn_quiet scn_deleted",
+      "softLock opt_refuse"
+    ]
+  },
+  {
+    "id": "no-option-left",
+    "why": "Both answers to the guard have conditions, and a player who lied meets neither.",
+    "edits": [
+      {
+        "file": "scenes/scn_search.json",
+        "at": "/blocks/1/options/0/when",
+        "set": {
+          "type": "flag",
+          "flag": "flg_honest",
+          "is": true
+        }
+      },
+      {
+        "file": "scenes/scn_search.json",
+        "at": "/blocks/1/options/1/when",
+        "set": {
+          "type": "flag",
+          "flag": "flg_honest",
+          "is": true
+        }
+      }
+    ],
+    "expect": [
+      "softLock opt_lie"
+    ]
+  },
+  {
+    "id": "flag-never-set",
+    "why": "Telling the truth no longer sets the flag that the good ending checks.",
+    "edits": [
+      {
+        "file": "scenes/scn_carriage.json",
+        "at": "/blocks/1/options/0/effects",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "neverSet flg_honest",
+      "unreachable brn_honest",
+      "unreachable scn_dawn"
+    ]
+  },
+  {
+    "id": "missing-speaker",
+    "why": "Ines speaks at dawn, but nothing brings her back after the tunnel.",
+    "edits": [
+      {
+        "file": "scenes/scn_dawn.json",
+        "at": "/blocks/0",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "ghostSpeaker blk_dawn_ines missing"
+    ]
+  },
+  {
+    "id": "speaker-left-behind",
+    "why": "Ines never boards the train, but speaks on it.",
+    "edits": [
+      {
+        "file": "scenes/scn_platform.json",
+        "at": "/blocks/3",
+        "remove": true
+      }
+    ],
+    "expect": [
+      "ghostSpeaker blk_carriage_ask elsewhere",
+      "ghostSpeaker blk_dawn_ines elsewhere"
+    ]
+  }
+]

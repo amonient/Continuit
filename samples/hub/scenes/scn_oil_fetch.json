@@ -1,0 +1,40 @@
+{
+  "name": "Pell's workshop",
+  "quest": "qst_oil",
+  "area": "are_workshop",
+  "open": {
+    "when": {
+      "type": "questStage",
+      "quest": "qst_oil",
+      "compare": "==",
+      "stage": "stg_fetch"
+    }
+  },
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_oil_fetch_pell",
+      "speaker": {
+        "npc": "npc_pell"
+      },
+      "text": "Last jar. Don't drop it."
+    },
+    {
+      "type": "trigger",
+      "id": "blk_oil_fetch_get",
+      "effects": [
+        {
+          "type": "giveItem",
+          "item": "itm_oil",
+          "count": 1
+        },
+        {
+          "type": "setQuestStage",
+          "quest": "qst_oil",
+          "stage": "stg_deliver"
+        }
+      ]
+    }
+  ],
+  "next": "leave"
+}

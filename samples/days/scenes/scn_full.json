@@ -1,0 +1,16 @@
+{
+  "name": "A full table",
+  "area": "are_home",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_full_wren",
+      "speaker": {
+        "npc": "npc_wren"
+      },
+      "text": "They read it aloud and cried. Save me some bread.",
+      "presence": "remote"
+    }
+  ],
+  "next": "ending"
+}

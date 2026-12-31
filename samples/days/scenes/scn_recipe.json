@@ -1,0 +1,26 @@
+{
+  "name": "Grandmother's recipe",
+  "quest": "qst_bread",
+  "area": "are_home",
+  "open": {},
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_recipe_find",
+      "speaker": "narrator",
+      "text": "Flour, salt, and three days if you're lucky."
+    },
+    {
+      "type": "trigger",
+      "id": "blk_recipe_begin",
+      "effects": [
+        {
+          "type": "setQuestStage",
+          "quest": "qst_bread",
+          "stage": "stg_flour"
+        }
+      ]
+    }
+  ],
+  "next": "leave"
+}

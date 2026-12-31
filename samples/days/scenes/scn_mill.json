@@ -1,0 +1,48 @@
+{
+  "name": "The long walk to the mill",
+  "notes": "Takes a whole day.",
+  "quest": "qst_bread",
+  "area": "are_mill",
+  "open": {
+    "when": {
+      "type": "questStage",
+      "quest": "qst_bread",
+      "compare": "==",
+      "stage": "stg_flour"
+    }
+  },
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_mill_tove",
+      "speaker": {
+        "npc": "npc_tove"
+      },
+      "emotion": "surprised",
+      "text": "You walked? In this?"
+    },
+    {
+      "type": "trigger",
+      "id": "blk_mill_flour",
+      "effects": [
+        {
+          "type": "giveItem",
+          "item": "itm_flour",
+          "count": 1
+        },
+        {
+          "type": "setQuestStage",
+          "quest": "qst_bread",
+          "stage": "stg_bake"
+        },
+        {
+          "type": "advanceDay",
+          "by": 1
+        }
+      ]
+    }
+  ],
+  "next": {
+    "scene": "scn_dawn"
+  }
+}

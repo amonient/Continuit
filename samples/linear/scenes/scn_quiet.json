@@ -1,0 +1,16 @@
+{
+  "name": "Nothing to declare",
+  "chapter": "chp_night",
+  "area": "are_train",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_quiet_pass",
+      "speaker": "narrator",
+      "text": "He tips his cap and moves on."
+    }
+  ],
+  "next": {
+    "scene": "scn_tunnel"
+  }
+}

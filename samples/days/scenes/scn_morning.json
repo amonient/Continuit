@@ -1,0 +1,13 @@
+{
+  "name": "First snow",
+  "area": "are_home",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_morning_snow",
+      "speaker": "narrator",
+      "text": "Five days until midwinter."
+    }
+  ],
+  "next": "leave"
+}

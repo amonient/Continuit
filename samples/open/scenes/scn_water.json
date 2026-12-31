@@ -1,0 +1,17 @@
+{
+  "name": "Water",
+  "area": "are_well",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_water_ash",
+      "speaker": {
+        "npc": "npc_ash"
+      },
+      "emotion": "amazed",
+      "text": "I can hear it from here! You did it!",
+      "presence": "remote"
+    }
+  ],
+  "next": "ending"
+}

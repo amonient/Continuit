@@ -1,0 +1,17 @@
+[
+  {
+    "id": "are_home",
+    "name": "Home",
+    "unlocked": true
+  },
+  {
+    "id": "are_village",
+    "name": "Village",
+    "unlocked": true
+  },
+  {
+    "id": "are_mill",
+    "name": "Mill",
+    "unlocked": true
+  }
+]

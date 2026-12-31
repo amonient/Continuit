@@ -1,0 +1,31 @@
+{
+  "name": "The pump house",
+  "open": {
+    "when": {
+      "type": "item",
+      "item": "itm_key",
+      "compare": ">=",
+      "value": 1
+    }
+  },
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_pump_turn",
+      "speaker": "narrator",
+      "text": "The key turns. Somewhere below, a door gives."
+    },
+    {
+      "type": "trigger",
+      "id": "blk_pump_unlock",
+      "effects": [
+        {
+          "type": "setAreaUnlocked",
+          "area": "are_well",
+          "unlocked": true
+        }
+      ]
+    }
+  ],
+  "next": "leave"
+}

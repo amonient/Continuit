@@ -1,0 +1,34 @@
+{
+  "name": "Top of the tower",
+  "area": "are_tower",
+  "open": {},
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_tower_view",
+      "speaker": "narrator",
+      "text": "The whole town is looking up."
+    },
+    {
+      "type": "check",
+      "id": "blk_tower_crowd",
+      "branches": [
+        {
+          "id": "brn_loved",
+          "when": {
+            "type": "faction",
+            "faction": "fac_town",
+            "compare": ">=",
+            "value": 2
+          },
+          "to": {
+            "scene": "scn_bright"
+          }
+        }
+      ],
+      "otherwise": {
+        "scene": "scn_dim"
+      }
+    }
+  ]
+}

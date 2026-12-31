@@ -1,0 +1,99 @@
+{
+  "name": "Bram's ruin",
+  "area": "are_ruins",
+  "open": {
+    "when": {
+      "type": "all",
+      "of": [
+        {
+          "type": "npcStatus",
+          "npc": "npc_bram",
+          "is": "alive"
+        },
+        {
+          "type": "npcIn",
+          "npc": "npc_bram",
+          "area": "are_ruins"
+        }
+      ]
+    }
+  },
+  "repeatable": true,
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_bram_key",
+      "speaker": {
+        "npc": "npc_bram"
+      },
+      "text": "This key? It opens the well. It'll cost you."
+    },
+    {
+      "type": "choice",
+      "id": "blk_bram_choice",
+      "options": [
+        {
+          "id": "opt_trade",
+          "text": "Trade water for it",
+          "when": {
+            "type": "stat",
+            "stat": "stt_water",
+            "compare": ">=",
+            "value": 1
+          },
+          "effects": [
+            {
+              "type": "adjustStat",
+              "stat": "stt_water",
+              "by": -1
+            },
+            {
+              "type": "giveItem",
+              "item": "itm_key",
+              "count": 1
+            },
+            {
+              "type": "moveNpc",
+              "npc": "npc_bram",
+              "to": "are_camp"
+            }
+          ],
+          "to": "leave"
+        },
+        {
+          "id": "opt_fight",
+          "text": "Take it by force",
+          "when": {
+            "type": "stat",
+            "stat": "stt_water",
+            "compare": ">=",
+            "value": 2
+          },
+          "effects": [
+            {
+              "type": "adjustStat",
+              "stat": "stt_water",
+              "by": -2
+            },
+            {
+              "type": "giveItem",
+              "item": "itm_key",
+              "count": 1
+            },
+            {
+              "type": "setNpcStatus",
+              "npc": "npc_bram",
+              "status": "dead"
+            }
+          ],
+          "to": "leave"
+        },
+        {
+          "id": "opt_bram_go",
+          "text": "Walk away",
+          "to": "leave"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "One small light",
+  "area": "are_tower",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_dim_end",
+      "speaker": "narrator",
+      "text": "Yours is the only lantern lit, but it is lit."
+    }
+  ],
+  "next": "ending"
+}

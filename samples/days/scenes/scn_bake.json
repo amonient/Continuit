@@ -1,0 +1,49 @@
+{
+  "name": "Baking",
+  "quest": "qst_bread",
+  "area": "are_home",
+  "open": {
+    "when": {
+      "type": "all",
+      "of": [
+        {
+          "type": "questStage",
+          "quest": "qst_bread",
+          "compare": "==",
+          "stage": "stg_bake"
+        },
+        {
+          "type": "item",
+          "item": "itm_flour",
+          "compare": ">=",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_bake_smell",
+      "speaker": "narrator",
+      "text": "The whole house smells of it."
+    },
+    {
+      "type": "trigger",
+      "id": "blk_bake_done",
+      "effects": [
+        {
+          "type": "takeItem",
+          "item": "itm_flour",
+          "count": 1
+        },
+        {
+          "type": "setQuestStatus",
+          "quest": "qst_bread",
+          "status": "completed"
+        }
+      ]
+    }
+  ],
+  "next": "leave"
+}

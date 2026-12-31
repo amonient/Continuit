@@ -1,0 +1,14 @@
+{
+  "name": "End of the line",
+  "chapter": "chp_morning",
+  "area": "are_train",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_alone_seat",
+      "speaker": "narrator",
+      "text": "Nobody comes back for the seat beside you."
+    }
+  ],
+  "next": "ending"
+}

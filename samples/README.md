@@ -5,7 +5,7 @@ project folder.
 
 | Folder | Story | Shows |
 | --- | --- | --- |
-| `linear` | The Last Train | Links only, choices that matter later, a flashback |
+| `linear` | The Last Train | Links only, choices that matter later, a flashback, two [rules](../docs/story-format.md#rules) |
 | `hub` | The Lantern Festival | Side quests in any order, "any two of three", reputation |
 | `open` | Salt Flats | Free roam, a resource to spend, an NPC who can move or die |
 | `days` | Five Days to Midwinter | A day counter, quests that expire, an NPC who leaves |

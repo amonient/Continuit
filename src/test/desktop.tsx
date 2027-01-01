@@ -2,7 +2,7 @@ import type { Channel } from "@tauri-apps/api/core";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, render } from "@testing-library/react";
 import { beforeEach } from "vitest";
-import type { Alert, NotProven, Route } from "../alerts/model";
+import type { Alert, NotProven, Route, RuleResult } from "../alerts/model";
 import { App } from "../App";
 import { editor } from "../editor/editor";
 import type { QuestEffect } from "../lanes/effects";
@@ -12,7 +12,7 @@ import type { Numbers } from "../numbers/model";
 import type { Project } from "../story/model";
 import type { Comparison, Version } from "../versions/model";
 
-const proven: NotProven = { softLocks: false, unreached: [], speakers: [] };
+const proven: NotProven = { softLocks: false, unreached: [], speakers: [], rules: [] };
 
 /** Stands in for the desktop app. */
 export const desktop = {
@@ -38,7 +38,7 @@ export const desktop = {
   disk: null as Project | null,
   /** What the checks find. */
   instant: [] as Alert[],
-  tried: { alerts: [] as Alert[], notProven: proven },
+  tried: { alerts: [] as Alert[], rules: [] as RuleResult[], notProven: proven },
   route: null as Route | null,
   /** What the quests mean for the endings. */
   effects: [] as QuestEffect[],
@@ -53,7 +53,7 @@ export const desktop = {
 };
 
 export const blank: Project = {
-  settings: { format: 5, name: "New", start: "scn_first" },
+  settings: { format: 6, name: "New", start: "scn_first" },
   world: {
     chapters: [],
     quests: [],
@@ -63,6 +63,7 @@ export const blank: Project = {
     stats: [],
     areas: [],
     flags: [],
+    rules: [],
   },
   scenes: { scn_first: { name: "Opening", blocks: [] } },
   layout: { scenes: {} },
@@ -90,7 +91,7 @@ beforeEach(() => {
   desktop.failure = null;
   desktop.disk = null;
   desktop.instant = [];
-  desktop.tried = { alerts: [], notProven: proven };
+  desktop.tried = { alerts: [], rules: [], notProven: proven };
   desktop.route = null;
   desktop.effects = [];
   desktop.checks = [];

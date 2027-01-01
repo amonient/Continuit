@@ -1,5 +1,13 @@
 # What changed
 
+## Not released yet
+
+- Rules of your own: say what must never happen, must always be true or must be possible, such as
+  "nobody gets the happy ending after betraying Mara". Continuit tries every route, and shows the way
+  to where a rule is broken
+
+Projects are saved in a newer format, which 1.4.0 cannot open. Exported stories have not changed.
+
 ## 1.4.0
 
 - Notes from readers: whoever plays your web page can write a note on any line, and send you

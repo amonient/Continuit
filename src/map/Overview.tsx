@@ -71,7 +71,7 @@ export function Overview({ project, places, lit, checked, selected, frame }: Pro
     }
     if (wayThere && glow) {
       pen.lineCap = "round";
-      pen.strokeStyle = pen.fillStyle = color(glow.severity);
+      pen.strokeStyle = pen.fillStyle = color(glow.severity === "fine" ? "story" : glow.severity);
       pen.globalAlpha = 0.25;
       pen.lineWidth = 9 / view.zoom;
       pen.stroke(wayThere.lines);

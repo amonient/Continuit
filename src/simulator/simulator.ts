@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { replayOf, showWay, startChecks, storyInEngine } from "../alerts/alerts";
-import type { Alert } from "../alerts/model";
+import type { Found } from "../alerts/model";
 import { editor } from "../editor/editor";
 import * as platform from "../platform";
 import { movesOf, type PathStep } from "../readers/path";
@@ -15,7 +15,7 @@ export interface SimulatorState {
   /** By `keyOf`. */
   facts: ReadonlyMap<string, Fact>;
   /** Set when play was loaded from an alert. */
-  loaded: { alert: Alert; moves: Move[]; rest: Move[] } | null;
+  loaded: { alert: Found; moves: Move[]; rest: Move[] } | null;
   isUnavailable: boolean;
 }
 
@@ -85,7 +85,7 @@ function start(playthrough: Playthrough) {
 }
 
 /** Opens the moment that an alert is about. */
-export async function playAlert(alert: Alert) {
+export async function playAlert(alert: Found) {
   const { path } = editor.state;
   const replay = await replayOf(alert);
   // The story was changed a moment ago, and the alert may be about to go.

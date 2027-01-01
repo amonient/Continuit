@@ -5,7 +5,7 @@ import { editor, useEditor, useProject, type Selection } from "../editor/editor"
 import { NotesHere, NotesSection, ReaderNotes } from "../readers/ReaderNotes";
 import { playFrom } from "../simulator/simulator";
 import { addScene, kindNames, newId, type WorldKind } from "../story/create";
-import type { Area, Flag, Item, Npc, Presence, Project, Quest, Scene, Score } from "../story/model";
+import type { Area, Flag, Item, Npc, Presence, Project, Quest, Rule, Scene, Score } from "../story/model";
 import { duplicateScene } from "../story/copy";
 import { reachesEnd } from "../story/links";
 import { byName, findUses } from "../story/uses";
@@ -33,6 +33,7 @@ import { MusicField } from "./SoundFields";
 import { EntityPicker, NextPicker } from "./references";
 import { ReplacePanel } from "./Replace";
 import { Versions, VersionsSection } from "../versions/Versions";
+import { RuleFields } from "../rules/RuleEditor";
 import { WritingTools } from "./Writing";
 
 /** Edits whatever is selected. */
@@ -368,7 +369,7 @@ function EntityEditor({ kind, id }: { kind: WorldKind; id: string }) {
       {kind === "chapters" || kind === "quests" ? (
         <Scenes within={kind === "chapters" ? "chapter" : "quest"} id={id} />
       ) : null}
-      <Uses id={id} title="Used in" />
+      {kind !== "rules" && <Uses id={id} title="Used in" />}
     </div>
   );
 }
@@ -467,6 +468,8 @@ function Specifics({ kind, entity, onChange }: SpecificsProps): ReactNode {
         </Toggle>
       );
     }
+    case "rules":
+      return <RuleFields rule={entity as Rule} onChange={onChange} />;
   }
 }
 

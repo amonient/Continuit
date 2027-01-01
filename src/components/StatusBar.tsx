@@ -41,8 +41,8 @@ function AlertStatus() {
   const alerts = useAlerts((s) => s.alerts);
   const status = useAlerts((s) => s.status);
   const isProven = useAlerts(
-    ({ notProven: { softLocks, unreached, speakers } }) =>
-      !softLocks && unreached.length === 0 && speakers.length === 0,
+    ({ notProven: { softLocks, unreached, speakers, rules } }) =>
+      !softLocks && [unreached, speakers, rules].every((spots) => spots.length === 0),
   );
   const hasStart = useEditor(hasStartScene);
   const isOpen = useEditor((s) => s.selection?.kind === "alerts");

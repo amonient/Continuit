@@ -90,7 +90,7 @@ pub fn quest_effects(project: &Project, story: &Story, limits: Limits) -> Vec<Qu
         let slice = structure.slice(&asked, entrances.copied());
         let items = Items::new(&asked);
         let mut met = Met::new(&asked, &items);
-        let search = Search::run(&asked, &items, &slice, &limits, &mut budget, &mut met);
+        let search = Search::run(&asked, &items, &slice, &limits, &mut budget, &mut met, &[]);
         let is_complete = search.complete;
         let can_be_completed = met.quests_completed.contains(index);
 

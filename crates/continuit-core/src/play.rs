@@ -532,7 +532,7 @@ pub(crate) fn holds_or_none(condition: &Option<Cond>, state: &State) -> bool {
     condition.as_ref().is_none_or(|c| holds(c, state))
 }
 
-fn holds(condition: &Cond, state: &State) -> bool {
+pub(crate) fn holds(condition: &Cond, state: &State) -> bool {
     match condition {
         Cond::Never => false,
         Cond::Test(var, compare, value) => compare.holds(state.value(*var), *value),

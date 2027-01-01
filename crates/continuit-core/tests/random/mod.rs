@@ -23,6 +23,7 @@ pub fn project(world: Value, scenes: Value) -> Project {
         stats: from(list("stats")),
         areas: from(list("areas")),
         flags: from(list("flags")),
+        rules: from(list("rules")),
     };
     project.scenes = from(scenes);
     project
@@ -32,7 +33,7 @@ fn pick<'a>(rng: &mut Rng, from: &[&'a str]) -> &'a str {
     from[rng.usize(..from.len())]
 }
 
-fn condition(rng: &mut Rng, scenes: usize, depth: u8) -> Value {
+pub fn condition(rng: &mut Rng, scenes: usize, depth: u8) -> Value {
     if depth > 0 && rng.u8(..3) == 0 {
         let of: Vec<_> = (0..rng.u8(1..4))
             .map(|_| condition(rng, scenes, depth - 1))

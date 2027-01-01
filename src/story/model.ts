@@ -80,6 +80,7 @@ export interface World {
   stats: Score[];
   areas: Area[];
   flags: Flag[];
+  rules: Rule[];
 }
 
 interface Named {
@@ -120,6 +121,18 @@ export interface Score extends Named {
 export interface Area extends Named {
   unlocked: boolean;
 }
+
+/** Something the author wants to be true of the story, whichever way it goes. */
+export interface Rule extends Named {
+  must: Must;
+  /** At any time when it is left out. */
+  at?: RulePlace;
+  when: Condition;
+}
+
+export type Must = "never" | "always" | "possible";
+
+export type RulePlace = "anytime" | "endings" | { scene: string } | { ending: string };
 
 export interface Flag extends Named {
   start?: boolean;

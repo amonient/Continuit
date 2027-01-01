@@ -45,7 +45,10 @@ export interface EditorState {
   saved: Project | null;
   save: SaveState;
   selection: Selection | null;
-  /** What the map points out: the last thing chosen that is not a scene. */
+  /**
+   * What the map points out: the last thing chosen that is not a scene. No
+   * scene refers to a rule, so choosing one changes nothing.
+   */
   highlight: { kind: WorldKind; id: string } | null;
   /** Something just made, whose name should be ready to type over. */
   naming: string | null;
@@ -111,7 +114,9 @@ class Editor {
     this.#lastMerge = null;
     const id = selection && "id" in selection ? selection.id : null;
     let { highlight } = this.#state;
-    if (selection && "id" in selection && selection.kind !== "scenes") highlight = selection;
+    if (selection && "id" in selection && selection.kind !== "scenes" && selection.kind !== "rules") {
+      highlight = selection;
+    }
     this.#set({ ...this.#state, selection, highlight, naming: naming ? id : null });
   }
 

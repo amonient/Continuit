@@ -3,9 +3,9 @@
 import { share } from "../story/chance";
 import { kindNames, kindOf } from "../story/create";
 import { describe } from "../story/describe";
-import type { Block, Branch, ChoiceOption, Outcome, Project } from "../story/model";
+import type { Block, Branch, ChoiceOption, Outcome, Project, Rule } from "../story/model";
 import { inShort } from "../story/text";
-import type { After, Alert, RouteStep, Spot } from "./model";
+import type { After, Found as Alert, RouteStep, Spot } from "./model";
 
 interface Found {
   block?: Block;
@@ -39,6 +39,16 @@ function partName(project: Project, { block, option, branch, outcome }: Found): 
 /** Outcomes have no words of their own, so it is which one and how likely. */
 export function outcomeName(outcome: Outcome, outcomes: Outcome[]): string {
   return `Outcome ${outcomes.indexOf(outcome) + 1} (${share(outcome, outcomes)})`;
+}
+
+/** What a rule is about, such as “Mara dead at the end of “Dawn””. */
+function aboutRule({ when, at = "anytime" }: Rule, project: Project): string {
+  const what = describe(when, project);
+  if (at === "anytime") return what;
+  if (at === "endings") return `${what}, at an ending`;
+  return "scene" in at
+    ? `${what}, when ${sceneName(project, at.scene)} begins`
+    : `${what}, at the end of ${sceneName(project, at.ending)}`;
 }
 
 /** What is wrong, in a sentence. The place it is about is named elsewhere. */
@@ -83,6 +93,7 @@ export function explain({ place, problem }: Alert, project: Project): string {
     case "contradiction":
       if (part) return `${part} has a condition that can never be true.`;
       if (found.block) return "This has a condition that can never be true.";
+      if (place.kind === "rules") return "This condition can never be true, whatever happens in the story.";
       return "This can never open, because its condition can never be true.";
     case "neverExpires":
       return "This never closes, because that condition can never be true.";
@@ -120,6 +131,18 @@ export function explain({ place, problem }: Alert, project: Project): string {
       return place.kind === "quests"
         ? `No route completes this quest${yet}.`
         : `No route gets to this scene${yet}.`;
+    }
+    case "ruleBroken": {
+      const rule = project.world.rules.find((r) => r.id === place.id);
+      const about = rule ? aboutRule(rule, project) : "?";
+      if (rule?.must === "always") return `This is not so on every route: ${about}.`;
+      if (rule?.must === "never") return `This can happen: ${about}.`;
+      return `No route gets to this${problem.unfinished ? " yet" : ""}: ${about}.`;
+    }
+    case "ruleHolds": {
+      const rule = project.world.rules.find((r) => r.id === place.id);
+      if (rule?.must === "possible") return "This is possible.";
+      return "This holds. Every route that matters to it was tried.";
     }
   }
 }

@@ -1,0 +1,27 @@
+[
+  {
+    "id": "rul_dawn",
+    "name": "Dawn is for people who kept Ines safe",
+    "must": "always",
+    "at": {
+      "ending": "scn_dawn"
+    },
+    "when": {
+      "type": "npcStatus",
+      "npc": "npc_ines",
+      "is": "alive"
+    }
+  },
+  {
+    "id": "rul_letter",
+    "name": "The letter can still be there at the end",
+    "must": "possible",
+    "at": "endings",
+    "when": {
+      "type": "item",
+      "item": "itm_letter",
+      "compare": ">=",
+      "value": 1
+    }
+  }
+]

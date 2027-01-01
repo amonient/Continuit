@@ -12,6 +12,7 @@ const prefixes = {
   stats: "stt",
   areas: "are",
   flags: "flg",
+  rules: "rul",
   stages: "stg",
   blocks: "blk",
   options: "opt",
@@ -53,6 +54,7 @@ export const kindNames: Record<WorldKind | "scenes", string> = {
   stats: "stat",
   areas: "area",
   flags: "flag",
+  rules: "rule",
 };
 
 /** What an ID is for, from how it starts. */
@@ -70,6 +72,7 @@ const defaults: { [K in WorldKind]: Omit<World[K][number], "id" | "name"> } = {
   stats: { min: 0, start: 0, max: 10 },
   areas: { unlocked: true },
   flags: {},
+  rules: { must: "never", when: newCondition("flag") },
 };
 
 /** Adds something to the world and returns its ID. */

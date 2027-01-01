@@ -3,12 +3,12 @@ import { editor } from "../editor/editor";
 import * as platform from "../platform";
 import type { Replay } from "../simulator/model";
 import type { Project } from "../story/model";
-import type { Alert, NotProven, Route, Severity } from "./model";
+import type { Alert, Found, NotProven, Route, RuleResult, Severity } from "./model";
 import { stillThere } from "./words";
 
 /** The way to an alert, as shown on the map. */
 export interface Way {
-  alert: Alert;
+  alert: Found;
   /** `null` until the engine has answered. */
   route: Route | null;
 }
@@ -22,6 +22,8 @@ export interface AlertState {
    * object while its contents do, so that only what changed is drawn again.
    */
   byId: ReadonlyMap<string, readonly Alert[]>;
+  /** What became of each rule, by its ID. */
+  rules: ReadonlyMap<string, RuleResult>;
   notProven: NotProven;
   /** The IDs that `notProven` is about. */
   unproven: ReadonlySet<string>;
@@ -30,13 +32,14 @@ export interface AlertState {
   tried: number;
 }
 
-const proven: NotProven = { softLocks: false, unreached: [], speakers: [] };
+const proven: NotProven = { softLocks: false, unreached: [], speakers: [], rules: [] };
 const none: ReadonlySet<string> = new Set();
 
 const empty: AlertState = {
   status: "waiting",
   alerts: [],
   byId: new Map(),
+  rules: new Map(),
   notProven: proven,
   unproven: none,
   way: null,
@@ -85,8 +88,13 @@ export function marksOf(alerts: readonly Alert[] | undefined): Marks {
 }
 
 /** Tells alerts apart, and stays the same when the checks run again. */
-export function keyOf({ place, problem }: Alert): string {
+export function keyOf({ place, problem }: Found): string {
   return JSON.stringify([place, problem]);
+}
+
+/** Shows a rule that holds as if it were an alert, for the way there. */
+export function asFound({ rule, route }: RuleResult): Found {
+  return { place: { kind: "rules", id: rule }, severity: "fine", problem: { type: "ruleHolds" }, route };
 }
 
 // ---- Checking ----
@@ -111,7 +119,11 @@ let session = 0;
 
 /** What each check said last. The routes can be a draft behind. */
 let instant: readonly Alert[] = [];
-let tried: { number: number; alerts: readonly Alert[] } = { number: 0, alerts: [] };
+let tried: { number: number; alerts: readonly Alert[]; rules: readonly RuleResult[] } = {
+  number: 0,
+  alerts: [],
+  rules: [],
+};
 let trying = 0;
 
 /**
@@ -169,7 +181,7 @@ function forget() {
   clearTimeout(timer);
   waitingSince = 0;
   instant = [];
-  tried = { number: 0, alerts: [] };
+  tried = { number: 0, alerts: [], rules: [] };
   trying = 0;
   set(empty);
 }
@@ -224,10 +236,11 @@ async function tryRoutes(number: number) {
   try {
     const result = await platform.checkRoutes(number);
     if (!result || !isCurrent()) return;
-    tried = { number, alerts: result.alerts };
-    const { notProven } = result;
+    const { notProven, ...found } = result;
+    tried = { number, ...found };
+    const rules = new Map(found.rules.map((result) => [result.rule, result]));
     const unproven = [...notProven.unreached, ...notProven.speakers].map((spot) => spot.id);
-    set({ status: "checked", tried: number, notProven, unproven: unproven.length ? new Set(unproven) : none });
+    set({ status: "checked", tried: number, rules, notProven, unproven: unproven.length ? new Set(unproven) : none });
     combine();
     refreshWay();
   } catch {
@@ -261,7 +274,7 @@ function combine() {
 // ---- The way to an alert ----
 
 /** Shows on the map how play gets to an alert, if it has a way there. */
-export function showWay(alert: Alert) {
+export function showWay(alert: Found) {
   if (alert.route === null) return hideWay();
   set({ way: { alert, route: null } });
   void fetchWay(alert);
@@ -271,7 +284,7 @@ export function hideWay() {
   if (state.way) set({ way: null });
 }
 
-async function fetchWay(alert: Alert) {
+async function fetchWay(alert: Found) {
   const { number } = tried;
   const route = await platform.alertRoute(number, alert.route!).catch(() => null);
   // Another alert may have been chosen meanwhile, or the story changed.
@@ -279,7 +292,7 @@ async function fetchWay(alert: Alert) {
 }
 
 /** How to play to an alert, unless the story has changed since. */
-export async function replayOf(alert: Alert): Promise<Replay | null> {
+export async function replayOf(alert: Found): Promise<Replay | null> {
   if (alert.route === null) return null;
   return platform.alertReplay(tried.number, alert.route).catch(() => null);
 }
@@ -289,8 +302,9 @@ function refreshWay() {
   const { way } = state;
   if (!way) return;
   const key = keyOf(way.alert);
-  const now = tried.alerts.find((alert) => keyOf(alert) === key);
-  if (!now) return hideWay();
+  const holding = tried.rules.filter(({ verdict }) => verdict === "holds").map(asFound);
+  const now = [...tried.alerts, ...holding].find((found) => keyOf(found) === key);
+  if (!now || now.route === null) return hideWay();
   // The old way stays on show until the new one is here.
   set({ way: { alert: now, route: way.route } });
   void fetchWay(now);

@@ -5,6 +5,7 @@
 
 use crate::id::{Language, SceneId};
 use crate::model::*;
+use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::io;
@@ -30,6 +31,7 @@ struct Bundle {
     player_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     language: Option<Language>,
+    #[serde(serialize_with = "without_rules")]
     world: World,
     /// A list, because players show open scenes in this order, and JSON objects
     /// have none.
@@ -37,6 +39,18 @@ struct Bundle {
     /// Each text by its key, for each language besides the story's own.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     translations: BTreeMap<Language, BTreeMap<String, String>>,
+}
+
+/// A game has no use for the author's rules.
+fn without_rules<S: serde::Serializer>(world: &World, to: S) -> Result<S::Ok, S::Error> {
+    macro_rules! write {
+        ($($field:ident),*) => {{
+            let mut out = to.serialize_struct("World", 8)?;
+            $(out.serialize_field(stringify!($field), &world.$field)?;)*
+            out.end()
+        }};
+    }
+    write!(chapters, quests, npcs, items, factions, stats, areas, flags)
 }
 
 #[derive(Serialize, Deserialize)]

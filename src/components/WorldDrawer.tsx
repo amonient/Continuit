@@ -32,6 +32,7 @@ const plainSections: [WorldKind, string][] = [
   ["stats", "Stats"],
   ["areas", "Areas"],
   ["flags", "Global flags"],
+  ["rules", "Rules"],
 ];
 
 /** Lists everything in the project. Choosing something opens it for editing. */

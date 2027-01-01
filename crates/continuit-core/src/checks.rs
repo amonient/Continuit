@@ -280,10 +280,20 @@ impl Checker<'_> {
                 }
             }
         }
+        for rule in story.rules.iter().flatten() {
+            // Such a rule would hold, or not, whatever the story does.
+            if rule.must != Must::Always {
+                let place = Place::Rule(rule.id.clone());
+                check(place, Some(&rule.when), AlertKind::Contradiction);
+            }
+        }
     }
 }
 
 fn visit_conditions(story: &Story, visit: &mut impl FnMut(&Cond)) {
+    for rule in story.rules.iter().flatten() {
+        visit(&rule.when);
+    }
     for quest in &story.quests {
         quest.when.iter().for_each(&mut *visit);
     }

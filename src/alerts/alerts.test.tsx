@@ -96,7 +96,7 @@ describe("Alerts", () => {
   });
 
   it("says when something is not proven", async () => {
-    desktop.tried.notProven = { softLocks: true, unreached: [scene("scn_dawn")], speakers: [] };
+    desktop.tried.notProven = { softLocks: true, unreached: [scene("scn_dawn")], speakers: [], rules: [] };
     show(linear);
     await userEvent.click(await status().findByRole("button", { name: "Not proven" }));
     const section = within(inspector().getByRole("region", { name: "Not proven" }));

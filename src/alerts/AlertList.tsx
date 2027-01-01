@@ -4,7 +4,7 @@ import { playAlert } from "../simulator/simulator";
 import type { Project } from "../story/model";
 import { AlertIcon } from "./AlertIcon";
 import { hideWay, keyOf, showWay, useAlerts, type Way } from "./alerts";
-import type { Alert, Severity, Spot } from "./model";
+import type { Alert, Found, Spot } from "./model";
 import { explain, explainAfter, explainStep, placeName } from "./words";
 
 /** The alerts about one scene, or one thing in the world. */
@@ -28,12 +28,13 @@ export function AlertsHere({ id }: { id: string }) {
   );
 }
 
-const tints: Record<Severity, string> = {
+export const tints: Record<Found["severity"], string> = {
+  fine: "border-line",
   broken: "border-broken/40 bg-broken-tint",
   warning: "border-warning/40 bg-warning-tint",
 };
 
-function AlertCard({ alert }: { alert: Alert }) {
+export function AlertCard({ alert }: { alert: Found }) {
   const text = useProject((p) => explain(alert, p));
   const way = useAlerts((s) => (s.way && keyOf(s.way.alert) === keyOf(alert) ? s.way : null));
   const { block } = alert.place;
@@ -42,7 +43,7 @@ function AlertCard({ alert }: { alert: Alert }) {
       <div className="flex gap-2">
         <AlertIcon
           kind={alert.severity}
-          label={alert.severity === "broken" ? "Broken" : "Worth a look"}
+          label={{ broken: "Broken", warning: "Worth a look", fine: "Holds" }[alert.severity]}
           className="mt-[3px] size-4"
         />
         <p className="min-w-0 flex-1 select-text wrap-anywhere">{text}</p>
@@ -145,8 +146,8 @@ export function AllAlerts() {
   const hasStart = useEditor(hasStartScene);
   const broken = alerts.filter((a) => a.severity === "broken");
   const warnings = alerts.filter((a) => a.severity === "warning");
-  const { softLocks, unreached, speakers } = notProven;
-  const isUnproven = softLocks || unreached.length > 0 || speakers.length > 0;
+  const { softLocks, unreached, speakers, rules } = notProven;
+  const isUnproven = softLocks || [unreached, speakers, rules].some((spots) => spots.length > 0);
   return (
     <div className="space-y-5">
       <h2 className="text-xl font-semibold">Alerts</h2>
@@ -172,6 +173,7 @@ export function AllAlerts() {
               {softLocks && <p className="mt-2">There may be more dead ends than the ones listed.</p>}
               <Spots title="Not reached so far" spots={unreached} />
               <Spots title="Speakers who may not be there" spots={speakers} />
+              <Spots title="Rules that may be broken" spots={rules} />
             </>
           ) : (
             <p className="text-muted">Nothing can be tried until there is a start scene.</p>

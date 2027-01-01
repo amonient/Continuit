@@ -4,7 +4,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { documentDir } from "@tauri-apps/api/path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import type { Alert, NotProven, Route } from "./alerts/model";
+import type { Alert, NotProven, Route, RuleResult } from "./alerts/model";
 import type { Failure } from "./editor/editor";
 import { pack } from "./pack";
 import type { Played, Playthrough, Replay } from "./simulator/model";
@@ -148,7 +148,7 @@ export function checkStory(project: Project): Promise<{ number: number; alerts: 
 /** Tries every route through a draft. Gives `null` once there is a newer one. */
 export function checkRoutes(
   number: number,
-): Promise<{ alerts: Alert[]; notProven: NotProven } | null> {
+): Promise<{ alerts: Alert[]; rules: RuleResult[]; notProven: NotProven } | null> {
   return invoke("check_routes", { number });
 }
 

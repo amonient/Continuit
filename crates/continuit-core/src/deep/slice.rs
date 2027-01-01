@@ -107,6 +107,13 @@ pub(super) struct Field {
     pub mask: u64,
 }
 
+/// What a search looks at besides what the story itself does.
+pub(super) struct Extra {
+    pub vars: Vec<Var>,
+    /// The scenes it is looked at in, or everywhere when this is `None`.
+    pub scenes: Option<Vec<usize>>,
+}
+
 impl Structure {
     /// `start` is the scene a new game opens with.
     pub fn new(story: &Story, start: usize) -> Self {
@@ -204,6 +211,16 @@ impl Structure {
     /// The given groups, the opening, what they visit, and everything that can
     /// affect them. The groups must be enterable.
     pub fn slice(&self, story: &Story, groups: impl IntoIterator<Item = usize>) -> Slice {
+        self.slice_for(story, groups, &[])
+    }
+
+    /// The same, for a search that looks at more.
+    pub fn slice_for(
+        &self,
+        story: &Story,
+        groups: impl IntoIterator<Item = usize>,
+        extras: &[&Extra],
+    ) -> Slice {
         let mut included = BitSet::new(self.groups.len());
         let mut read = BitSet::new(story.variables.len());
         let mut waiting = Vec::new();
@@ -217,11 +234,8 @@ impl Structure {
         for group in groups.into_iter().chain([self.group_of[self.start]]) {
             include(group, &mut waiting);
         }
-        while let Some(group) = waiting.pop() {
-            let scenes = self.groups[group].scenes.iter().map(|&s| &self.scenes[s]);
-            let mut vars: Vec<Var> = scenes
-                .flat_map(|s| s.reads.iter().chain(&s.gate).copied())
-                .collect();
+        let mut vars: Vec<Var> = extras.iter().flat_map(|e| &e.vars).copied().collect();
+        loop {
             while let Some(var) = vars.pop() {
                 if read.insert(var) {
                     vars.extend(&self.depends_on[var]);
@@ -229,6 +243,13 @@ impl Structure {
                         include(group, &mut waiting);
                     }
                 }
+            }
+            let Some(group) = waiting.pop() else {
+                break;
+            };
+            for &scene in &self.groups[group].scenes {
+                let facts = &self.scenes[scene];
+                vars.extend(facts.reads.iter().chain(&facts.gate));
             }
         }
 
@@ -259,7 +280,7 @@ impl Structure {
             .copied()
             .filter(|&s| story.scenes[s].open.is_some())
             .collect();
-        let (live_in, live_roaming) = self.live(story, &scenes, &open, &fields);
+        let (live_in, live_roaming) = self.live(story, &scenes, &open, &fields, extras);
         Slice {
             groups: included,
             open,
@@ -279,6 +300,7 @@ impl Structure {
         scenes: &[usize],
         open: &[usize],
         fields: &[Field],
+        extras: &[&Extra],
     ) -> (Vec<BitSet>, BitSet) {
         let mut field_of = vec![usize::MAX; story.variables.len()];
         for (i, field) in fields.iter().enumerate() {
@@ -303,6 +325,12 @@ impl Structure {
         for &scene in scenes {
             let facts = &self.scenes[scene];
             live[scene] = with_dependencies(&facts.reads);
+            for extra in extras {
+                let scenes = extra.scenes.as_ref();
+                if scenes.is_none_or(|scenes| scenes.contains(&scene)) {
+                    live[scene].add_all(&with_dependencies(&extra.vars));
+                }
+            }
             for &to in facts.links.iter().chain(&facts.visits) {
                 led_from[to].push(scene);
             }
@@ -311,6 +339,9 @@ impl Structure {
             }
         }
         live[roaming] = BitSet::new(fields.len());
+        for extra in extras.iter().filter(|e| e.scenes.is_none()) {
+            live[roaming].add_all(&with_dependencies(&extra.vars));
+        }
         for &scene in open {
             live[roaming].add_all(&with_dependencies(&self.scenes[scene].gate));
             led_from[scene].push(roaming);

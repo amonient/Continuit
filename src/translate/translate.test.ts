@@ -51,12 +51,12 @@ const say = (id: string, text: string): Block => ({ type: "dialogue", id, speake
 /** A story with one scene, some gold and some luck. */
 function story(blocks: Block[], change: Partial<Project> = {}): Project {
   const world = {
-    chapters: [], quests: [], npcs: [], factions: [], areas: [], flags: [],
+    chapters: [], quests: [], npcs: [], factions: [], areas: [], flags: [], rules: [],
     items: [{ id: "itm_gold", name: "Gold", max: 9 }],
     stats: [{ id: "stt_luck", name: "Luck", min: 0, start: 0, max: 9 }],
   };
   return {
-    settings: { format: 5, name: "Mill" },
+    settings: { format: 6, name: "Mill" },
     world,
     scenes: { scn_a: { name: "Yard", blocks } },
     layout: { scenes: {} },

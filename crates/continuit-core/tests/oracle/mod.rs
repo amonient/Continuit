@@ -7,7 +7,7 @@ use continuit_core::deep::{self, FindingKind, Limits, NotProven};
 use continuit_core::id::{QuestId, SceneId};
 use continuit_core::model::*;
 use continuit_core::play::{Action, Moment, SpeakerProblem, State, Stuck};
-use continuit_core::story::{Story, Subject, quest_status_value};
+use continuit_core::story::{Story, Subject, npc_status_value, quest_status_value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Stories with more situations than this are too slow to play in full.
@@ -111,6 +111,143 @@ pub fn endings(project: &Project) -> Option<(BTreeMap<(QuestId, SceneId), Comes>
         }
     }
     Some((found, completable))
+}
+
+/// What looking for a rule's condition comes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Looked {
+    /// The fewest decisions after which it holds where the rule looks.
+    pub holds: Option<usize>,
+    /// The same, for when it does not.
+    pub fails: Option<usize>,
+}
+
+/// Returns `None` for a story that is too big.
+pub fn look_for(project: &Project, rule: &Rule) -> Option<Looked> {
+    let not = Condition::Not {
+        of: Box::new(rule.when.clone()),
+    };
+    if let RulePlace::Scene(scene) = &rule.at {
+        return Some(Looked {
+            holds: beginning(project, scene, &rule.when)?,
+            fails: beginning(project, scene, &not)?,
+        });
+    }
+    let story = Story::new(project);
+    let all = play_everything(project, &story)?;
+    let fewest = |when: &Condition| {
+        let there = (0..all.states.len()).filter(|&i| match (&rule.at, &all.moments[i]) {
+            (RulePlace::Anytime, _) | (RulePlace::Endings, Moment::Ended { .. }) => true,
+            (RulePlace::Ending(wanted), Moment::Ended { scene }) => {
+                story.scene_id(*scene) == wanted
+            }
+            _ => false,
+        });
+        let found = there.filter(|&i| is_true(project, &story, &all.states[i], when));
+        found.map(|i| all.decisions[i]).min()
+    };
+    Some(Looked {
+        holds: fewest(&rule.when),
+        fails: fewest(&not),
+    })
+}
+
+/// The fewest decisions after which a scene begins with a condition holding.
+/// Found by putting a way to an ending of its own before everything else in it.
+fn beginning(project: &Project, scene: &SceneId, when: &Condition) -> Option<Option<usize>> {
+    let mut project = project.clone();
+    let probe: SceneId = "scn_probe".parse().unwrap();
+    let mut ending = Scene::new("Probe");
+    ending.next = Next::Ending;
+    project.scenes.insert(probe.clone(), ending);
+    let check = Block::Check {
+        id: "blk_probe".parse().unwrap(),
+        branches: vec![Branch {
+            id: "brn_probe".parse().unwrap(),
+            when: when.clone(),
+            to: Destination::Scene(probe.clone()),
+        }],
+        otherwise: Destination::Continue,
+    };
+    let blocks = &mut project.scenes.get_mut(scene).unwrap().blocks;
+    blocks.insert(0, check);
+    let story = Story::new(&project);
+    let all = play_everything(&project, &story)?;
+    let there = (0..all.states.len()).filter(
+        |&i| matches!(all.moments[i], Moment::Ended { scene } if *story.scene_id(scene) == probe),
+    );
+    Some(there.map(|i| all.decisions[i]).min())
+}
+
+/// Works out a condition from the values in a state.
+pub fn is_true(project: &Project, story: &Story, state: &State, when: &Condition) -> bool {
+    let value = |subject| state.value(story.variable(&subject).unwrap());
+    let compare = |actual: i32, compare: &Compare, wanted: i32| match compare {
+        Compare::Equal => actual == wanted,
+        Compare::NotEqual => actual != wanted,
+        Compare::Less => actual < wanted,
+        Compare::AtMost => actual <= wanted,
+        Compare::Greater => actual > wanted,
+        Compare::AtLeast => actual >= wanted,
+    };
+    let count = |of: &[Condition]| {
+        let true_ones = of.iter().filter(|c| is_true(project, story, state, c));
+        true_ones.count()
+    };
+    match when {
+        Condition::All { of } => count(of) == of.len(),
+        Condition::Any { of } => count(of) > 0,
+        Condition::AtLeast { count: n, of } => count(of) >= *n as usize,
+        Condition::Not { of } => !is_true(project, story, state, of),
+        Condition::Flag { flag, is } => value(Subject::Flag(flag.clone())) == i32::from(*is),
+        Condition::Item {
+            item,
+            compare: c,
+            value: v,
+        } => compare(value(Subject::Item(item.clone())), c, *v as i32),
+        Condition::Stat {
+            stat,
+            compare: c,
+            value: v,
+        } => compare(value(Subject::Stat(stat.clone())), c, *v),
+        Condition::Faction {
+            faction,
+            compare: c,
+            value: v,
+        } => compare(value(Subject::Faction(faction.clone())), c, *v),
+        Condition::NpcStatus { npc, is } => {
+            value(Subject::NpcStatus(npc.clone())) == npc_status_value(*is)
+        }
+        Condition::NpcIn { npc, area } => {
+            let index = project.world.areas.iter().position(|a| a.id == *area);
+            value(Subject::NpcArea(npc.clone())) == index.unwrap() as i32
+        }
+        Condition::AreaUnlocked { area, is } => {
+            value(Subject::AreaUnlocked(area.clone())) == i32::from(*is)
+        }
+        Condition::QuestStatus { quest, is } => {
+            value(Subject::QuestStatus(quest.clone())) == quest_status_value(*is)
+        }
+        Condition::QuestStage {
+            quest,
+            compare: c,
+            stage,
+        } => {
+            let source = project.world.quests.iter().find(|q| q.id == *quest);
+            let stages = &source.unwrap().stages;
+            let index = stages.iter().position(|s| s.id == *stage).unwrap();
+            let active = quest_status_value(QuestStatus::Active);
+            value(Subject::QuestStatus(quest.clone())) == active
+                && compare(value(Subject::QuestStage(quest.clone())), c, index as i32)
+        }
+        Condition::Day {
+            compare: c,
+            value: v,
+        } => compare(value(Subject::Day), c, *v as i32),
+        Condition::ScenePlayed { scene, is } => {
+            value(Subject::ScenePlayed(scene.clone())) == i32::from(*is)
+        }
+    }
 }
 
 /// Whether any ending can be reached from here.

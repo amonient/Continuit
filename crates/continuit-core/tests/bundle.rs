@@ -475,3 +475,15 @@ fn write_walks() {
         save(&format!("random-{index}.json"), &walks);
     }
 }
+
+#[test]
+fn the_authors_rules_stay_behind() {
+    let (_, project) = projects()
+        .into_iter()
+        .find(|(name, _)| name == "every-feature")
+        .unwrap();
+    assert!(!project.world.rules.is_empty());
+    let text = bundle::render(&project);
+    assert!(!text.contains("rules") && !text.contains("rul_"));
+    assert_eq!(bundle::read(text.as_bytes()).unwrap().world.rules, []);
+}

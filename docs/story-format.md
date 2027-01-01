@@ -1,4 +1,4 @@
-# Story format, version 5
+# Story format, version 6
 
 A project is a folder of JSON files. The exact definition is
 [`model.rs`](../crates/continuit-core/src/model.rs), and
@@ -10,7 +10,7 @@ my-story/
   continuit.json        name, format version, language, start scene, last day, look of the web page
   layout.json           where scenes sit on the map
   scenes/scn_*.json     one file per scene
-  world/*.json          chapters, quests, npcs, items, factions, stats, areas, flags
+  world/*.json          chapters, quests, npcs, items, factions, stats, areas, flags, rules
   translations/*.json   one file per language
   reader-notes.json     what readers of the web page said
   pictures/*            what the web page shows
@@ -35,7 +35,7 @@ one file. IDs are permanent and unique across the project.
 | `chp_` | chapter | `are_` | area |
 | `qst_` | quest | `flg_` | flag |
 | `stg_` | quest stage | `out_` | outcome of chance |
-| `not_` | note from a reader | | |
+| `not_` | note from a reader | `rul_` | rule |
 
 After the prefix come lowercase letters, digits, `_` or `-`. A scene's ID is its
 file name. To duplicate a scene by hand, give the copy new block, option,
@@ -186,6 +186,26 @@ Required, "any two of" and optional missions are all conditions:
 - Any two of three: the same, inside `atLeast` with `"count": 2`.
 - Optional: test it on a line, option or check inside the scene instead.
 
+## Rules
+
+What the author wants to be true of the story, whichever way it goes. Rules change nothing in play, and
+are left out of a [story bundle](story-bundle.md).
+
+```json
+{
+  "id": "rul_dawn",
+  "name": "Dawn is for people who kept Ines safe",
+  "must": "always",
+  "at": { "ending": "scn_dawn" },
+  "when": { "type": "npcStatus", "npc": "npc_ines", "is": "alive" }
+}
+```
+
+- `must` is `never` (no route may make `when` hold), `always` (it holds on every route) or `possible`
+  (at least one route makes it hold).
+- `at` is where it counts: `"anytime"`, `{ "scene": "scn_x" }` (each time that scene begins),
+  `"endings"` or `{ "ending": "scn_x" }`. Leaving it out means at any time.
+
 ## Effects
 
 `setFlag`, `giveItem`, `takeItem`, `adjustStat`, `adjustFaction`, `moveNpc`,
@@ -208,8 +228,8 @@ the version, then one with the whole project. Any of them can be deleted, and Gi
 
 ## Versions
 
-Version 5 added [notes from readers](#notes-from-readers), and
+Version 6 added [rules](#rules). Version 5 added [notes from readers](#notes-from-readers), and
 [`music` and `sound`](#pictures-and-the-web-page). Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
-older versions, and saves them as version 5 at the first change. A star or brace in a story of
+older versions, and saves them as version 6 at the first change. A star or brace in a story of
 version 1 now means what it does here.

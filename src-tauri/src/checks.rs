@@ -9,7 +9,7 @@ use crate::packed::unpack;
 use continuit_core::deep::{self, Limits, QuestEffect};
 use continuit_core::model::Project;
 use continuit_core::numbers::{self, Numbers};
-use continuit_core::report::{self, Alert, NotProven, Replay, Route, Routes};
+use continuit_core::report::{self, Alert, NotProven, Replay, Route, Routes, RuleResult};
 use continuit_core::simulator::{self, Played, Playthrough};
 use continuit_core::story::Story;
 use serde::{Deserialize, Serialize};
@@ -59,6 +59,7 @@ pub struct Instant {
 #[serde(rename_all = "camelCase")]
 pub struct Tried {
     alerts: Vec<Alert>,
+    rules: Vec<RuleResult>,
     not_proven: NotProven,
 }
 
@@ -162,6 +163,7 @@ impl Checks {
         }
         let tried = Tried {
             alerts: routes.alerts.clone(),
+            rules: routes.rules.clone(),
             not_proven: routes.not_proven.clone(),
         };
         latest.finished = Some(Arc::new(Finished { draft, routes }));

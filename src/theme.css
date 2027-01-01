@@ -126,6 +126,11 @@
     --xy-edge-stroke-width: 3.5;
   }
 
+  /* How something that must be possible can come about. */
+  .react-flow__edge.glow.fine {
+    --xy-edge-stroke: var(--color-story);
+  }
+
   [data-far] .react-flow__edge.glow {
     --xy-edge-stroke-width: 7;
   }
@@ -177,6 +182,10 @@
 
   .react-flow__node.glow.warning {
     --glow: var(--color-warning);
+  }
+
+  .react-flow__node.glow.fine {
+    --glow: var(--color-story);
   }
 
   .react-flow__node.glow::before {

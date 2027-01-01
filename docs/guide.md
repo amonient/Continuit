@@ -11,6 +11,7 @@ would get stuck, or meet someone who should not be there.
 - [The map](#the-map)
 - [Quest lanes](#quest-lanes)
 - [Alerts](#alerts)
+- [Rules of your own](#rules-of-your-own)
 - [The simulator](#the-simulator)
 - [Story in numbers](#story-in-numbers)
 - [Share as a web page](#share-as-a-web-page)
@@ -305,6 +306,32 @@ bottom of the window for the whole list.
 Click an alert to open what it is about. If there is a way to run into it, the
 shortest one glows on the map and is listed step by step. It goes away once the
 fault is fixed. A dashed line is a walk through free roam.
+
+## Rules of your own
+
+The alerts find what is wrong in any story. Only you know what has to be true in yours: that nobody gets
+the happy ending after betraying Mara, or that it can be finished without a single coin. Write that down
+as a rule, and Continuit tries every route to see whether it holds, after every change.
+
+Open **Rules** at the bottom of the list on the left, and press **New rule**. Then say:
+
+- **This**: whether it must never happen, must always be true, or must be possible
+- **Where it counts**: at any time, when a scene begins, at every ending, or at one of them
+- what it is about, with the same conditions as everywhere else
+
+| You want | This | Where it counts | Condition |
+| --- | --- | --- | --- |
+| No happy ending for traitors | must never happen | at one ending: Dawn | the flag Betrayed Mara is on |
+| Nobody gets into the vault without the key | must always be true | when a scene begins: The vault | Key, at least 1 |
+| You can win without money | must be possible | at one ending: Dawn | Coins is 0 |
+| The two brothers are never both dead | must never happen | at any time | All of these: both are dead |
+
+- If a rule is broken, it gets an alert like any other, with the shortest way to where it goes wrong.
+- If something must be possible and is, **Show the way there** shows how.
+- **Not proven** means that there are too many routes to try them all.
+- At any time means whenever the player is reading, choosing or walking around, and at the end.
+
+Rules are only for you. Players never notice them, and they are left out when you export.
 
 ## The simulator
 

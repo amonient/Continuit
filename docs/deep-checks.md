@@ -32,6 +32,20 @@ Quests that make no difference are left out, as are endings that no route gets
 to, which have an alert of their own. The code is in
 [`endings`](../crates/continuit-core/src/deep/endings.rs).
 
+## The author's own rules
+
+Each [rule](story-format.md#rules) is settled by a search of the scenes that lead to where it counts
+and whatever can change what it asks about. Rules that need the same part of the story share a search. So a rule about one quest can be proven in a story that is
+too large to prove as a whole. The code is in
+[`rules`](../crates/continuit-core/src/deep/rules.rs).
+
+- At any time means whenever play waits for the player, or has ended. What is only so between two blocks
+  that run by themselves does not count.
+- When a scene begins means before anything in it has happened.
+- A rule about a place that play never gets to has nothing to hold for, and the answer says so.
+- The search ends as soon as it has the shortest way to what it looks for.
+- A rule that refers to something missing is not tried, because half of it would mean something else.
+
 ## Unfinished stories
 
 A link that has not been decided yet may still lead to an ending, so nothing is
@@ -66,6 +80,7 @@ on the samples and on random stories. To try many more random stories:
 ```
 STORIES=60000 cargo test --release -p continuit-core --test deep random_stories
 STORIES=60000 cargo test --release -p continuit-core --test endings random_stories
+STORIES=60000 cargo test --release -p continuit-core --test rules random_rules
 ```
 
 ## What is hard to prove

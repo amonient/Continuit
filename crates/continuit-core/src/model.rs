@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 /// The format version this build reads and writes.
-pub const FORMAT_VERSION: u32 = 5;
+pub const FORMAT_VERSION: u32 = 6;
 
 /// The whole project in one piece is how the app and its interface exchange it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -204,6 +204,7 @@ pub struct World {
     pub stats: Vec<Stat>,
     pub areas: Vec<Area>,
     pub flags: Vec<Flag>,
+    pub rules: Vec<Rule>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -318,6 +319,47 @@ pub struct Flag {
     pub notes: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub start: bool,
+}
+
+/// Something the author wants to be true of the story, whichever way it goes.
+/// It changes nothing in play: the checks say whether it holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Rule {
+    pub id: RuleId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    pub must: Must,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub at: RulePlace,
+    pub when: Condition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Must {
+    /// No route may make the condition hold.
+    Never,
+    /// The condition holds on every route.
+    Always,
+    /// Some route makes the condition hold.
+    Possible,
+}
+
+/// When a rule looks at the story.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RulePlace {
+    /// Whenever play waits for the player.
+    #[default]
+    Anytime,
+    /// Each time this scene begins, before anything in it has happened.
+    Scene(SceneId),
+    /// When the story has ended, in whichever scene.
+    Endings,
+    /// When the story has ended in this scene.
+    Ending(SceneId),
 }
 
 /// A window of time described by conditions.

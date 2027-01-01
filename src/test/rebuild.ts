@@ -361,6 +361,7 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
   await make("Factions", "faction", world.factions);
   await make("Stats", "stat", world.stats);
   await make("Global flags", "flag", world.flags);
+  await make("Rules", "rule", world.rules);
 
   // A new project comes with one scene, which serves as the start.
   const start = scenes[settings.start!]!;
@@ -432,6 +433,20 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     else if (scene.music) await sound(inspector(), "Music", scene.music.file);
     for (const each of scene.blocks) await block(each);
     await link(inspector(), "After the last block", scene.next);
+  }
+
+  // Last, because the scenes that end the story have to be known.
+  for (const { name, must, at = "anytime", when } of world.rules) {
+    await go("rules", name);
+    await type(inspector().getByLabelText("This"), must);
+    const counts = typeof at === "string" ? at : "scene" in at ? "scene" : "ending";
+    await type(inspector().getByLabelText("Where it counts"), counts);
+    if (typeof at === "object") {
+      if ("scene" in at) await pick(inspector(), "Scene", nameOf(at.scene));
+      else await pick(inspector(), "Ending", nameOf(at.ending));
+    }
+    const legend = { never: "What must never happen", always: "What must always be true", possible: "What must be possible" };
+    await condition(underLegend(inspector(), legend[must]), when);
   }
 }
 

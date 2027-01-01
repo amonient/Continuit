@@ -116,6 +116,7 @@ ids! {
     StatId = "stt_";
     AreaId = "are_";
     FlagId = "flg_";
+    RuleId = "rul_";
     /// What a reader wrote about the story.
     NoteId = "not_";
 }

@@ -265,6 +265,11 @@ fn alerts_open_in_the_simulator_at_the_point_of_failure() {
                         other => panic!("{name}: {other:?}"),
                     },
                     Problem::NeverEnds => assert!(moves.is_empty(), "{name}"),
+                    // The rules of the samples are about endings.
+                    Problem::RuleBroken { .. } => {
+                        assert!(matches!(there.now, Now::Ended { .. }), "{name}");
+                        assert!(rest.is_empty(), "{name}");
+                    }
                     other => panic!("{name}: {other:?} should have no way there"),
                 }
                 if !rest.is_empty() {

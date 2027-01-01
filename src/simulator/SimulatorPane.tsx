@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertIcon } from "../alerts/AlertIcon";
+import { tints } from "../alerts/AlertList";
 import { explain, outcomeName } from "../alerts/words";
 import { Button, IconButton, PrimaryButton } from "../components/fields";
 import { Picker } from "../components/Picker";
@@ -114,10 +115,7 @@ function LoadedFrom() {
   const text = useProject((p) => loaded && explain(loaded.alert, p));
   if (!loaded) return null;
   const { alert, rest } = loaded;
-  const tint =
-    alert.severity === "broken"
-      ? "border-broken/40 bg-broken-tint"
-      : "border-warning/40 bg-warning-tint";
+  const tint = tints[alert.severity];
   return (
     <div role="note" aria-label="Loaded from an alert" className={`mt-3 flex gap-2 rounded-[3px] border py-2 pl-2.5 ${tint}`}>
       <AlertIcon kind={alert.severity} className="mt-[3px] size-4" />

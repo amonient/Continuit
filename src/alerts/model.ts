@@ -11,6 +11,17 @@ export interface Alert {
 
 export type Severity = "broken" | "warning";
 
+/** What became of one of the author's rules. */
+export interface RuleResult {
+  rule: string;
+  verdict: "holds" | "broken" | "neverThere" | "notProven";
+  /** How it is broken, or how something that must be possible can come about. */
+  route: number | null;
+}
+
+/** An alert, or a rule that holds, which is shown in the same way. */
+export type Found = Alert | (Omit<Alert, "severity" | "problem"> & { severity: "fine"; problem: { type: "ruleHolds" } });
+
 export type Problem =
   | { type: "missing"; id: string }
   | { type: "notChosen" }
@@ -26,7 +37,8 @@ export type Problem =
   | { type: "softLock" }
   | { type: "neverEnds" }
   | { type: "ghostSpeaker"; because: "dead" | "missing" | "elsewhere" }
-  | { type: "unreachable"; unfinished: boolean };
+  | { type: "unreachable"; unfinished: boolean }
+  | { type: "ruleBroken"; unfinished: boolean };
 
 export interface Spot {
   kind: "project" | "scenes" | WorldKind;
@@ -41,6 +53,7 @@ export interface NotProven {
   softLocks: boolean;
   unreached: Spot[];
   speakers: Spot[];
+  rules: Spot[];
 }
 
 export interface Route {

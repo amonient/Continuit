@@ -71,6 +71,7 @@ pub enum Place {
     Stat(StatId),
     Area(AreaId),
     Flag(FlagId),
+    Rule(RuleId),
     Scene(SceneId),
     Block(SceneId, BlockId),
     Option(SceneId, BlockId, OptionId),
@@ -90,6 +91,7 @@ impl Place {
             Self::Stat(id) => id.as_str(),
             Self::Area(id) => id.as_str(),
             Self::Flag(id) => id.as_str(),
+            Self::Rule(id) => id.as_str(),
             Self::Scene(id) => id.as_str(),
             Self::Block(_, id) => id.as_str(),
             Self::Option(_, _, id) => id.as_str(),
@@ -242,12 +244,31 @@ pub(crate) struct Expiry {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) struct CompiledRule {
+    pub id: RuleId,
+    pub must: Must,
+    pub at: Where,
+    pub when: Cond,
+}
+
+/// Where a rule looks. An ending can be any of them.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Where {
+    Anytime,
+    Scene(usize),
+    Ending(Option<usize>),
+}
+
+#[derive(Debug, Clone)]
 pub struct Story {
     pub(crate) variables: Vec<Variable>,
     pub(crate) scene_ids: Vec<SceneId>,
     pub(crate) scenes: Vec<CompiledScene>,
     pub(crate) quests: Vec<CompiledQuest>,
     pub(crate) expiries: Vec<Expiry>,
+    /// As many as the project has. `None` for one that refers to something
+    /// that does not exist, since half a rule would say something else.
+    pub(crate) rules: Vec<Option<CompiledRule>>,
     pub(crate) start: Option<usize>,
     /// Variables that the player gets to see in a text.
     pub(crate) shown: HashSet<Var>,
@@ -386,6 +407,7 @@ impl<'a> Compiler<'a> {
             });
         }
         find_returning(&mut scenes);
+        let rules = project.world.rules.iter().map(|r| self.rule(r)).collect();
 
         Story {
             variables: self.variables,
@@ -394,10 +416,29 @@ impl<'a> Compiler<'a> {
             scenes,
             quests,
             expiries,
+            rules,
             start,
             shown: self.shown,
             faults: self.faults,
         }
+    }
+
+    fn rule(&mut self, rule: &Rule) -> Option<CompiledRule> {
+        self.place = Place::Rule(rule.id.clone());
+        let before = self.faults.len();
+        let when = self.condition(&rule.when);
+        let at = match &rule.at {
+            RulePlace::Anytime => Where::Anytime,
+            RulePlace::Scene(id) => Where::Scene(self.scene(id)?),
+            RulePlace::Endings => Where::Ending(None),
+            RulePlace::Ending(id) => Where::Ending(Some(self.scene(id)?)),
+        };
+        (self.faults.len() == before).then(|| CompiledRule {
+            id: rule.id.clone(),
+            must: rule.must,
+            at,
+            when,
+        })
     }
 
     fn declare_variables(&mut self) {

@@ -23,6 +23,8 @@
 - **Scenes to use again**: write the shop once and visit it from anywhere.
 - **Honest checks**: every fault comes with the steps that lead to it. When a story has
   too many routes to try them all, it says so.
+- **Rules of your own**: say what must never happen, or must always stay possible, and every route
+  is tried to see whether it holds.
 - **A simulator** to play any scene in any situation.
 - **Story in numbers**: how long it takes to play, how many players reach each ending, and which
   scenes hardly anyone sees.

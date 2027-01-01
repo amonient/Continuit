@@ -1,9 +1,9 @@
-import type { Route, Severity } from "../alerts/model";
+import type { Found, Route } from "../alerts/model";
 import type { LinkEdge } from "./graph";
 
 /** The parts of the map that glow, to show how play gets to a fault. */
 export interface Glow {
-  severity: Severity;
+  severity: Found["severity"];
   /** In the order that play first gets to them. */
   scenes: ReadonlySet<string>;
   /** The links followed, by the ID of their edge. */
@@ -12,7 +12,7 @@ export interface Glow {
   walks: { from: string; exit: string; to: string }[];
 }
 
-export function glowOf({ steps }: Route, severity: Severity): Glow {
+export function glowOf({ steps }: Route, severity: Found["severity"]): Glow {
   const scenes = new Set<string>();
   const links = new Set<string>();
   const walks = new Map<string, Glow["walks"][number]>();

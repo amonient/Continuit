@@ -184,6 +184,7 @@ const otherNames: Record<Comparison["others"][number], string> = {
   stats: "stats",
   areas: "areas",
   flags: "global flags",
+  rules: "rules",
 };
 
 interface OneVersionProps {

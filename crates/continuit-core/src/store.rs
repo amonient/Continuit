@@ -127,6 +127,7 @@ impl Store {
             stats: reader.optional("world/stats.json")?,
             areas: reader.optional("world/areas.json")?,
             flags: reader.optional("world/flags.json")?,
+            rules: reader.optional("world/rules.json")?,
         };
         let layout = reader.optional(LAYOUT_FILE)?;
         let scenes = reader.folder::<SceneId, Scene>(SCENES_DIR, "scene's ID")?;
@@ -345,7 +346,9 @@ fn render_project(project: &Project) -> Result<BTreeMap<String, String>, StoreEr
             }
         )*};
     }
-    world_files!(chapters, quests, npcs, items, factions, stats, areas, flags);
+    world_files!(
+        chapters, quests, npcs, items, factions, stats, areas, flags, rules
+    );
 
     for (id, scene) in &project.scenes {
         let file = format!("{SCENES_DIR}/{id}.json");
@@ -439,7 +442,9 @@ fn reject_repeated_ids(project: &Project) -> Result<(), StoreError> {
             }
         )*};
     }
-    world_ids!(chapters, quests, npcs, items, factions, stats, areas, flags);
+    world_ids!(
+        chapters, quests, npcs, items, factions, stats, areas, flags, rules
+    );
     for stage in world.quests.iter().flat_map(|quest| &quest.stages) {
         check("world/quests.json", stage.id.as_str());
     }

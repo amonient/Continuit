@@ -5,8 +5,8 @@
 //! severity. The interface puts them into words.
 
 use crate::checks::{self, AlertKind};
-use crate::deep::{self, FindingKind, Limits};
-use crate::id::SceneId;
+use crate::deep::{self, FindingKind, Limits, Verdict};
+use crate::id::{RuleId, SceneId};
 use crate::model::*;
 use crate::play::{Action, At, Exit, Moment, Passed, SpeakerProblem, State, Stuck};
 use crate::simulator::{Move, to_move, to_moves};
@@ -71,6 +71,10 @@ pub enum Problem {
     Unreachable {
         unfinished: bool,
     },
+    /// One of the author's rules. `unfinished` as above.
+    RuleBroken {
+        unfinished: bool,
+    },
 }
 
 /// The part of a project that something is about. `kind` is the list it is in,
@@ -98,6 +102,7 @@ impl From<&Place> for Spot {
             Place::Stat(_) => ("stats", None, None, None),
             Place::Area(_) => ("areas", None, None, None),
             Place::Flag(_) => ("flags", None, None, None),
+            Place::Rule(_) => ("rules", None, None, None),
             Place::Scene(scene) => ("scenes", Some(scene), None, None),
             Place::Block(scene, block) => ("scenes", Some(scene), Some(block), None),
             Place::Option(scene, block, part) => {
@@ -136,6 +141,10 @@ pub fn instant(project: &Project, story: &Story) -> Vec<Alert> {
                 AlertKind::NeverSet => (Warning, Problem::NeverSet),
                 AlertKind::NeverChecked => (Warning, Problem::NeverChecked),
                 AlertKind::Unused => (Warning, Problem::Unused),
+                // The mistake is in the rule, and players never see it.
+                AlertKind::Contradiction if matches!(alert.place, Place::Rule(_)) => {
+                    (Warning, Problem::Contradiction)
+                }
                 AlertKind::Contradiction => (Broken, Problem::Contradiction),
                 AlertKind::NeverExpires => (Warning, Problem::NeverExpires),
                 AlertKind::UnknownValue(name) => (Warning, Problem::UnknownValue { name }),
@@ -154,8 +163,30 @@ pub fn instant(project: &Project, story: &Story) -> Vec<Alert> {
 #[derive(Debug, Clone)]
 pub struct Routes {
     pub alerts: Vec<Alert>,
+    /// What became of each of the author's rules, in their order. One that
+    /// refers to something missing is left out.
+    pub rules: Vec<RuleResult>,
     pub not_proven: NotProven,
     paths: Vec<Vec<Action>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RuleResult {
+    pub rule: RuleId,
+    pub verdict: RuleVerdict,
+    /// As in [`Alert`]. How a rule is broken, or how something that must be
+    /// possible can come about.
+    pub route: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RuleVerdict {
+    Holds,
+    Broken,
+    /// Play never gets to where the rule looks.
+    NeverThere,
+    NotProven,
 }
 
 /// What there were too many routes to be sure about.
@@ -168,6 +199,7 @@ pub struct NotProven {
     pub unreached: Vec<Spot>,
     /// Lines whose speaker has not been a problem yet.
     pub speakers: Vec<Spot>,
+    pub rules: Vec<Spot>,
 }
 
 /// Tries every route, within the limits. `instant` is what [`instant`] said
@@ -226,13 +258,51 @@ pub fn routes(project: &Project, story: &Story, instant: &[Alert], limits: Limit
             route,
         });
     }
+    let mut rules = Vec::new();
+    for result in report.rules {
+        let route = result.path.map(|path| {
+            paths.push(path);
+            paths.len() - 1
+        });
+        let place = Spot::from(&Place::Rule(result.rule.clone()));
+        let verdict = match result.verdict {
+            Verdict::Holds => RuleVerdict::Holds,
+            Verdict::NeverThere => RuleVerdict::NeverThere,
+            Verdict::NotProven => RuleVerdict::NotProven,
+            Verdict::Broken { unfinished } => {
+                // A condition that can never hold has an alert of its own.
+                if !explained.contains(&place) {
+                    alerts.push(Alert {
+                        place,
+                        severity: if unfinished {
+                            Severity::Warning
+                        } else {
+                            Severity::Broken
+                        },
+                        problem: Problem::RuleBroken { unfinished },
+                        route,
+                    });
+                }
+                RuleVerdict::Broken
+            }
+        };
+        rules.push(RuleResult {
+            rule: result.rule,
+            verdict,
+            route,
+        });
+    }
+    let open_rules = report.not_proven.rules.into_iter().map(Place::Rule);
+    let open_rules: Vec<Place> = open_rules.collect();
     let spots = |places: &[Place]| places.iter().map(Spot::from).collect();
     Routes {
         alerts,
+        rules,
         not_proven: NotProven {
             soft_locks: report.not_proven.soft_locks,
             unreached: spots(&report.not_proven.unreachable),
             speakers: spots(&report.not_proven.speakers),
+            rules: spots(&open_rules),
         },
         paths,
     }
@@ -352,7 +422,13 @@ impl Routes {
         for &action in path {
             story.perform(&mut state, action, &mut |_, _| {});
         }
-        let (_, rest) = after(story, state);
+        // Getting stuck later on has nothing to do with a rule.
+        let is_about_rule = self.rules.iter().any(|r| r.route == Some(index));
+        let rest = if is_about_rule {
+            Vec::new()
+        } else {
+            after(story, state).1
+        };
         Some(Replay {
             moves: to_moves(project, story, path),
             rest: rest
@@ -458,6 +534,7 @@ pub fn without_words(mut project: Project) -> Project {
     .chain(world.stats.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
     .chain(world.areas.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
     .chain(world.flags.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
+    .chain(world.rules.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
     .chain(
         project
             .scenes

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Project, World } from "../story/model";
 
-const kinds = ["chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags"];
+const kinds = ["chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags", "rules"];
 
 /** Reads a project folder, as the desktop app does. */
 export function readProject(folder: string): Project {
@@ -51,6 +51,7 @@ export function tidy(value: unknown, key = ""): unknown {
     (name === "availability" && Object.keys(field as object).length === 0) ||
     (name === "repeatable" && field === false) ||
     (name === "presence" && field === "here" && type === undefined) ||
+    (key === "rules" && name === "at" && field === "anytime") ||
     (key === "items" && name === "start" && field === 0) ||
     (key === "flags" && name === "start" && field === false) ||
     (key === "npcs" && name === "status" && field === "alive");

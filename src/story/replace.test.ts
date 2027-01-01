@@ -7,9 +7,9 @@ const plain: Wanted = { find: "", with: "", matchCase: false, wholeWords: false,
 
 function story(...lines: string[]): Project {
   return {
-    settings: { format: 5, name: "The harbour", start: "scn_a", playerName: "Harbour" },
+    settings: { format: 6, name: "The harbour", start: "scn_a", playerName: "Harbour" },
     world: {
-      chapters: [], factions: [], stats: [], flags: [], npcs: [{ id: "npc_m", name: "Mara", notes: "Harbour master" }],
+      chapters: [], factions: [], stats: [], flags: [], rules: [], npcs: [{ id: "npc_m", name: "Mara", notes: "Harbour master" }],
       quests: [{ id: "qst_a", name: "Q", stages: [{ id: "stg_a", name: "To the harbour" }] }],
       items: [{ id: "itm_coins", name: "Coins", max: 9 }, { id: "itm_gold", name: "Gold", max: 9 }],
       areas: [{ id: "are_a", name: "Harbour", unlocked: true }],
@@ -79,7 +79,7 @@ test("leaves out what has nothing left in it", () => {
   const project = story();
   Object.assign(project.scenes.scn_a!.blocks[0]!, { prompt: "Harbour" });
   replace(project, search(places(project), { ...plain, find: "harbour" }, project.world));
-  expect(project.settings).toEqual({ format: 5, name: "The ", start: "scn_a" });
+  expect(project.settings).toEqual({ format: 6, name: "The ", start: "scn_a" });
   expect(project.scenes.scn_a!.blocks[0]).toEqual({ type: "choice", id: "blk_c", options: [{ id: "opt_a", text: "" }] });
 });
 

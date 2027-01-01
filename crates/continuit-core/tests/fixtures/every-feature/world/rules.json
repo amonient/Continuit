@@ -1,0 +1,50 @@
+[
+  {
+    "id": "rul_storm",
+    "name": "The storm never ends by itself",
+    "notes": "It can only be waited out.",
+    "must": "always",
+    "when": {
+      "type": "flag",
+      "flag": "flg_storm",
+      "is": true
+    }
+  },
+  {
+    "id": "rul_harbour",
+    "name": "Nobody has met Mara before the harbour",
+    "must": "never",
+    "at": {
+      "scene": "scn_harbour"
+    },
+    "when": {
+      "type": "flag",
+      "flag": "flg_met_mara",
+      "is": true
+    }
+  },
+  {
+    "id": "rul_met",
+    "name": "Players can have met Mara in the end",
+    "must": "possible",
+    "at": "endings",
+    "when": {
+      "type": "flag",
+      "flag": "flg_met_mara",
+      "is": true
+    }
+  },
+  {
+    "id": "rul_end",
+    "name": "The end comes without having met Mara too",
+    "must": "possible",
+    "at": {
+      "ending": "scn_end"
+    },
+    "when": {
+      "type": "flag",
+      "flag": "flg_met_mara",
+      "is": false
+    }
+  }
+]

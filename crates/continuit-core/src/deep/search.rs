@@ -94,6 +94,65 @@ pub(super) struct Ghost {
     pub path: Vec<Action>,
 }
 
+/// Something to look out for while routes are tried.
+pub(super) struct Watch {
+    pub at: Where,
+    pub when: Cond,
+}
+
+impl Watch {
+    /// Whether this is a place to look. Scenes begin in `passing`, and
+    /// everything else is for when play waits.
+    fn is_place(&self, passing: Option<Passed>, state: &State) -> bool {
+        match (self.at, passing) {
+            (Where::Anytime, None) => true,
+            (Where::Scene(wanted), Some(Passed::Scene(scene))) => {
+                scene == wanted && matches!(state.at, At::Block { block: 0, .. })
+            }
+            (Where::Ending(wanted), None) => {
+                matches!(state.at, At::Ended { scene } if wanted.is_none_or(|w| w == scene))
+            }
+            _ => false,
+        }
+    }
+
+    fn is_seen(&self, passing: Option<Passed>, state: &State) -> bool {
+        self.is_place(passing, state) && holds(&self.when, state)
+    }
+}
+
+pub(super) struct Sighting {
+    /// The moves that lead to it. `None` when it was not seen.
+    pub path: Option<Vec<Action>>,
+    /// Whether play got to where it could have been seen.
+    pub was_there: bool,
+}
+
+/// What a [`Watch`] has come to so far.
+struct Watched<'a> {
+    watch: &'a Watch,
+    seen: Option<Moment>,
+    was_there: bool,
+}
+
+fn look_out(watched: &mut [Watched], passing: Option<Passed>, state: &State, moment: Moment) {
+    for Watched {
+        watch,
+        seen,
+        was_there,
+    } in watched
+    {
+        if !watch.is_place(passing, state) {
+            continue;
+        }
+        *was_there = true;
+        let is_sooner = seen.is_none_or(|seen| moment.decisions < seen.decisions);
+        if is_sooner && holds(&watch.when, state) {
+            *seen = Some(moment);
+        }
+    }
+}
+
 /// A move after which something can never happen.
 pub(super) struct Doom {
     /// `None` when it was never possible at all.
@@ -150,13 +209,15 @@ pub(super) struct Search<'a> {
     explored: Vec<bool>,
     edges: Vec<Edge>,
     ghosts: indexmap::IndexMap<(usize, usize, SpeakerProblem), Moment>,
+    watched: Vec<Watched<'a>>,
     /// Whether every route was tried.
     pub complete: bool,
 }
 
 impl<'a> Search<'a> {
     /// Tries routes, fewest decisions first, until there are no more or a
-    /// limit is reached. Takes what it uses from `budget`.
+    /// limit is reached. Takes what it uses from `budget`. Once all
+    /// it looks out for was seen, there is no need to go on.
     pub fn run(
         story: &'a Story,
         items: &'a Items,
@@ -164,6 +225,7 @@ impl<'a> Search<'a> {
         limits: &Limits,
         budget: &mut usize,
         met: &mut Met,
+        watches: &'a [Watch],
     ) -> Self {
         let mut search = Self {
             story,
@@ -175,16 +237,27 @@ impl<'a> Search<'a> {
             explored: Vec::new(),
             edges: Vec::new(),
             ghosts: Default::default(),
+            watched: (watches.iter())
+                .map(|watch| Watched {
+                    watch,
+                    seen: None,
+                    was_there: false,
+                })
+                .collect(),
             complete: false,
         };
         let most = limits.states_per_search.min(*budget);
 
-        let mut state = story.start_watched(&mut |passed, _| met_on_the_way(passed, items, met));
         let opening = Moment {
             decisions: 0,
             from: None,
             action: Action::Continue,
         };
+        let watched = &mut search.watched;
+        let mut state = story.start_watched(&mut |passed, state| {
+            met_on_the_way(passed, items, met);
+            look_out(watched, Some(passed), state, opening);
+        });
         search.advance(&mut state, opening, met);
         let mut waiting = VecDeque::new();
         search.add(&state, None, 0, &mut waiting);
@@ -198,6 +271,12 @@ impl<'a> Search<'a> {
             };
             if std::mem::replace(&mut search.explored[from as usize], true) {
                 continue;
+            }
+            let decisions = search.decisions[from as usize];
+            let is_settled = |w: &Watched| w.seen.is_some_and(|seen| seen.decisions <= decisions);
+            if !search.watched.is_empty() && search.watched.iter().all(is_settled) {
+                search.explored[from as usize] = false;
+                break false;
             }
             if search.states.len() > most || (count.is_multiple_of(256) && limits.cancelled()) {
                 search.explored[from as usize] = false;
@@ -263,14 +342,16 @@ impl<'a> Search<'a> {
     ) {
         let mut next = state.clone();
         let items = self.items;
-        self.story.perform(&mut next, action, &mut |passed, _| {
-            met_on_the_way(passed, items, met);
-        });
         let moment = Moment {
             decisions,
             from: Some(from),
             action,
         };
+        let watched = &mut self.watched;
+        self.story.perform(&mut next, action, &mut |passed, state| {
+            met_on_the_way(passed, items, met);
+            look_out(watched, Some(passed), state, moment);
+        });
         self.advance(&mut next, moment, met);
         let (Action::Pick(index) | Action::Enter(index)) = action else {
             unreachable!("carrying on is not a decision");
@@ -290,9 +371,11 @@ impl<'a> Search<'a> {
             if !matches!(self.story.scenes[scene].steps[block], Step::Line { .. }) {
                 return;
             }
+            let watched = &mut self.watched;
             self.story
-                .perform(state, Action::Continue, &mut |passed, _| {
+                .perform(state, Action::Continue, &mut |passed, state| {
                     met_on_the_way(passed, items, met);
+                    look_out(watched, Some(passed), state, moment);
                 });
             if !matches!(state.at, At::Block { scene: s, block: b } if s == scene && b > block) {
                 self.look(state, moment, met);
@@ -303,6 +386,7 @@ impl<'a> Search<'a> {
 
     /// Notes what can be seen while play waits for the player.
     fn look(&mut self, state: &State, moment: Moment, met: &mut Met) {
+        look_out(&mut self.watched, None, state, moment);
         for (index, quest) in self.story.quests.iter().enumerate() {
             if state.value(quest.status) == quest_status_value(crate::model::QuestStatus::Completed)
             {
@@ -455,13 +539,9 @@ impl<'a> Search<'a> {
         self.ghosts
             .iter()
             .map(|(&(scene, block, problem), moment)| {
-                let mut moves = Vec::new();
-                if let Some(from) = moment.from {
-                    moves = self.moves_to(from);
-                    moves.push(moment.action);
-                }
-                let path = self.play(&moves, |state| {
-                    state.at == At::Block { scene, block }
+                let path = self.play(&self.moves_of(moment), |passing, state| {
+                    passing.is_none()
+                        && state.at == At::Block { scene, block }
                         && self.story.speaker_problem(state) == Some(problem)
                 });
                 Ghost {
@@ -472,6 +552,18 @@ impl<'a> Search<'a> {
                 }
             })
             .collect()
+    }
+
+    /// What came of each thing it looked out for.
+    pub fn sightings(&self) -> impl Iterator<Item = Sighting> {
+        self.watched.iter().map(|watched| Sighting {
+            path: watched.seen.as_ref().map(|moment| {
+                self.play(&self.moves_of(moment), |passing, state| {
+                    watched.watch.is_seen(passing, state)
+                })
+            }),
+            was_there: watched.was_there,
+        })
     }
 
     /// The moves after which the goal can never be met. When the search is not
@@ -522,7 +614,7 @@ impl<'a> Search<'a> {
         found
             .into_iter()
             .map(|((by, prospects), edge)| {
-                let mut path = self.play(&self.moves_to(edge.from), |_| false);
+                let mut path = self.play(&self.moves_to(edge.from), |_, _| false);
                 path.push(match by {
                     DoomedBy::Option { option, .. } => Action::Pick(option),
                     DoomedBy::Enter(scene) => Action::Enter(scene),
@@ -534,6 +626,15 @@ impl<'a> Search<'a> {
                 }
             })
             .collect()
+    }
+
+    fn moves_of(&self, moment: &Moment) -> Vec<Action> {
+        let Some(from) = moment.from else {
+            return Vec::new();
+        };
+        let mut moves = self.moves_to(from);
+        moves.push(moment.action);
+        moves
     }
 
     fn moves_to(&self, mut state: u32) -> Vec<Action> {
@@ -551,9 +652,14 @@ impl<'a> Search<'a> {
     }
 
     /// Plays moves in the real story, adding a step for every line on the way,
-    /// until they run out or `stop` says so.
-    fn play(&self, moves: &[Action], stop: impl Fn(&State) -> bool) -> Vec<Action> {
-        let mut state = self.story.start();
+    /// until they run out or `stop` says so. That is asked each time play
+    /// waits, and after a move about everything passed on the way.
+    fn play(&self, moves: &[Action], stop: impl Fn(Option<Passed>, &State) -> bool) -> Vec<Action> {
+        let has_stopped = std::cell::Cell::new(false);
+        let mut watch = |passed, state: &State| {
+            has_stopped.set(has_stopped.get() || stop(Some(passed), state));
+        };
+        let mut state = self.story.start_watched(&mut watch);
         let mut path = Vec::new();
         let mut act = |state: &mut State, action| {
             *state = self
@@ -568,7 +674,7 @@ impl<'a> Search<'a> {
                 act(&mut state, action);
             }
             loop {
-                if stop(&state) {
+                if has_stopped.get() || stop(None, &state) {
                     return path;
                 }
                 let At::Block { scene, block } = state.at else {

@@ -5,12 +5,15 @@
 //! limits. Nothing is ever reported broken on a guess.
 
 mod endings;
+mod rules;
 mod search;
 mod slice;
 
 pub use endings::{Effect, QuestEffect, quest_effects};
+pub use rules::{RuleResult, Verdict};
 
 use crate::checks::{can_be_skipped, possible, returns};
+use crate::id::RuleId;
 use crate::model::*;
 use crate::play::{Action, SpeakerProblem};
 use crate::story::*;
@@ -76,6 +79,8 @@ pub enum FindingKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Report {
     pub findings: Vec<Finding>,
+    /// What became of each of the author's rules, in their order.
+    pub rules: Vec<RuleResult>,
     pub not_proven: NotProven,
 }
 
@@ -88,6 +93,7 @@ pub struct NotProven {
     pub unreachable: Vec<Place>,
     /// Lines whose speaker has not been a problem yet.
     pub speakers: Vec<Place>,
+    pub rules: Vec<RuleId>,
 }
 
 impl NotProven {
@@ -102,12 +108,16 @@ impl NotProven {
 /// nothing is proven.
 pub fn check(project: &Project, story: &Story, limits: Limits) -> Report {
     let Some(start) = story.start else {
-        return Report {
-            not_proven: NotProven {
-                soft_locks: true,
-                ..Default::default()
-            },
+        let rules = rules::not_proven(story);
+        let mut not_proven = NotProven {
+            soft_locks: true,
             ..Default::default()
+        };
+        not_proven.add_rules(&rules);
+        return Report {
+            findings: Vec::new(),
+            rules,
+            not_proven,
         };
     };
     let structure = Structure::new(story, start);
@@ -222,6 +232,7 @@ impl Checker<'_> {
             &self.limits,
             &mut self.budget,
             &mut self.met,
+            &[],
         );
         if search.complete {
             for group in 0..self.structure.groups.len() {
@@ -249,11 +260,20 @@ impl Checker<'_> {
         }
     }
 
-    fn report(self) -> Report {
+    fn report(mut self) -> Report {
         let mut findings = Vec::new();
         // A search that was cut short may not have got to them yet.
         let everywhere = (0..self.structure.groups.len()).all(|g| self.is_settled(g));
         let undecided = self.met.undecided || (!everywhere && has_undecided(self.story));
+
+        let rules = rules::check(
+            self.story,
+            &self.structure,
+            self.items,
+            &self.limits,
+            &mut self.met,
+            undecided,
+        );
 
         // One move can be a mistake in some situations and only unfinished in
         // others. The mistake is what matters.
@@ -298,6 +318,7 @@ impl Checker<'_> {
             soft_locks: self.soft_locks_open,
             ..Default::default()
         };
+        not_proven.add_rules(&rules);
         let mut unmet = |place: Place, settled: bool| {
             if settled {
                 findings.push(Finding {
@@ -368,6 +389,7 @@ impl Checker<'_> {
         }
         Report {
             findings,
+            rules,
             not_proven,
         }
     }

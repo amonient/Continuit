@@ -3,6 +3,7 @@
 ## Not released yet
 
 - Export a story to Godot, with a player for your game and a sample scene
+- Find and replace in the whole story, with a look at each change first
 
 ## 1.2.0
 

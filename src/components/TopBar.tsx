@@ -5,6 +5,7 @@ import { showGuide } from "../platform";
 import { showSimulator } from "../simulator/simulator";
 import { ExportDialog } from "./ExportDialog";
 import { Button, IconButton, PrimaryButton } from "./fields";
+import { showReplace } from "./Replace";
 
 export function TopBar() {
   const name = useEditor((s) => s.project?.settings.name);
@@ -30,6 +31,7 @@ export function TopBar() {
           <div className="flex">
             <IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={() => editor.undo()} />
             <IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={() => editor.redo()} />
+            <IconButton icon="search" label="Find and replace" title="Find and replace (Ctrl+H)" onClick={showReplace} />
           </div>
           <Button className="ml-auto" title="Play the story here" onClick={showSimulator}>
             Play

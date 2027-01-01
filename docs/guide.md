@@ -7,6 +7,7 @@ would get stuck, or meet someone who should not be there.
 - [Your first story](#your-first-story): a tutorial of about ten minutes
 - [Import from Twine](#import-from-twine)
 - [Writing scenes](#writing-scenes)
+- [Find and replace](#find-and-replace)
 - [The map](#the-map)
 - [Quest lanes](#quest-lanes)
 - [Alerts](#alerts)
@@ -201,6 +202,24 @@ You can rename what a text shows, and the text follows.
 - You can rename anything at any time. Nothing refers to names.
 - Type a new name in any list to make that thing on the spot.
 - What still needs deciding is shown in amber.
+
+## Find and replace
+
+Press the magnifying glass at the top, or Ctrl+H, to change a word everywhere, such as when a
+town gets another name. If some text is selected, it starts with that.
+
+Everything that has it is listed, with what would change. Press **Replace** for one, or
+**Replace all**. Ctrl+Z takes all of it back in one step. Click the name of a scene to go there,
+and Ctrl+H to come back to the list.
+
+- **Look in** keeps it to the script, to names or to notes.
+- **Whole words only** finds `art` but not `party`.
+- Unless **Match capitals** is on, `harbour` finds `Harbour` too. If you replace it with a
+  word in small letters, that gets a capital wherever the old one had it.
+- `{Coins}` in a line is not a word but a value. It only changes if you look for it with its
+  braces. Rename the item itself, and every line shows the new name.
+
+Translations stay as they are. The lines that changed are marked there, for you to look over.
 
 ## The map
 

@@ -117,7 +117,7 @@ function Steps({ way: { alert, route } }: { way: Way }) {
   );
 }
 
-function scrollToBlock(id: string) {
+export function scrollToBlock(id: string) {
   const block = document.querySelector(`[data-block="${CSS.escape(id)}"]`);
   const isCalm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   block?.scrollIntoView?.({ block: "center", behavior: isCalm ? "auto" : "smooth" });

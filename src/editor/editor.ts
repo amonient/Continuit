@@ -8,6 +8,8 @@ export type Selection =
   | { kind: "project" }
   /** The list of everything the checks found. */
   | { kind: "alerts" }
+  /** Find and replace. */
+  | { kind: "replace" }
   | { kind: "translation"; language: string }
   | { kind: "scenes"; id: string }
   | { kind: WorldKind; id: string };
@@ -198,6 +200,7 @@ export function exists(project: Project, selection: Selection): boolean {
   switch (selection.kind) {
     case "project":
     case "alerts":
+    case "replace":
       return true;
     case "translation":
       return selection.language in (project.translations ?? {});

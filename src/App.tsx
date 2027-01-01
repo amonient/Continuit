@@ -2,6 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import { IconButton } from "./components/fields";
 import { Inspector } from "./components/Inspector";
 import { MapPane } from "./components/MapPane";
+import { showReplace } from "./components/Replace";
 import { SaveDialogs } from "./components/SaveDialogs";
 import { StartScreen } from "./components/StartScreen";
 import { StatusBar } from "./components/StatusBar";
@@ -49,6 +50,9 @@ function onShortcut(event: globalThis.KeyboardEvent) {
   } else if (key === "y") {
     event.preventDefault();
     editor.redo();
+  } else if (key === "h") {
+    event.preventDefault();
+    showReplace();
   } else if (key === "s") {
     event.preventDefault();
     void save();

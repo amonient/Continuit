@@ -28,6 +28,7 @@ import {
 } from "./fields";
 import { PageLookEditor, PictureField } from "./PageLook";
 import { EntityPicker, NextPicker } from "./references";
+import { ReplacePanel } from "./Replace";
 import { WritingTools } from "./Writing";
 
 /** Edits whatever is selected. */
@@ -45,6 +46,7 @@ export function Inspector() {
       {selection?.kind === "project" && <ProjectEditor />}
       {selection?.kind === "scenes" && <SceneEditor key={selection.id} id={selection.id} />}
       {selection?.kind === "alerts" && <AllAlerts />}
+      {selection?.kind === "replace" && <ReplacePanel />}
       {selection?.kind === "translation" && (
         <TranslationEditor key={selection.language} language={selection.language} />
       )}

@@ -266,6 +266,8 @@ what is said. To change what happens, use an *only if* or a check.
 
 ### Good to know
 
+- Continuit can be light or dark. Choose at the bottom right, or leave it at **Same as computer**. It
+  only changes the app. A web page of your story has [colours of its own](#share-as-a-web-page).
 - Changes save themselves about a second after you stop. If a file was also
   changed outside Continuit, it asks before replacing anything.
 - Ctrl+Z undoes and Ctrl+Y redoes, back to when the project was opened.

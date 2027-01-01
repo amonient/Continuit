@@ -13,8 +13,8 @@ export function TopBar() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const [exporting, setExporting] = useState(false);
   return (
-    <header className="flex items-center gap-4 border-b border-line bg-white px-4">
-      <div className="flex shrink-0 items-center gap-2.5 text-navy">
+    <header className="flex items-center gap-4 border-b border-line bg-paper px-4">
+      <div className="flex shrink-0 items-center gap-2.5 text-mark">
         <Logo />
         <h1 className="text-2xl font-semibold">Continuit</h1>
       </div>

@@ -1,5 +1,6 @@
 import { useViewport } from "@xyflow/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useIsDark } from "../appearance";
 import { cardHeight, cardWidth, headHeight, rowHeight, tagsHeight, type Position } from "../story/arrange";
 import { exits } from "../story/links";
 import type { Project, StickyNote } from "../story/model";
@@ -25,6 +26,7 @@ interface Props {
 export function Overview({ project, places, notes, lit, checked, selected, frame }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useViewport();
+  const isDark = useIsDark();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hovered, setHovered] = useState<{ name: string; x: number; y: number } | null>(null);
   const { scenes } = project;
@@ -100,11 +102,11 @@ export function Overview({ project, places, notes, lit, checked, selected, frame
       const gap = 3 / view.zoom;
       pen.globalAlpha = 1;
       pen.lineWidth = 2 / view.zoom;
-      pen.strokeStyle = color("navy");
+      pen.strokeStyle = color("mark");
       const tall = cardHeight(scenes[id]);
       pen.strokeRect(place.x - gap, place.y - gap, cardWidth + gap * 2, tall + gap * 2);
     }
-  }, [picture, marks, notes, wayThere, glow, playing, view, size, selected, scenes, places]);
+  }, [picture, marks, notes, wayThere, glow, playing, view, size, selected, scenes, places, isDark]);
 
   // The picture lets the mouse through, so that the map underneath can be moved.
   useEffect(() => {

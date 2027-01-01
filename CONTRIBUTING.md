@@ -28,7 +28,7 @@ npm run tauri dev
 | `crates/continuit-core` | The story engine: file format, rules of play, checks, export. It knows nothing about the app |
 | `crates/continuit-page` | The same engine for exported web pages, compiled to WebAssembly |
 | `src-tauri` | The desktop app around it: windows, files, and commands for the interface |
-| `src` | The interface, in React and TypeScript. Colours and fonts are in `theme.css` |
+| `src` | The interface, in React and TypeScript. Colours, light and dark, and fonts are in `theme.css` |
 | `src/page` | The web page that stories are exported to. `scripts/page.ts` puts it together |
 | `src/script` | The script as a Word document and a spreadsheet |
 | `src/translate` | What there is to translate, and reading the spreadsheets that come back |

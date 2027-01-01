@@ -51,12 +51,12 @@ export const StickyCard = memo(function StickyCard({ id, data, selected }: NodeP
   }, [id]);
   return (
     <div
-      className={`flex h-full flex-col overflow-hidden rounded-[3px] ${selected ? "ring-2 ring-navy" : ""}`}
-      style={{ background: `color-mix(in srgb, ${shade(color)} 16%, white)` }}
+      className={`flex h-full flex-col overflow-hidden rounded-[3px] ${selected ? "ring-2 ring-mark" : ""}`}
+      style={{ background: `color-mix(in srgb, ${shade(color)} 16%, var(--color-paper))` }}
     >
       <div
         className={`note-handle flex shrink-0 cursor-grab items-center gap-2 ${selected ? "h-8 pl-2" : "h-5"}`}
-        style={{ background: `color-mix(in srgb, ${shade(color)} ${selected ? 25 : 55}%, white)` }}
+        style={{ background: `color-mix(in srgb, ${shade(color)} ${selected ? 25 : 55}%, var(--color-paper))` }}
       >
         {selected && (
           <>

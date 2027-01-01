@@ -632,7 +632,7 @@ function Legend({ isLanes }: { isLanes: boolean }) {
   // The lanes need the room more.
   const [isOpen, setIsOpen] = useState(!isLanes);
   return (
-    <div className="max-w-60 rounded-[3px] border border-line bg-white text-[15px]">
+    <div className="max-w-60 rounded-[3px] border border-line bg-paper text-[15px]">
       <button
         type="button"
         aria-expanded={isOpen}
@@ -660,7 +660,7 @@ function KeyList({ isLanes, isUnproven }: { isLanes: boolean; isUnproven: boolea
             <LineKey className="text-quest opacity-50">Matters to an ending</LineKey>
           </>
         )}
-        <Key className="border-2 border-warning bg-white">Link to decide</Key>
+        <Key className="border-2 border-warning bg-paper">Link to decide</Key>
         <AlertKey kind="broken">Broken</AlertKey>
         <AlertKey kind="warning">Worth a look</AlertKey>
         {isUnproven && <AlertKey kind="unproven">Not proven</AlertKey>}
@@ -723,7 +723,7 @@ function Controls({ onFit, onTidy, onAddNote }: ControlsProps) {
     <div
       role="group"
       aria-label="Map controls"
-      className="flex divide-x divide-line rounded-[3px] border border-control bg-white"
+      className="flex divide-x divide-line rounded-[3px] border border-control bg-paper"
     >
       <button type="button" className={button} aria-label="Zoom out" title="Zoom out" onClick={() => void flow.zoomOut()}>
         <Icon name="minus" />

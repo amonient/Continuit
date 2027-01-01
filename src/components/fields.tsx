@@ -11,8 +11,8 @@ import {
 export type Change<T> = (next: T, merge?: string) => void;
 
 export const box =
-  "min-w-0 rounded-[3px] bg-field px-2.5 hover:bg-field-hover focus:bg-white " +
-  "focus:outline-2 focus:-outline-offset-2 focus:outline-navy placeholder:text-muted";
+  "min-w-0 rounded-[3px] bg-field px-2.5 hover:bg-field-hover focus:bg-paper " +
+  "focus:outline-2 focus:-outline-offset-2 focus:outline-mark placeholder:text-muted";
 
 /** Labels an input. */
 export function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -164,7 +164,7 @@ export function Button({ className = "", ...props }: ButtonProps) {
   return (
     <button
       type="button"
-      className={`h-9 shrink-0 rounded-[3px] border border-control bg-white px-3 font-medium hover:bg-field disabled:border-line disabled:text-muted disabled:hover:bg-white ${className}`}
+      className={`h-9 shrink-0 rounded-[3px] border border-control bg-paper px-3 font-medium hover:bg-field disabled:border-line disabled:text-muted disabled:hover:bg-paper ${className}`}
       {...props}
     />
   );
@@ -258,7 +258,7 @@ export function Dialog({ title, children, onClose }: DialogProps) {
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className="m-auto w-[460px] rounded-[3px] bg-white p-5 text-ink shadow-xl backdrop:bg-navy/30"
+      className="m-auto w-[460px] rounded-[3px] bg-paper p-5 text-ink shadow-xl backdrop:bg-veil"
       onClose={onClose}
     >
       <h2 id={titleId} className="text-xl font-semibold">

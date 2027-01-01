@@ -1,6 +1,7 @@
 import { AlertIcon } from "../alerts/AlertIcon";
 import { hasStartScene } from "../alerts/AlertList";
 import { useAlerts, type AlertState } from "../alerts/alerts";
+import { setAppearance, useAppearance, type Appearance } from "../appearance";
 import { editor, useEditor, type SaveState } from "../editor/editor";
 import { save } from "../editor/session";
 import type { EngineStatus } from "../engine";
@@ -10,8 +11,9 @@ import { UpdateCheck } from "./UpdateCheck";
 export function StatusBar({ engine }: { engine: EngineStatus }) {
   const scenes = useEditor((s) => (s.project ? Object.keys(s.project.scenes).length : null));
   const saving = useEditor((s) => s.save);
+  const appearance = useAppearance();
   return (
-    <footer className="flex items-center gap-6 border-t border-line bg-white px-4 text-[15px] text-muted">
+    <footer className="flex items-center gap-6 border-t border-line bg-paper px-4 text-[15px] text-muted">
       {scenes !== null && (
         <>
           <button
@@ -29,7 +31,18 @@ export function StatusBar({ engine }: { engine: EngineStatus }) {
         </>
       )}
       {scenes === null && engine.state === "ready" && <UpdateCheck version={engine.info.version} />}
-      <span role="status" className="ml-auto shrink-0">
+      <select
+        aria-label="Colours of the app"
+        title="Colours of the app"
+        className="select -mr-3 ml-auto field-sizing-content h-7 shrink-0 rounded-[3px] bg-paper pr-6 pl-2 hover:bg-field"
+        value={appearance}
+        onChange={(event) => setAppearance(event.target.value as Appearance)}
+      >
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="system">Same as computer</option>
+      </select>
+      <span role="status" className="shrink-0">
         {describe(engine)}
       </span>
     </footer>

@@ -73,13 +73,13 @@ export function WorldDrawer() {
   }
 
   return (
-    <nav aria-label="Project and world" className="flex min-h-0 min-w-0 flex-col border-r border-line bg-white">
+    <nav aria-label="Project and world" className="flex min-h-0 min-w-0 flex-col border-r border-line bg-paper">
       <div className="p-2.5">
         <input
           type="search"
           aria-label="Search the project"
           placeholder="Search"
-          className="h-9 w-full rounded-[3px] bg-field px-2.5 hover:bg-field-hover focus:bg-white focus:outline-2 focus:-outline-offset-2 focus:outline-navy placeholder:text-muted"
+          className="h-9 w-full rounded-[3px] bg-field px-2.5 hover:bg-field-hover focus:bg-paper focus:outline-2 focus:-outline-offset-2 focus:outline-mark placeholder:text-muted"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
@@ -226,10 +226,10 @@ const RowButton = memo(function RowButton(props: Row & { selected: boolean }) {
       onClick={() => editor.select({ kind, id })}
       className={`flex h-8 w-full items-center gap-1.5 pr-4 text-left -outline-offset-2 hover:bg-field aria-[current=true]:bg-navy aria-[current=true]:text-white ${indented ? "pl-12" : "pl-8"} ${isGroup ? "font-medium" : ""}`}
     >
-      {color && <span className="size-3 shrink-0 rounded-[3px] ring-1 ring-white" style={{ background: shade(color) }} />}
+      {color && <span className="size-3 shrink-0 rounded-[3px] ring-1 ring-paper" style={{ background: shade(color) }} />}
       <span className="min-w-0 flex-1 truncate">{name || "Untitled"}</span>
       {mark && (
-        <span className={selected ? "rounded-full bg-white p-0.5" : ""}>
+        <span className={selected ? "rounded-full bg-paper p-0.5" : ""}>
           <AlertIcon kind={mark} className="size-3.5" />
         </span>
       )}

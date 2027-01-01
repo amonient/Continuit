@@ -67,14 +67,14 @@ export function StatePanel() {
   });
 
   return (
-    <nav aria-label="Story state" className="flex min-h-0 flex-col border-r border-line bg-white">
+    <nav aria-label="Story state" className="flex min-h-0 flex-col border-r border-line bg-paper">
       <div className="space-y-2 p-2.5">
         <h2 className="px-0.5 font-semibold">Story state</h2>
         <input
           type="search"
           aria-label="Search the state"
           placeholder="Search"
-          className="h-9 w-full rounded-[3px] bg-field px-2.5 hover:bg-field-hover focus:bg-white focus:outline-2 focus:-outline-offset-2 focus:outline-navy placeholder:text-muted"
+          className="h-9 w-full rounded-[3px] bg-field px-2.5 hover:bg-field-hover focus:bg-paper focus:outline-2 focus:-outline-offset-2 focus:outline-mark placeholder:text-muted"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />

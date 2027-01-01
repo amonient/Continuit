@@ -2,11 +2,18 @@
 @layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
 
-@theme {
+/* Dark has other values for these, further down. */
+@theme static {
   --font-sans: "Barlow", "Segoe UI", sans-serif;
 
+  --color-paper: #ffffff;
+  /* Buttons and what is chosen, with white text on it. */
   --color-navy: #152240;
   --color-navy-hover: #24365f;
+  /* The outline of what is chosen. */
+  --color-mark: #152240;
+  /* Over everything behind a dialog. */
+  --color-veil: #1522404d;
   --color-ink: #181f2c;
   --color-muted: #545a5f;
   --color-line: #d5d9dd;
@@ -39,11 +46,51 @@
   --color-tag-slate: #556070;
 }
 
+@layer theme {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --color-paper: #1d232e;
+    --color-navy: #3b62ad;
+    --color-navy-hover: #456dba;
+    --color-mark: #e3e9f6;
+    --color-veil: #00000099;
+    --color-ink: #e6e9ef;
+    --color-muted: #a7aebb;
+    --color-line: #363e4c;
+    --color-control: #5d687b;
+    --color-field: #2a313f;
+    --color-field-hover: #343d4e;
+    --color-canvas-top: #0f131a;
+    --color-canvas-bottom: #161b24;
+
+    --color-story: #8ab1f5;
+    --color-quest: #5fc48d;
+
+    --color-warning: #e2a03f;
+    --color-warning-ink: #f0bb66;
+    --color-broken: #ff7a82;
+    --color-warning-tint: #352b1c;
+    --color-broken-tint: #3b2329;
+
+    --color-tag-purple: #8459ca;
+    --color-tag-teal: #147f8a;
+    --color-tag-pink: #c0458c;
+    --color-tag-olive: #6f7c29;
+    --color-tag-brown: #916751;
+    --color-tag-slate: #66728a;
+  }
+}
+
 @layer base {
   html,
   body,
   #root {
     height: 100%;
+  }
+
+  html {
+    background: var(--color-paper);
   }
 
   body {
@@ -80,11 +127,15 @@
     background-size: 16px;
   }
 
+  [data-theme="dark"] .select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a7aebb' stroke-width='1.75'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
+  }
+
   /* Links start and end at these. The space around them is easier to hit. */
   .port {
     width: 12px;
     height: 12px;
-    border: 2px solid white;
+    border: 2px solid var(--color-paper);
     border-radius: 50%;
     /* Stays when the text around it is hidden, far out. */
     visibility: visible;
@@ -113,10 +164,11 @@
 
   .react-flow {
     --xy-edge-stroke: var(--color-story);
-    --xy-edge-stroke-selected: var(--color-navy);
+    --xy-edge-stroke-selected: var(--color-mark);
     --xy-edge-stroke-width: 2;
-    --xy-connectionline-stroke: var(--color-navy);
+    --xy-connectionline-stroke: var(--color-mark);
     --xy-connectionline-stroke-width: 2;
+    --xy-attribution-background-color: color-mix(in srgb, var(--color-paper) 50%, transparent);
   }
 
   .react-flow__edge.quest {

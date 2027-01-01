@@ -126,11 +126,11 @@ function ModeSwitch({ isPlaying }: { isPlaying: boolean }) {
   const button =
     "h-8 px-2.5 font-medium hover:bg-field aria-pressed:bg-navy aria-pressed:text-white";
   return (
-    <div className="flex items-center justify-between border-b border-l border-line bg-white py-2 pr-2.5 pl-[18px]">
+    <div className="flex items-center justify-between border-b border-l border-line bg-paper py-2 pr-2.5 pl-[18px]">
       <div
         role="group"
         aria-label="Right pane"
-        className="flex divide-x divide-control rounded-[3px] border border-control bg-white"
+        className="flex divide-x divide-control rounded-[3px] border border-control bg-paper"
       >
         <button type="button" aria-pressed={!isPlaying} className={button} onClick={showEditor}>
           Edit

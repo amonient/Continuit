@@ -20,7 +20,7 @@ export function MapPane() {
         <div
           role="group"
           aria-label="Map view"
-          className="flex divide-x divide-control rounded-[3px] border border-control bg-white"
+          className="flex divide-x divide-control rounded-[3px] border border-control bg-paper"
         >
           {views.map(({ id, label }) => (
             <button

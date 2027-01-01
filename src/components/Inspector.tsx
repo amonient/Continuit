@@ -48,7 +48,7 @@ export function Inspector() {
     if (pane.current) pane.current.scrollTop = 0;
   }, [selection?.kind, language]);
   return (
-    <aside ref={pane} aria-label="Inspector" className="overflow-y-auto border-l border-line bg-white px-[18px] py-5">
+    <aside ref={pane} aria-label="Inspector" className="overflow-y-auto border-l border-line bg-paper px-[18px] py-5">
       {!selection && <p className="text-muted">Choose something on the left to edit it.</p>}
       {selection?.kind === "project" && <ProjectEditor />}
       {selection?.kind === "scenes" && <SceneEditor key={selection.id} id={selection.id} />}
@@ -210,7 +210,7 @@ function SceneEditor({ id }: { id: string }) {
           if (target.matches("[data-writing]")) setField(target as HTMLInputElement);
         }}
       >
-        <div className="sticky -top-5 z-20 mb-1 flex min-h-11 items-center justify-between bg-white">
+        <div className="sticky -top-5 z-20 mb-1 flex min-h-11 items-center justify-between bg-paper">
           <h3 className="text-lg font-semibold">Script</h3>
           {field?.isConnected && <WritingTools field={field} />}
         </div>
@@ -554,7 +554,7 @@ function Header({ kind, id, name, onRename }: HeaderProps) {
         type="text"
         aria-label="Name"
         placeholder="Untitled"
-        className="-ml-2 h-10 w-[calc(100%+8px)] rounded-[3px] px-2 text-xl font-semibold hover:bg-field focus:bg-white focus:outline-2 focus:-outline-offset-2 focus:outline-navy"
+        className="-ml-2 h-10 w-[calc(100%+8px)] rounded-[3px] px-2 text-xl font-semibold hover:bg-field focus:bg-paper focus:outline-2 focus:-outline-offset-2 focus:outline-mark"
         value={name}
         // Something new is ready for its name to be typed.
         ref={input}

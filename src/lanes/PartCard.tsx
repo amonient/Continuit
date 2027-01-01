@@ -29,7 +29,7 @@ export const PartCard = memo(function PartCard({ data: { part } }: NodeProps<Par
   return (
     <section
       aria-label={`${titles[type]}: ${quest.name}`}
-      className={`h-full rounded-[3px] bg-white shadow-sm ring-1 ${type === "closes" ? "ring-muted" : "ring-quest"}`}
+      className={`h-full rounded-[3px] bg-paper shadow-sm ring-1 ${type === "closes" ? "ring-muted" : "ring-quest"}`}
     >
       <Handle
         type="target"

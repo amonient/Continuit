@@ -4,6 +4,7 @@
 @import "@fontsource/barlow/600.css";
 
 :root {
+  --paper: white;
   --navy: #152240;
   --ink: #181f2c;
   --muted: #545a5f;
@@ -12,9 +13,21 @@
   --story: #2b5db0;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1d232e;
+    --navy: #e6e9ef;
+    --ink: #e6e9ef;
+    --muted: #a7aebb;
+    --line: #363e4c;
+    --field: #2a313f;
+    --story: #8ab1f5;
+  }
+}
+
 html {
-  color-scheme: light;
-  background: white;
+  color-scheme: light dark;
+  background: var(--paper);
   scroll-behavior: smooth;
 }
 

@@ -94,7 +94,7 @@ export function Picker(props: Props) {
         aria-activedescendant={open && count > 0 ? `${listId}-${active}` : undefined}
         autoComplete="off"
         spellCheck={false}
-        className={`select h-9 w-full min-w-0 truncate rounded-[3px] bg-field pr-7 pl-2.5 hover:bg-field-hover focus:bg-white focus:outline-2 focus:-outline-offset-2 focus:outline-navy placeholder:text-muted ${open || !(unfinished ?? !chosen) ? "" : "text-warning-ink"}`}
+        className={`select h-9 w-full min-w-0 truncate rounded-[3px] bg-field pr-7 pl-2.5 hover:bg-field-hover focus:bg-paper focus:outline-2 focus:-outline-offset-2 focus:outline-mark placeholder:text-muted ${open || !(unfinished ?? !chosen) ? "" : "text-warning-ink"}`}
         value={open ? typed : (chosen?.name ?? otherwise)}
         placeholder={open ? (chosen?.name ?? "Type to search") : undefined}
         title={open ? undefined : chosen?.name}
@@ -114,7 +114,7 @@ export function Picker(props: Props) {
           aria-label={label}
           // Keeps the focus, so that a click lands before the list closes.
           onMouseDown={(event) => event.preventDefault()}
-          className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 min-w-44 overflow-y-auto rounded-[3px] border border-control bg-white py-1 shadow-lg"
+          className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 min-w-44 overflow-y-auto rounded-[3px] border border-control bg-paper py-1 shadow-lg"
         >
           {shown.map((option, index) => (
             <Option key={option.id} id={`${listId}-${index}`} active={index === active} onPick={() => choose(index)}>

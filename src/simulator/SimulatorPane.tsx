@@ -45,7 +45,7 @@ export function SimulatorPane() {
   return (
     <aside
       aria-label="Simulator"
-      className="flex min-h-0 flex-col border-l border-line bg-white"
+      className="flex min-h-0 flex-col border-l border-line bg-paper"
       onClickCapture={() => (isActing.current = true)}
     >
       <Header />
@@ -124,7 +124,7 @@ function LoadedFrom() {
         {isThere && rest.length > 0 && (
           <button
             type="button"
-            className="-ml-1.5 rounded-[3px] px-1.5 font-medium text-story hover:bg-white"
+            className="-ml-1.5 rounded-[3px] px-1.5 font-medium text-story hover:bg-paper"
             onClick={playToTheEnd}
           >
             Play on to where it gets stuck
@@ -366,8 +366,8 @@ function Stuck({ what, help }: { what: string; help: string }) {
 }
 
 const big =
-  "block w-full rounded-[3px] border border-control bg-white px-3 py-2 text-left wrap-anywhere " +
-  "hover:border-navy hover:bg-field disabled:border-line disabled:bg-white disabled:text-muted";
+  "block w-full rounded-[3px] border border-control bg-paper px-3 py-2 text-left wrap-anywhere " +
+  "hover:border-mark hover:bg-field disabled:border-line disabled:bg-paper disabled:text-muted";
 
 function Options({ now, project }: { now: Now & { type: "choice" | "noOption" }; project: Project }) {
   const block = blockOf(project, now);
@@ -457,7 +457,7 @@ function OpenScenes({ ids, project }: { ids: string[]; project: Project }) {
           type="search"
           aria-label="Search the open scenes"
           placeholder="Search"
-          className="mb-1.5 h-9 w-full rounded-[3px] bg-field px-2.5 hover:bg-field-hover focus:bg-white focus:outline-2 focus:-outline-offset-2 focus:outline-navy placeholder:text-muted"
+          className="mb-1.5 h-9 w-full rounded-[3px] bg-field px-2.5 hover:bg-field-hover focus:bg-paper focus:outline-2 focus:-outline-offset-2 focus:outline-mark placeholder:text-muted"
           value={wanted}
           onChange={(event) => setWanted(event.target.value)}
         />

@@ -16,14 +16,14 @@ interface Props {
 export function FindBar(props: Props) {
   const { input, search, onSearch, found, count, onStep, onClear } = props;
   return (
-    <div className="w-64 max-w-full rounded-[3px] border border-control bg-white">
+    <div className="w-64 max-w-full rounded-[3px] border border-control bg-paper">
       <input
         ref={input}
         type="search"
         aria-label="Search scenes"
         placeholder="Search names and script"
         title="Ctrl+F"
-        className="block h-[34px] w-full rounded-[3px] px-2.5 focus:outline-2 focus:-outline-offset-2 focus:outline-navy placeholder:text-muted"
+        className="block h-[34px] w-full rounded-[3px] px-2.5 focus:outline-2 focus:-outline-offset-2 focus:outline-mark placeholder:text-muted"
         value={search}
         onChange={(event) => onSearch(event.target.value)}
         onKeyDown={(event) => {

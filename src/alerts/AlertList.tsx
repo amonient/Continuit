@@ -71,7 +71,7 @@ function TextButton(props: { pressed?: boolean; onClick: () => void; children: s
     <button
       type="button"
       aria-pressed={props.pressed}
-      className="rounded-[3px] px-1.5 font-medium text-story hover:bg-white"
+      className="rounded-[3px] px-1.5 font-medium text-story hover:bg-paper"
       onClick={props.onClick}
     >
       {props.children}

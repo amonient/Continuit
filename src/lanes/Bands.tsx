@@ -11,7 +11,7 @@ export function Bands({ lanes, target }: { lanes: Lanes; target: Lane | null }) 
       {lanes.lanes.map((lane) => (
         <div
           key={lane.quest?.id ?? ""}
-          className={`pointer-events-none absolute -z-1 rounded-[3px] ${lane === target ? "bg-white outline-3 outline-navy" : "bg-white/45"}`}
+          className={`pointer-events-none absolute -z-1 rounded-[3px] ${lane === target ? "bg-paper outline-3 outline-mark" : "bg-paper/45"}`}
           style={{ left: -margin, top: lane.top, width: lanes.width + margin * 2, height: lane.height }}
         >
           {lane.quest && (

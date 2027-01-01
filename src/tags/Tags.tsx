@@ -89,7 +89,7 @@ export function Colors({ value, onChange, isSmall }: ColorProps) {
           aria-checked={color === value}
           aria-label={color[0]!.toUpperCase() + color.slice(1)}
           title={color[0]!.toUpperCase() + color.slice(1)}
-          className={`rounded-[3px] ring-navy ring-offset-2 aria-checked:ring-2 ${isSmall ? "size-4" : "size-7"}`}
+          className={`rounded-[3px] ring-mark ring-offset-2 ring-offset-paper aria-checked:ring-2 ${isSmall ? "size-4" : "size-7"}`}
           style={{ background: shade(color) }}
           onClick={() => onChange(color)}
         />

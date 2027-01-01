@@ -30,7 +30,7 @@ export function LaneNames({ lanes, marked, onAddScene }: Props) {
   const first = lanes.find(isMarked);
   let last = -Infinity;
   return (
-    <div className="absolute inset-y-0 left-0 z-4 w-44 overflow-hidden border-r border-line bg-white @max-xl:w-28">
+    <div className="absolute inset-y-0 left-0 z-4 w-44 overflow-hidden border-r border-line bg-paper @max-xl:w-28">
       {lanes.map((lane) => {
         const top = y + lane.top * zoom;
         const height = lane.height * zoom;
@@ -53,7 +53,7 @@ export function LaneNames({ lanes, marked, onAddScene }: Props) {
           />
         );
       })}
-      <div className="absolute inset-x-0 bottom-0 border-t border-line bg-white p-1.5 whitespace-nowrap @max-xl:px-0">
+      <div className="absolute inset-x-0 bottom-0 border-t border-line bg-paper p-1.5 whitespace-nowrap @max-xl:px-0">
         {lanes.length === 1 && (
           <p className="px-1.5 pb-1 text-[15px] whitespace-normal text-muted">Every side quest gets a lane of its own.</p>
         )}

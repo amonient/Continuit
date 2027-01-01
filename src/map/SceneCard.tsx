@@ -21,10 +21,10 @@ export const SceneCard = memo(function SceneCard({ data, selected }: NodeProps<S
   const about = [isStart && "Start", scene.open && "Open to walk in", area].filter(Boolean);
   return (
     <div
-      className={`h-full rounded-[3px] shadow-sm ${mark ? tints[mark] : "bg-white"} ${selected || isPlaying ? `${thick} ring-navy` : mark ? `${thick} ${rings[mark]}` : note ? `${thick} ring-story` : "ring-1 ring-control"}`}
+      className={`h-full rounded-[3px] shadow-sm ${mark ? tints[mark] : "bg-paper"} ${selected || isPlaying ? `${thick} ring-mark` : mark ? `${thick} ${rings[mark]}` : note ? `${thick} ring-story` : "ring-1 ring-control"}`}
     >
       {(mark || isUnproven) && (
-        <span className="absolute -top-3 -right-3 z-1 flex items-center rounded-full bg-white p-0.5 shadow-sm group-data-far/map:-top-7 group-data-far/map:-right-7">
+        <span className="absolute -top-3 -right-3 z-1 flex items-center rounded-full bg-paper p-0.5 shadow-sm group-data-far/map:-top-7 group-data-far/map:-right-7">
           <AlertIcon
             kind={mark ?? "unproven"}
             label={mark ? sayAlerts(alerts!, mark) : "Not proven"}
@@ -122,11 +122,11 @@ function ExitRow({ exit, color, mark }: { exit: Exit; color: string; mark: Sever
   const isMissing = useProject((p) => typeof to === "object" && !p.scenes[to.scene]);
   const place = isMissing ? "Missing scene" : typeof to === "string" ? places[to] : "";
   const [words, dot] = isMissing
-    ? ["text-broken", "border-broken! bg-white"]
+    ? ["text-broken", "border-broken! bg-paper"]
     : to === "unset"
-      ? ["text-warning-ink", "border-warning! bg-white"]
+      ? ["text-warning-ink", "border-warning! bg-paper"]
       : typeof to === "string"
-        ? ["text-muted", "border-control! bg-white"]
+        ? ["text-muted", "border-control! bg-paper"]
         : ["", mark ? dots[mark] : color];
   return (
     <div

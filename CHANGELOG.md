@@ -14,6 +14,7 @@
 - Coloured tags for scenes, such as "draft" or "needs art". They show on the map, and choosing one
   points out its scenes. Tags from Twine come along when you import a story
 - Sticky notes on the map, for plans and reminders
+- Dark mode: choose light, dark or the same as your computer, at the bottom right
 
 Projects are saved in a newer format, which 1.4.0 cannot open. A game needs the new player for
 Unity or Godot before it can play a story with words that change. Other stories are exported as before.

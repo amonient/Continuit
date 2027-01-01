@@ -1,5 +1,6 @@
 /** Everything the interface asks of the desktop app. */
 
+import { setTheme } from "@tauri-apps/api/app";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { documentDir } from "@tauri-apps/api/path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -115,6 +116,11 @@ export function addPlayer(engine: GameEngine, game: string): Promise<void> {
 /** Makes a copy of a sample to play with, unless there is one. Gives its folder. */
 export function copySample(sample: string, parent: string): Promise<string> {
   return invoke("copy_sample", { sample, parent });
+}
+
+/** Makes every window of the app light or dark, or like the computer. */
+export function dressWindows(theme: "light" | "dark" | null): Promise<void> {
+  return setTheme(theme);
 }
 
 export function showGuide(): Promise<void> {

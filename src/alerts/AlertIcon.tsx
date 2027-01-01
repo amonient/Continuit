@@ -35,7 +35,7 @@ export function AlertIcon({ kind, label, className = "size-4" }: Props) {
       {label && <title>{label}</title>}
       <path
         d={shape}
-        fill={isQuestion ? "white" : "currentColor"}
+        fill={isQuestion ? "var(--color-paper)" : "currentColor"}
         stroke="currentColor"
         strokeWidth={isQuestion ? 1.5 : 1}
         strokeLinejoin="round"
@@ -52,7 +52,7 @@ export function AlertIcon({ kind, label, className = "size-4" }: Props) {
         <path
           d={marks[kind]}
           fill="none"
-          stroke="white"
+          stroke="var(--color-paper)"
           strokeWidth="1.9"
           strokeLinecap="round"
           strokeLinejoin="round"

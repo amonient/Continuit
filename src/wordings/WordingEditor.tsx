@@ -51,7 +51,7 @@ export function WordingFields({ wording, onChange }: { wording: Wording; onChang
       <Field label="It changes">
         <Select value={varies ?? "when"} options={ways} onChange={(way) => onChange(inWay(wording, way))} />
       </Field>
-      <div className="sticky -top-5 z-20 mt-2 mb-1 flex min-h-11 items-center justify-between bg-white">
+      <div className="sticky -top-5 z-20 mt-2 mb-1 flex min-h-11 items-center justify-between bg-paper">
         <h3 className="text-lg font-semibold">What it says</h3>
         {field?.isConnected && <WritingTools field={field} inWording />}
       </div>

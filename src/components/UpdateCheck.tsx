@@ -6,7 +6,7 @@ import { Button, Dialog, PrimaryButton } from "./fields";
 type State = "ready" | "checking" | "newest" | "failed" | { newer: string };
 
 const button =
-  "h-7 shrink-0 rounded-[3px] px-1.5 font-medium text-story hover:bg-field disabled:text-muted disabled:hover:bg-white";
+  "h-7 shrink-0 rounded-[3px] px-1.5 font-medium text-story hover:bg-field disabled:text-muted disabled:hover:bg-paper";
 
 /** Looks for a newer version when it is pressed, and never by itself. */
 export function UpdateCheck({ version }: { version: string }) {

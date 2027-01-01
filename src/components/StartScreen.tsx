@@ -62,7 +62,7 @@ export function StartScreen({ onImport }: { onImport: (imported: Imported) => vo
 
   return (
     <main className="overflow-y-auto bg-linear-to-b from-canvas-top to-canvas-bottom p-6">
-      <div className="mx-auto mt-[5vh] grid max-w-3xl grid-cols-2 gap-10 rounded-[3px] bg-white p-7">
+      <div className="mx-auto mt-[5vh] grid max-w-3xl grid-cols-2 gap-10 rounded-[3px] bg-paper p-7">
         <form className="space-y-4" onSubmit={onCreate}>
           <h2 className="text-xl font-semibold">New project</h2>
           <Field label="Name">

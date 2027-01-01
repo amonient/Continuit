@@ -117,7 +117,7 @@ function ConditionEditor({ value, onChange, onRemove }: EditorProps) {
         aria-pressed={negated}
         title="Turn the condition around"
         onClick={() => onChange(negated ? inner : { type: "not", of: inner })}
-        className="h-9 shrink-0 rounded-[3px] border border-control px-2 font-medium text-muted hover:bg-field aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white"
+        className="h-9 shrink-0 rounded-[3px] border border-control px-2 font-medium text-muted hover:bg-field aria-pressed:border-mark aria-pressed:bg-navy aria-pressed:text-white"
       >
         Not
       </button>
@@ -126,7 +126,7 @@ function ConditionEditor({ value, onChange, onRemove }: EditorProps) {
       ) : (
         <select
           aria-label="Condition type"
-          className="select h-9 min-w-0 flex-1 rounded-[3px] bg-field pr-7 pl-2.5 font-medium hover:bg-field-hover focus:outline-2 focus:-outline-offset-2 focus:outline-navy"
+          className="select h-9 min-w-0 flex-1 rounded-[3px] bg-field pr-7 pl-2.5 font-medium hover:bg-field-hover focus:outline-2 focus:-outline-offset-2 focus:outline-mark"
           value={inner.type}
           onChange={(event) => change(converted(inner, event.target.value as Condition["type"]))}
         >

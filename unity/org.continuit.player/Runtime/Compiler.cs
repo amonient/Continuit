@@ -237,8 +237,18 @@ namespace Continuit
         public int QuestStatus;
     }
 
+    /// <summary>Words that depend on what happened. Without a condition they always do.</summary>
+    internal sealed class WordingCase
+    {
+        public Condition When;
+        public string Text;
+    }
+
     public sealed partial class Story
     {
+        readonly Dictionary<string, List<WordingCase>> wordings =
+            new Dictionary<string, List<WordingCase>>(StringComparer.Ordinal);
+
         internal readonly List<Variable> Variables = new List<Variable>();
         internal readonly List<SceneSteps> Steps = new List<SceneSteps>();
         internal readonly List<Expiry> Expiries = new List<Expiry>();
@@ -304,7 +314,26 @@ namespace Continuit
             var index = 0;
             foreach (var json in bundle.Objects("scenes")) Steps.Add(ReadScene(json, Scenes[index++], windows));
             FindReturning();
+
+            foreach (var json in world.Objects("wordings"))
+            {
+                var cases = new List<WordingCase>();
+                foreach (var one in json.Objects("cases"))
+                    cases.Add(new WordingCase
+                    {
+                        When = ReadCondition(one.Object("when")),
+                        Text = Translated(one.Text("id"), one.Text("text") ?? ""),
+                    });
+                cases.Add(new WordingCase { Text = Translated(json.Text("id"), json.Text("text") ?? "") });
+                wordings[json.Text("id") ?? ""] = cases;
+            }
         }
+
+        /// <summary>What a wording says now, or null for anything that is not one.</summary>
+        internal string Says(string id, int[] values) =>
+            wordings.TryGetValue(id, out var cases)
+                ? cases.Find(one => Condition.HoldsOrNone(one.When, values)).Text
+                : null;
 
         string Translated(string key, string text)
         {

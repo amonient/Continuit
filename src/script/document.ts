@@ -58,6 +58,12 @@ export function documentParts(project: Project): FilePart[] {
           paragraph("Option", said(row.text), only(row.onlyIf)) +
           paragraph("Result", ...(row.then ? [run(`${row.then}. `, muted)] : []), run("→ ", muted), link(row.to))
         );
+      case "words":
+        return paragraph(
+          "Line",
+          run(row.onlyIf ? `If ${row.onlyIf}  ` : "Otherwise  ", muted),
+          row.text ? said(row.text) : run("Nothing", muted),
+        );
       case "aside":
         return paragraph("Aside", run(row.to ? `${row.text} → ` : row.text, muted), row.to ? link(row.to) : "");
     }

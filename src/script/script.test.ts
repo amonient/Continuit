@@ -38,12 +38,15 @@ test("has each scene and text once, in the order of the story", () => {
   for (const sample of Object.values(samples)) {
     const project = readProject(sample);
     const scenes = script(project).flatMap((part) => part.scenes);
-    expect(scenes.map((s) => s.id).sort()).toEqual(Object.keys(project.scenes).sort());
+    expect(scenes.map((s) => s.id).sort()).toEqual(
+      [...Object.keys(project.scenes), ...project.world.wordings.map((w) => w.id)].sort(),
+    );
     const written = Object.values(project.scenes)
       .flatMap((s) => s.blocks)
       .flatMap((b) =>
         b.type === "dialogue" ? [[b.id, b.text]] : b.type === "choice" ? [[b.id, b.prompt], ...b.options.map((o) => [o.id, o.text])] : [],
       )
+      .concat(project.world.wordings.flatMap((w) => [...(w.cases ?? []), w].map((one) => [one.id, one.text])))
       .filter(([, text]) => text);
     const ids = spreadsheetRows(project).slice(1).map((row) => row[0]);
     expect(ids.sort()).toEqual(written.map(([id]) => id).sort());
@@ -54,6 +57,14 @@ test("has each scene and text once, in the order of the story", () => {
 
 test("the document reads like a script", () => {
   const text = paragraphs(every);
+  expect(text.slice(-6)).toEqual([
+    "The weather",
+    "If Storm is coming off  flat water",
+    expect.stringMatching(/^If Divers' guild .*  waves, and \{Divers' guild\} friends$/),
+    "Otherwise  waves",
+    "Nothing yet",
+    "Otherwise  Nothing",
+  ]);
   expect(text[0]).toBe("The Drowned Bell");
   expect(text).toContain("Mara (wary)  Only if not (Met Mara on)");
   expect(text).toContain("Do not ring it, {player}. {Rope} ropes, {Divers' guild} friends, day {day}.");
@@ -103,7 +114,7 @@ test("scenes go under their chapters and side quests, or stand alone", () => {
   ]);
   expect(hub[0]!.scenes[0]!.name).toBe("Festival eve");
 
-  const world = { ...every.world, chapters: [], quests: [] };
+  const world = { ...every.world, chapters: [], quests: [], wordings: [] };
   const scenes = { scn_x: { name: "Only", blocks: [] } };
   expect(script({ ...every, world, scenes }).map((part) => part.title)).toEqual([null]);
 });

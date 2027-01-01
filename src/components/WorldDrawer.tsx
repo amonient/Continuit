@@ -32,6 +32,7 @@ const plainSections: [WorldKind, string][] = [
   ["stats", "Stats"],
   ["areas", "Areas"],
   ["flags", "Global flags"],
+  ["wordings", "Wordings"],
   ["rules", "Rules"],
 ];
 

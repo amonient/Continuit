@@ -150,6 +150,16 @@ class Editor {
     });
   }
 
+  /** Makes one step of undo of everything that `run` edits. */
+  together(run: () => void) {
+    const { project, selection, past } = this.#state;
+    this.#lastMerge = null;
+    run();
+    this.#lastMerge = null;
+    if (!project || this.#state.project === project) return;
+    this.#set({ ...this.#state, past: [...past, { project, selection }].slice(-mostSteps) });
+  }
+
   undo() {
     const { project, selection, past, future } = this.#state;
     const moment = past.at(-1);

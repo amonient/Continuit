@@ -24,6 +24,7 @@ pub fn project(world: Value, scenes: Value) -> Project {
         areas: from(list("areas")),
         flags: from(list("flags")),
         rules: from(list("rules")),
+        wordings: from(list("wordings")),
     };
     project.scenes = from(scenes);
     project

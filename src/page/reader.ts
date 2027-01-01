@@ -3,7 +3,7 @@
 import type { Move, Now, Played, PlayEvent, Values } from "../simulator/model";
 import { roll } from "../story/chance";
 import type { Music, Picture, Scene, World } from "../story/model";
-import { runs, valuesIn } from "../story/text";
+import { runs, valuesIn, wordsOf } from "../story/text";
 import type { Play } from "./engine";
 import type { Look } from "./look";
 import { notebook, type Slot, type Spot } from "./notes";
@@ -65,16 +65,16 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
   );
   const picker = document.getElementById("language") as HTMLSelectElement;
   const scenes = new Map(story.scenes.map((scene) => [scene.id, scene]));
-  const { npcs = [], areas = [] } = story.world;
+  const { npcs = [], areas = [], wordings = [] } = story.world;
   const place = `continuit:${story.start ?? ""}:${story.name}`;
-  const usesName = story.scenes.some((scene) =>
-    scene.blocks.some((block) => {
-      if (block.type === "dialogue") return valuesIn(block.text).includes("player");
-      if (block.type !== "choice") return false;
-      const texts = [block.prompt ?? "", ...block.options.map((o) => o.text)];
-      return texts.some((text) => valuesIn(text).includes("player"));
-    }),
-  );
+  const hasName = (text = "") => valuesIn(text).includes("player");
+  const usesName =
+    story.scenes.some((scene) =>
+      scene.blocks.some((block) => {
+        if (block.type === "dialogue") return hasName(block.text);
+        return block.type === "choice" && (hasName(block.prompt) || block.options.some((o) => hasName(o.text)));
+      }),
+    ) || wordings.some(({ text, cases = [] }) => hasName(text) || cases.some((one) => hasName(one.text)));
 
   /** What the reader did, what they are called, and the language they picked. */
   let { moves, name, picked, isQuiet } = kept();
@@ -248,7 +248,7 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     const element = make(tag, className);
     element.dir = "auto";
     speak(element, key, original);
-    for (const { text: words, bold, italic } of runs(translated(key) || text, fill)) {
+    for (const { text: words, bold, italic } of runs(translated(key) || text, fill, wordsOf(wordings, values, translated))) {
       const styled = italic ? make("em", "", words) : words;
       element.append(bold ? make("strong", "", styled) : styled);
     }

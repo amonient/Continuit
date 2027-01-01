@@ -313,6 +313,22 @@ func test_a_save_outlives_changes_to_the_story() -> void:
 	_same(gone.now.reason, ContinuitMoment.Reason.NOTHING_OPEN)
 
 
+func test_says_what_depends_on_what_happened() -> void:
+	var text := bundle(SCENES.replace("Then we walk.", "So, {wrd_kit} on day {day}."),
+			"\"translations\": {\"fr\": {\"cas_two\": \"{itm_rope} cordes\"}},").replace("\"world\": {", """"world": {
+		"wordings": [{"id": "wrd_kit", "name": "Kit", "text": "*a* rope", "cases": [{"id": "cas_two", "text": "{itm_rope} ropes",
+			"when": {"type": "item", "item": "itm_rope", "compare": ">", "value": 1}}]}],""")
+	var play := begin(text)
+	play.go_on()
+	_same(play.now.rich_text, "So, [i]a[/i] rope on day 1.")
+	play.give_item("itm_rope")
+	_same(play.now.text, "So, 2 ropes on day 1.")
+	_same(play.fill("{wrd_kit}{wrd_gone}"), "2 ropes{wrd_gone}")
+	play = ContinuitPlaythrough.new(ContinuitStory.parse(text, "fr"))
+	play.give_item("itm_rope")
+	_same(play.fill("{wrd_kit}"), "2 cordes")
+
+
 func test_can_be_read_in_another_language() -> void:
 	var text := bundle(SCENES, """"language": "en-GB", "translations": {"pl": {}, "fr": {
 		"name": "Essai", "npc_mara": "Marie", "stg_ask": "Demander", "are_quay": "Quai",
@@ -346,7 +362,7 @@ func test_refuses_what_is_not_a_story_or_save() -> void:
 		_same(ContinuitStory.parse(text), null, text)
 		_same(_watch.take().size(), 1, text)
 	_same(ContinuitStory.read(null), null)
-	_same(ContinuitStory.parse("{\"continuit\": 4}"), null)
+	_same(ContinuitStory.parse("{\"continuit\": 5}"), null)
 	_same(ContinuitStory.parse(bundle(SCENES.replace("choice", "minigame"))), null)
 	_errors(["This is not a story exported from Continuit.",
 			"This story was exported by a newer version of Continuit. Update the Continuit player in this project to play it.",

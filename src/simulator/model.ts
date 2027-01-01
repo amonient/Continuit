@@ -19,7 +19,7 @@ export type Move =
   | { type: "jump"; scene: string }
   | { type: "set"; fact: Fact };
 
-/** The values that a text shows, by what it has in braces. */
+/** The values that a text shows, by what it has in braces. For a wording it is which of its cases holds. */
 export type Values = Record<string, number>;
 
 /** One thing a story remembers, and what it is now. */

@@ -4,7 +4,7 @@
  * Unity player and continuit_text.gd in the Godot one follow the same ones.
  */
 
-import type { Project, World } from "./model";
+import type { Project, Wording, World } from "./model";
 
 /** Some of a text, all in one style. */
 export interface Run {
@@ -19,8 +19,11 @@ const special = /\\([*{])|\{([^{}\n]+)\}|\*+/g;
 /** Gives what to show for a value, or nothing to show it as it is written. */
 export type Fill = (name: string) => string | undefined;
 
-/** Reads the styles and puts in the values. */
-export function runs(text: string, fill: Fill): Run[] {
+/**
+ * Reads the styles and puts in the values. `words` gives what a wording says,
+ * which has values and styles of its own, but no other wordings.
+ */
+export function runs(text: string, fill: Fill, words: Fill = () => undefined): Run[] {
   const parts: Run[] = [];
   /** Stars that could still begin a style, with the part that they are. */
   let open: { count: number; part: number; at: number }[] = [];
@@ -63,7 +66,11 @@ export function runs(text: string, fill: Fill): Run[] {
     if (match.index > done) add(text.slice(done, match.index));
     done = match.index + whole.length;
     if (escaped) add(escaped);
-    else if (name) add(fill(name) ?? whole);
+    else if (name) {
+      const said = words(name);
+      if (said === undefined) add(fill(name) ?? whole);
+      else parts.push(...runs(said, fill));
+    }
     else stars(whole.length, match.index);
   }
   if (done < text.length) add(text.slice(done));
@@ -97,6 +104,22 @@ export function swap(text: string, change: (name: string) => string | undefined)
   });
 }
 
+/**
+ * What wordings say. `cases` has which of their cases holds, and `translated`
+ * gives the words in another language, by the ID of the case.
+ */
+export function wordsOf(
+  wordings: readonly Wording[],
+  cases: Record<string, number> = {},
+  translated: Fill = () => undefined,
+): Fill {
+  return (id) => {
+    const wording = cases[id] === undefined ? undefined : wordings.find((w) => w.id === id);
+    const said = wording && (wording.cases?.[cases[id]!] ?? wording);
+    return said && (translated(said.id) || (said.text ?? ""));
+  };
+}
+
 // ---- As the author sees it ----
 
 /** Something a text can show. */
@@ -112,6 +135,7 @@ const kinds = [
   ["items", "item"],
   ["stats", "stat"],
   ["factions", "faction"],
+  ["wordings", "wording"],
 ] as const;
 
 /** Worlds are never changed in place, so each is read only once. */

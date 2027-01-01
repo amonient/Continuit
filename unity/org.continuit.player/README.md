@@ -93,6 +93,7 @@ play.PlayerName = nameField.value;
 ```
 
 It goes with the save. Until then the story uses the name from Continuit's project settings.
+Words that depend on what happened are filled in as well.
 To put the values in a text of your own, call `play.Fill(text)`, or `play.Fill(text, rich: true)`
 to have the styles.
 

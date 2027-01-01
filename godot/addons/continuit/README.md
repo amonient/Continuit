@@ -85,6 +85,7 @@ play.player_name = name_edit.text
 ```
 
 It goes with the save. Until then the story uses the name from Continuit's project settings.
+Words that depend on what happened are filled in as well.
 To put the values in a text of your own, call `play.fill(text)`, or `play.fill(text, true)`
 to have the styles.
 

@@ -16,6 +16,8 @@ pub enum Shown {
     Item(ItemId),
     Stat(StatId),
     Faction(FactionId),
+    /// Words that depend on what happened, with values of their own.
+    Wording(WordingId),
     /// Not anything a story can show, so it is shown as it is written.
     Unknown(String),
 }
@@ -79,6 +81,7 @@ impl fmt::Display for Shown {
             Shown::Item(id) => id.fmt(f),
             Shown::Stat(id) => id.fmt(f),
             Shown::Faction(id) => id.fmt(f),
+            Shown::Wording(id) => id.fmt(f),
             Shown::Unknown(name) => f.write_str(name),
         }
     }
@@ -93,6 +96,7 @@ fn read(name: &str) -> Shown {
             .map(Shown::Item)
             .or_else(|_| name.parse().map(Shown::Stat))
             .or_else(|_| name.parse().map(Shown::Faction))
+            .or_else(|_| name.parse().map(Shown::Wording))
             .unwrap_or_else(|_| Shown::Unknown(name.into())),
     }
 }

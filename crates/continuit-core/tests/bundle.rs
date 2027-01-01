@@ -91,7 +91,7 @@ fn a_bundle_has_the_translations_without_what_they_were_made_from() {
 fn only_a_story_with_chance_or_visits_needs_a_newer_player() {
     for (name, project) in projects() {
         let bundle: Value = serde_json::from_str(&bundle::render(&project)).unwrap();
-        let version = if name == "every-feature" { 3 } else { 2 };
+        let version = if name == "every-feature" { 4 } else { 2 };
         assert_eq!(bundle["continuit"], version, "{name}");
     }
     for scene in [
@@ -111,7 +111,7 @@ fn only_a_story_with_chance_or_visits_needs_a_newer_player() {
 fn a_bundle_from_a_newer_version_is_not_guessed_at() {
     let text = bundle::render(&Project::new("x"));
     assert!(bundle::read(text.as_bytes()).is_some());
-    let newer = text.replace("\"continuit\": 2", "\"continuit\": 4");
+    let newer = text.replace("\"continuit\": 2", "\"continuit\": 5");
     assert_ne!(newer, text);
     assert!(bundle::read(newer.as_bytes()).is_none());
 }
@@ -270,7 +270,12 @@ fn says(project: &Project, story: &Story, state: &State) -> Vec<String> {
     };
     let player = project.settings.player_name.as_deref().unwrap_or("Player");
     let fill = |text: &String| {
-        let mut text = text.replace('*', "").replace("{player}", player);
+        let mut text = text.clone();
+        for (index, wording) in project.world.wordings.iter().enumerate() {
+            let words = wording.says(story.case_of(index, state));
+            text = text.replace(&format!("{{{}}}", wording.id), words);
+        }
+        text = text.replace('*', "").replace("{player}", player);
         for (index, variable) in story.variables().iter().enumerate() {
             let name = match &variable.subject {
                 Subject::Item(id) => id.to_string(),
@@ -319,7 +324,17 @@ fn stretched(seed: u64) -> Project {
         "Day {day}, {player}.",
         "{itm_i} {itm_big} {fac_f}{fac_big}",
         "{flg_x} {Name} {",
+        "{wrd_a}, *{wrd_b}* {wrd_gone}",
     ];
+    if rng.u8(..3) > 0 {
+        let scenes = project.scenes.len();
+        project.world.wordings = from(json!([
+            {"id": "wrd_a", "name": "", "text": "{stt_n} *or* {player}", "cases": [
+                {"id": "cas_1", "when": random::condition(rng, scenes, 2), "text": "day {day}"},
+                {"id": "cas_2", "when": random::condition(rng, scenes, 1)}]},
+            {"id": "wrd_b", "name": "", "cases": [
+                {"id": "cas_3", "when": random::condition(rng, scenes, 2), "text": "{wrd_gone}!"}]}]));
+    }
     project.settings.player_name = rng.bool().then(|| "Wren".into());
     for block in project.scenes.values_mut().flat_map(|s| &mut s.blocks) {
         let mut say = |text: &mut String| *text = says[rng.usize(..says.len())].into();
@@ -474,6 +489,23 @@ fn write_walks() {
             .collect();
         save(&format!("random-{index}.json"), &walks);
     }
+}
+
+#[test]
+fn only_stories_with_wordings_need_the_newest_player() {
+    let (_, mut project) = projects().pop().unwrap();
+    let head = |project: &Project| {
+        let bundle: Value = serde_json::from_str(&bundle::render(project)).unwrap();
+        (
+            bundle["continuit"].clone(),
+            bundle["world"]["wordings"].clone(),
+        )
+    };
+    let (version, wordings) = head(&project);
+    assert_eq!(version, 4);
+    assert_eq!(wordings[0].get("notes"), None);
+    project.world.wordings.clear();
+    assert_eq!(head(&project), (json!(3), Value::Null));
 }
 
 #[test]

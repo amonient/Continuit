@@ -23,6 +23,8 @@ export type Row =
   | { type: "line"; id: string; speaker: string | null; emotion: string; onlyIf: string; text: string }
   | { type: "prompt"; id: string; text: string }
   | { type: "option"; id: string; onlyIf: string; text: string; then: string; to: Place }
+  /** What a wording says in one case. */
+  | { type: "words"; id: string; onlyIf: string; text: string }
   /** What players do not get to see happen. */
   | { type: "aside"; text: string; to?: Place };
 
@@ -48,6 +50,12 @@ export function script(project: Project): Part[] {
     const part = parts.get(scene.quest ?? "") ?? parts.get(scene.chapter ?? "") ?? others;
     part.scenes.push(readScene(project, id, scene));
   }
+  const wordings = world.wordings.map(({ id, name, cases = [], text = "" }) => {
+    const rows = cases.map((one) => ({ id: one.id, onlyIf: describe(one.when, project), text: one.text ?? "" }));
+    const all = [...rows, { id, onlyIf: "", text }].map((row) => ({ type: "words" as const, ...row }));
+    return { id, name: name || "Untitled", about: [], rows: all };
+  });
+  parts.set("wordings", { title: "Wordings", scenes: wordings });
   const found = [...parts.values()].filter((part) => part.scenes.length > 0);
   if (found.length === 1 && found[0] === others) others.title = null;
   return found;

@@ -117,6 +117,9 @@ ids! {
     AreaId = "are_";
     FlagId = "flg_";
     RuleId = "rul_";
+    WordingId = "wrd_";
+    /// What a wording says in one situation.
+    CaseId = "cas_";
     /// What a reader wrote about the story.
     NoteId = "not_";
 }

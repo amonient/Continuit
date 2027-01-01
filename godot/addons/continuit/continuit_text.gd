@@ -53,7 +53,9 @@ static func rich(from: Array[Run]) -> String:
 
 
 ## [param fill] gives what to show for a value, or null to show it as it is written.
-static func runs(text: String, fill: Callable) -> Array[Run]:
+## [param words] gives what a wording says, which has values and styles of its own, but
+## no other wordings. It gives null for anything else.
+static func runs(text: String, fill: Callable, words := Callable()) -> Array[Run]:
 	var parts: Array[Run] = []
 	var open: Array[Mark] = []
 	var done := 0
@@ -65,8 +67,13 @@ static func runs(text: String, fill: Callable) -> Array[Run]:
 		if found.get_start(1) >= 0:
 			parts.append(Run.new(found.get_string(1)))
 		elif found.get_start(2) >= 0:
-			var value: Variant = fill.call(found.get_string(2))
-			parts.append(Run.new(found.get_string() if value == null else value))
+			var name := found.get_string(2)
+			var said: Variant = words.call(name) if words.is_valid() else null
+			if said != null:
+				parts.append_array(runs(said, fill))
+			else:
+				var value: Variant = fill.call(name)
+				parts.append(Run.new(found.get_string() if value == null else value))
 		else:
 			_stars(text, done - at, at, parts, open)
 	if done < text.length():

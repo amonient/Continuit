@@ -95,7 +95,7 @@ class Import {
     this.#story = story;
     this.#project = {
       settings: { format: 6, name },
-      world: { chapters: [], quests: [], npcs: [], items: [], factions: [], stats: [], areas: [], flags: [], rules: [] },
+      world: { chapters: [], quests: [], npcs: [], items: [], factions: [], stats: [], areas: [], flags: [], rules: [], wordings: [] },
       scenes: {},
       layout: { scenes: {} },
     };

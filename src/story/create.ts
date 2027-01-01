@@ -13,6 +13,8 @@ const prefixes = {
   areas: "are",
   flags: "flg",
   rules: "rul",
+  wordings: "wrd",
+  cases: "cas",
   stages: "stg",
   blocks: "blk",
   options: "opt",
@@ -55,6 +57,7 @@ export const kindNames: Record<WorldKind | "scenes", string> = {
   areas: "area",
   flags: "flag",
   rules: "rule",
+  wordings: "wording",
 };
 
 /** What an ID is for, from how it starts. */
@@ -63,23 +66,24 @@ export function kindOf(id: string): WorldKind | "scenes" | null {
   return kinds.find((kind) => id.startsWith(`${prefixes[kind]}_`)) ?? null;
 }
 
-const defaults: { [K in WorldKind]: Omit<World[K][number], "id" | "name"> } = {
-  chapters: {},
-  quests: {},
-  npcs: {},
-  items: { max: 1 },
-  factions: { min: -10, start: 0, max: 10 },
-  stats: { min: 0, start: 0, max: 10 },
-  areas: { unlocked: true },
-  flags: {},
-  rules: { must: "never", when: newCondition("flag") },
+const defaults: { [K in WorldKind]: () => Omit<World[K][number], "id" | "name"> } = {
+  chapters: () => ({}),
+  quests: () => ({}),
+  npcs: () => ({}),
+  items: () => ({ max: 1 }),
+  factions: () => ({ min: -10, start: 0, max: 10 }),
+  stats: () => ({ min: 0, start: 0, max: 10 }),
+  areas: () => ({ unlocked: true }),
+  flags: () => ({}),
+  rules: () => ({ must: "never", when: newCondition("flag") }),
+  wordings: () => ({ cases: [newCase()] }),
 };
 
 /** Adds something to the world and returns its ID. */
 export function addEntity(project: Project, kind: WorldKind, name: string): string {
   const id = newId(kind);
   const list = project.world[kind] as { id: string; name: string }[];
-  list.push({ id, name, ...defaults[kind] });
+  list.push({ id, name, ...defaults[kind]() });
   return id;
 }
 
@@ -130,6 +134,10 @@ export function newOption() {
 
 export function newBranch() {
   return { id: newId("branches"), when: newCondition("flag") };
+}
+
+export function newCase() {
+  return { id: newId("cases"), when: newCondition("flag") };
 }
 
 export function newOutcome(weight = 50) {

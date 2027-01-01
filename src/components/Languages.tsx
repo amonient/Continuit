@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { editor, useEditor, useProject, type Failure } from "../editor/editor";
 import { asFailure, chooseExport, exportSpreadsheet } from "../platform";
+import { kindOf } from "../story/create";
 import type { Project } from "../story/model";
 import { withNames } from "../story/text";
 import { languageName, languages, usual } from "../translate/languages";
@@ -209,7 +210,7 @@ function Text({ original, language, translated }: TextProps) {
             <button
               type="button"
               className="font-medium text-story hover:underline"
-              onClick={() => editor.select({ kind: "scenes", id: scene.id })}
+              onClick={() => editor.select({ kind: kindOf(scene.id) ?? "scenes", id: scene.id })}
             >
               {scene.name}
             </button>

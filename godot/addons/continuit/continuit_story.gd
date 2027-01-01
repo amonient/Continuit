@@ -7,7 +7,7 @@ extends RefCounted
 ## The version of this player.
 const VERSION := "1.4.0"
 ## The version of the exported file that this player reads.
-const BUNDLE_VERSION := 3
+const BUNDLE_VERSION := 4
 
 enum NpcStatus { ALIVE, DEAD, MISSING }
 enum QuestStatus { NOT_STARTED, ACTIVE, COMPLETED, FAILED }
@@ -241,6 +241,12 @@ class _Scene:
 		return found
 
 
+## What a wording says when this holds. The last has no condition.
+class _Case:
+	var when: _Condition
+	var text: String
+
+
 class _Expiry:
 	var until: _Condition
 	var expired: int
@@ -251,6 +257,8 @@ class _Expiry:
 var _variables: Array[_Variable] = []
 var _scenes: Array[_Scene] = []
 var _expiries: Array[_Expiry] = []
+## The cases of each wording, by its ID.
+var _wordings := {}
 ## Position of the start scene, or -1.
 var _start := -1
 
@@ -333,6 +341,23 @@ func _read_all(bundle: Dictionary, in_language: String) -> void:
 		_scenes.append(_read_scene(json, scenes[index], windows))
 		index += 1
 	_find_returning()
+
+	for json in _objects(world, "wordings"):
+		var cases: Array[_Case] = []
+		for each: Dictionary in _objects(json, "cases") + [json]:
+			var made := _Case.new()
+			made.when = null if each == json else _read_condition(each, "when")
+			made.text = _translated(_text(each, "id"), _text(each, "text"))
+			cases.append(made)
+		_wordings[_text(json, "id")] = cases
+
+
+## What a wording says now, or null for anything that is not one.
+func _says(id: String, values: PackedInt64Array) -> Variant:
+	for each: _Case in _wordings.get(id, []):
+		if each.when == null or each.when.holds(values):
+			return each.text
+	return null
 
 
 # Fields that are left out read as empty.

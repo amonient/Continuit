@@ -81,6 +81,7 @@ export interface World {
   areas: Area[];
   flags: Flag[];
   rules: Rule[];
+  wordings: Wording[];
 }
 
 interface Named {
@@ -120,6 +121,20 @@ export interface Score extends Named {
 
 export interface Area extends Named {
   unlocked: boolean;
+}
+
+/** Words that depend on what happened, for texts to show by its ID in braces. */
+export interface Wording extends Named {
+  /** The first whose condition holds says what it is. */
+  cases?: WordingCase[];
+  /** What it is when none of them does. */
+  text?: string;
+}
+
+export interface WordingCase {
+  id: string;
+  when: Condition;
+  text?: string;
 }
 
 /** Something the author wants to be true of the story, whichever way it goes. */

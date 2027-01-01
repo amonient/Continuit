@@ -124,8 +124,9 @@ pub struct Played {
     pub facts: Vec<Fact>,
 }
 
-/// The values that a text shows, by what it has in braces. The player's name is
-/// not among them, because the story does not know it.
+/// The values that a text shows, by what it has in braces. For a wording it is
+/// which of its cases holds, and its own values are there too. The player's name
+/// is not among them, because the story does not know it.
 pub type Values = BTreeMap<String, i32>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -347,7 +348,7 @@ fn now(project: &Project, story: &Story, state: &State) -> Now {
                 scene: id(scene),
                 block: block.clone(),
                 options: open.into_iter().map(|i| options[i].id.clone()).collect(),
-                values: story.values(texts(block_of(scene, index)), state),
+                values: story.values(project, texts(block_of(scene, index)), state),
             },
             _ => unreachable!("only choices have options"),
         },
@@ -366,7 +367,7 @@ fn now(project: &Project, story: &Story, state: &State) -> Now {
             Stuck::NoOption { scene, block } => Now::NoOption {
                 scene: id(scene),
                 block: block_of(scene, block).id().clone(),
-                values: story.values(texts(block_of(scene, block)), state),
+                values: story.values(project, texts(block_of(scene, block)), state),
             },
             Stuck::NothingOpen => Now::NothingOpen,
             Stuck::Loop { scene } => Now::Loop { scene: id(scene) },
@@ -444,7 +445,9 @@ impl Log<'_> {
                     scene: id.clone(),
                     block: block.clone(),
                     option: option.clone(),
-                    values: self.story.values([prompt, &options[index].text], state),
+                    values: self
+                        .story
+                        .values(self.project, [prompt, &options[index].text], state),
                 });
                 self.perform(Action::Pick(index), state);
             }
@@ -531,7 +534,7 @@ impl Log<'_> {
                         scene: id(scene),
                         block: block.clone(),
                         problem: self.story.speaker_problem(state),
-                        values: self.story.values([text], state),
+                        values: self.story.values(self.project, [text], state),
                     });
                 }
             }
@@ -592,11 +595,28 @@ impl Story {
         self.scene_ids.iter().position(|scene| scene == id)
     }
 
-    fn values<'a>(&self, texts: impl IntoIterator<Item = &'a String>, state: &State) -> Values {
+    fn values<'a>(
+        &self,
+        project: &Project,
+        texts: impl IntoIterator<Item = &'a String>,
+        state: &State,
+    ) -> Values {
         let mut values = Values::new();
-        for shown in texts.into_iter().flat_map(|text| text::shown(text)) {
+        let mut all: Vec<Shown> = (texts.into_iter())
+            .flat_map(|text| text::shown(text))
+            .collect();
+        for id in all.clone() {
+            let Shown::Wording(id) = id else { continue };
+            let wordings = &project.world.wordings;
+            if let Some(index) = wordings.iter().position(|w| w.id == id) {
+                let case = self.case_of(index, state);
+                values.insert(id.to_string(), case as i32);
+                all.extend(text::shown(wordings[index].says(case)));
+            }
+        }
+        for shown in all {
             let (name, subject) = match shown {
-                Shown::Player | Shown::Unknown(_) => continue,
+                Shown::Player | Shown::Wording(_) | Shown::Unknown(_) => continue,
                 Shown::Day => ("day".into(), Subject::Day),
                 Shown::Item(id) => (id.to_string(), Subject::Item(id)),
                 Shown::Stat(id) => (id.to_string(), Subject::Stat(id)),

@@ -41,9 +41,10 @@ namespace Continuit.Tests
             if (string.IsNullOrEmpty(Folder)) Assert.Ignore("Set WALKS to a folder of recordings to run this.");
             var list = (JsonObject)Json.Read(File.ReadAllText(Path.Combine(Folder, "text.list")));
             var values = list.Object("values");
+            var wordings = list.Object("wordings");
             foreach (var one in list.Objects("texts"))
             {
-                var runs = Text.Runs(one.Text("text"), name => values.Text(name))
+                var runs = Text.Runs(one.Text("text"), new Text.Shown { Value = values.Text, Words = wordings.Text })
                     .Select(run => $"{run.Text}|{(run.Bold ? "b" : "")}{(run.Italic ? "i" : "")}");
                 var expected = ((List<object>)one["runs"]).Cast<List<object>>()
                     .Select(run => $"{run[0]}|{(run.Count > 1 ? run[1] : "")}");

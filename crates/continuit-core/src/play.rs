@@ -528,6 +528,16 @@ impl Story {
     }
 }
 
+impl Story {
+    /// Which of its cases a wording says now, by their places. The place after
+    /// the last is for when none of them holds.
+    pub fn case_of(&self, wording: usize, state: &State) -> usize {
+        let cases = &self.wordings[wording];
+        let found = cases.iter().position(|when| holds(when, state));
+        found.unwrap_or(cases.len())
+    }
+}
+
 pub(crate) fn holds_or_none(condition: &Option<Cond>, state: &State) -> bool {
     condition.as_ref().is_none_or(|c| holds(c, state))
 }

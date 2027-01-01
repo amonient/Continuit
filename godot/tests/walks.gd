@@ -45,9 +45,11 @@ func _fail(what: String) -> void:
 
 
 func _compare_texts(list: Dictionary) -> void:
+	var value := func(name: String) -> Variant: return list["values"].get(name)
+	var words := func(name: String) -> Variant: return list["wordings"].get(name)
 	for one: Dictionary in list["texts"]:
 		var found := []
-		for run in Text.runs(one["text"], func(name: String) -> Variant: return list["values"].get(name)):
+		for run in Text.runs(one["text"], value, words):
 			var style := ("b" if run.bold else "") + ("i" if run.italic else "")
 			found.append([run.text] if style == "" else [run.text, style])
 		if found != one["runs"]:

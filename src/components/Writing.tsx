@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
-import { useProject } from "../editor/editor";
+import { editor, useProject } from "../editor/editor";
+import { kindOf } from "../story/create";
 import { runs, valuesOf, withIds, withNames, type Fill } from "../story/text";
+import { addWording } from "../wordings/add";
 import { box, type Change } from "./fields";
 import { Picker } from "./Picker";
 
@@ -98,11 +100,29 @@ function style(field: Element, mark: string) {
 const tool =
   "grid size-8 shrink-0 place-items-center rounded-[3px] text-muted hover:bg-field hover:text-ink";
 
-/** Styles and values for the field that was last written in. */
-export function WritingTools({ field }: { field: Element }) {
+/** Makes a wording of what is selected, and opens it to say when it is something else. */
+function vary(field: Element) {
+  const start = field.selectionStart ?? field.value.length;
+  const text = field.value.slice(start, field.selectionEnd ?? start);
+  // Spaces around a word stay in the line.
+  const from = start + (text.length - text.trimStart().length);
+  let id = "";
+  editor.together(() => {
+    editor.edit((p) => {
+      id = addWording(p, withIds(text.trim(), p.world));
+    });
+    type(field, `{${id}}`, from, from + text.trim().length, [from, from]);
+  });
+  editor.select({ kind: "wordings", id });
+}
+
+/** Styles and values for the field that was last written in. Wordings cannot have others in them. */
+export function WritingTools({ field, inWording = false }: { field: Element; inWording?: boolean }) {
   const project = useProject((p) => p);
   const names: Record<string, string> = { player: "The player’s name", day: "The day" };
-  const values = valuesOf(project).map(({ id, label }) => ({ id, name: names[id] ?? label }));
+  const values = valuesOf(project)
+    .filter(({ id }) => !inWording || kindOf(id) !== "wordings")
+    .map(({ id, label }) => ({ id, name: names[id] ?? label }));
   // The field keeps the focus, and what is selected in it.
   const keep = (event: { preventDefault: () => void }) => event.preventDefault();
   return (
@@ -113,6 +133,11 @@ export function WritingTools({ field }: { field: Element }) {
       <button type="button" className={`${tool} font-serif italic`} aria-label="Italic" title="Italic (Ctrl+I)" onMouseDown={keep} onClick={() => style(field, "*")}>
         I
       </button>
+      {!inWording && (
+        <button type="button" className="h-8 shrink-0 rounded-[3px] px-2 text-muted hover:bg-field hover:text-ink" title="Let the selected words depend on what happened" onMouseDown={keep} onClick={() => vary(field)}>
+          Vary
+        </button>
+      )}
       <div className="w-44" title="Shows the player what they have, or what they are called">
         <Picker
           label="Insert a value"
@@ -133,8 +158,8 @@ export function WritingTools({ field }: { field: Element }) {
 }
 
 /** A text as players get to see it. */
-export function Said({ text, fill }: { text: string; fill: Fill }) {
-  return runs(text, fill).map(({ text, bold, italic }, index) => {
+export function Said({ text, fill, words }: { text: string; fill: Fill; words?: Fill }) {
+  return runs(text, fill, words).map(({ text, bold, italic }, index) => {
     const styled = italic ? <em key={index}>{text}</em> : text;
     return bold ? <strong key={index}>{styled}</strong> : styled;
   });

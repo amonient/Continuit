@@ -1,0 +1,33 @@
+[
+  {
+    "id": "wrd_weather",
+    "name": "The weather",
+    "notes": "For any scene outside.",
+    "cases": [
+      {
+        "id": "cas_calm",
+        "when": {
+          "type": "flag",
+          "flag": "flg_storm",
+          "is": false
+        },
+        "text": "*flat* water"
+      },
+      {
+        "id": "cas_friends",
+        "when": {
+          "type": "faction",
+          "faction": "fac_divers",
+          "compare": ">=",
+          "value": 1
+        },
+        "text": "waves, and {fac_divers} friends"
+      }
+    ],
+    "text": "waves"
+  },
+  {
+    "id": "wrd_never",
+    "name": "Nothing yet"
+  }
+]

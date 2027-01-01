@@ -280,6 +280,12 @@ impl Checker<'_> {
                 }
             }
         }
+        for (wording, whens) in project.world.wordings.iter().zip(&story.wordings) {
+            for (case, when) in wording.cases.iter().zip(whens) {
+                let place = Place::Case(wording.id.clone(), case.id.clone());
+                check(place, Some(when), AlertKind::Contradiction);
+            }
+        }
         for rule in story.rules.iter().flatten() {
             // Such a rule would hold, or not, whatever the story does.
             if rule.must != Must::Always {
@@ -294,6 +300,7 @@ fn visit_conditions(story: &Story, visit: &mut impl FnMut(&Cond)) {
     for rule in story.rules.iter().flatten() {
         visit(&rule.when);
     }
+    story.wordings.iter().flatten().for_each(&mut *visit);
     for quest in &story.quests {
         quest.when.iter().for_each(&mut *visit);
     }

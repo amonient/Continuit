@@ -93,7 +93,9 @@ namespace Continuit
         public string Fill(string text, bool rich = false) =>
             rich ? Text.Rich(text, Shown) : Text.Plain(text, Shown);
 
-        string Shown(string name)
+        Text.Shown Shown => new Text.Shown { Value = ValueOf, Words = name => Story.Says(name, values) };
+
+        string ValueOf(string name)
         {
             if (name == "player") return PlayerName;
             var variable = name == "day" && Story.LastDay != null ? Story.VariableOf(Kind.Day, "")

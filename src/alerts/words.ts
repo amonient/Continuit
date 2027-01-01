@@ -3,7 +3,7 @@
 import { share } from "../story/chance";
 import { kindNames, kindOf } from "../story/create";
 import { describe } from "../story/describe";
-import type { Block, Branch, ChoiceOption, Outcome, Project, Rule } from "../story/model";
+import type { Block, Branch, ChoiceOption, Outcome, Project, Rule, WordingCase } from "../story/model";
 import { inShort } from "../story/text";
 import type { After, Found as Alert, RouteStep, Spot } from "./model";
 
@@ -12,9 +12,15 @@ interface Found {
   option?: ChoiceOption;
   branch?: Branch;
   outcome?: Outcome;
+  /** Of a wording. */
+  words?: WordingCase;
 }
 
 function find(project: Project, { kind, id, block: blockId, part }: Spot): Found {
+  if (kind === "wordings") {
+    const wording = project.world.wordings.find((w) => w.id === id);
+    return { words: wording?.cases?.find((c) => c.id === part) };
+  }
   if (kind !== "scenes" || !blockId) return {};
   const block = project.scenes[id]?.blocks.find((b) => b.id === blockId);
   return {
@@ -91,6 +97,7 @@ export function explain({ place, problem }: Alert, project: Project): string {
     case "unused":
       return "Not used in the story yet.";
     case "contradiction":
+      if (found.words) return `“If ${describe(found.words.when, project)}” can never be true, so those words are never shown.`;
       if (part) return `${part} has a condition that can never be true.`;
       if (found.block) return "This has a condition that can never be true.";
       if (place.kind === "rules") return "This condition can never be true, whatever happens in the story.";
@@ -98,7 +105,8 @@ export function explain({ place, problem }: Alert, project: Project): string {
     case "neverExpires":
       return "This never closes, because that condition can never be true.";
     case "unknownValue":
-      return `“{${problem.name}}” is not an item, stat or faction, so players see it just as it is written.`;
+      if (kindOf(problem.name) === "wordings") return "A wording cannot have another wording in it.";
+      return `“{${problem.name}}” is not an item, stat, faction or wording, so players see it just as it is written.`;
     case "softLock":
       if (found.outcome) return `When ${part!.toLowerCase()} comes up, no ending can be reached.`;
       return part
@@ -201,6 +209,7 @@ export function explainAfter(after: After, project: Project): string {
 /** Whether the project still has what an alert is about. */
 export function stillThere({ kind, id, block, part }: Spot, project: Project): boolean {
   if (kind === "project") return true;
+  if (kind === "wordings" && part) return !!find(project, { kind, id, part }).words;
   if (kind !== "scenes") return project.world[kind].some((entity) => entity.id === id);
   if (!project.scenes[id]) return false;
   const found = find(project, { kind, id, block, part });

@@ -9,7 +9,8 @@ import { findUses } from "./uses";
 
 test.each(list.texts)("shows $text like the engine and Unity do", ({ text, runs: expected, shows }) => {
   const values: Record<string, string> = list.values;
-  const found = runs(text, (name) => values[name]);
+  const wordings: Record<string, string> = list.wordings;
+  const found = runs(text, (name) => values[name], (name) => wordings[name]);
   expect(found.map(({ text, bold, italic }) => [text, `${bold ? "b" : ""}${italic ? "i" : ""}`])).toEqual(
     expected.map(([text, style = ""]) => [text, style]),
   );
@@ -20,7 +21,7 @@ const named = (names: [string, string][]): Project => ({
   ...readProject(samples.linear),
   settings: { format: 6, name: "", lastDay: 3 },
   world: {
-    chapters: [], quests: [], npcs: [], factions: [], areas: [], flags: [], rules: [],
+    chapters: [], quests: [], npcs: [], factions: [], areas: [], flags: [], rules: [], wordings: [],
     items: names.filter(([id]) => id.startsWith("itm")).map(([id, name]) => ({ id, name, max: 1 })),
     stats: names.filter(([id]) => id.startsWith("stt")).map(([id, name]) => ({ id, name, min: 0, start: 0, max: 1 })),
   },

@@ -10,7 +10,8 @@ my-story/
   continuit.json        name, format version, language, start scene, last day, look of the web page
   layout.json           where scenes sit on the map
   scenes/scn_*.json     one file per scene
-  world/*.json          chapters, quests, npcs, items, factions, stats, areas, flags, rules
+  world/*.json          chapters, quests, npcs, items, factions, stats, areas, flags, rules,
+                        wordings
   translations/*.json   one file per language
   reader-notes.json     what readers of the web page said
   pictures/*            what the web page shows
@@ -36,6 +37,7 @@ one file. IDs are permanent and unique across the project.
 | `qst_` | quest | `flg_` | flag |
 | `stg_` | quest stage | `out_` | outcome of chance |
 | `not_` | note from a reader | `rul_` | rule |
+| `wrd_` | wording | `cas_` | case of a wording |
 
 After the prefix come lowercase letters, digits, `_` or `-`. A scene's ID is its
 file name. To duplicate a scene by hand, give the copy new block, option,
@@ -92,6 +94,7 @@ What players read, which is `text` and `prompt`, can have these in it:
 | Written | Shows |
 | --- | --- |
 | `{itm_x}`, `{stt_x}`, `{fac_x}` | How many or how much there is right now |
+| `{wrd_x}` | What a [wording](#wordings) says right now |
 | `{day}` | The day |
 | `{player}` | The player's name, or `playerName` in `continuit.json` until they have one, or "Player" |
 | `*text*`, `**text**`, `***text***` | Italic, bold, and both |
@@ -164,13 +167,15 @@ translation out. Texts without a translation show as they are. A language is wri
 | --- | --- |
 | The ID of a block | The `text` of a line, or the `prompt` of a choice |
 | The ID of an option | Its `text` |
+| The ID of a case of a wording | Its `text` |
+| The ID of a wording | Its `text`, for when no case holds |
 | The ID of an NPC, area, item, stat, faction, quest, quest stage or open scene | Its `name` |
 | `name`, `playerName` | The same in `continuit.json` |
 | `emotion:` and an emotion | That emotion, wherever it is used |
 | `picture:` and a scene's ID, or `picture:cover` | The `description` of the picture |
 | `page:` and a word | What the web page says itself. [`words.ts`](../src/page/words.ts) lists them |
 
-Lines, questions and options can have [values and styles](#text) in them, and the rest cannot.
+Lines, questions, options and wordings can have [values and styles](#text) in them, and the rest cannot.
 
 ## Conditions
 
@@ -185,6 +190,27 @@ Required, "any two of" and optional missions are all conditions:
 - Required: put `questStatus` in the `when` of the scene or quest that needs it.
 - Any two of three: the same, inside `atLeast` with `"count": 2`.
 - Optional: test it on a line, option or check inside the scene instead.
+
+## Wordings
+
+Words that depend on what happened, for any [text](#text) to show. They change nothing else in play.
+
+```json
+{
+  "id": "wrd_mara_calls_you",
+  "name": "friend",
+  "cases": [
+    { "id": "cas_trusts", "when": { "type": "flag", "flag": "flg_helped", "is": true }, "text": "friend" }
+  ],
+  "text": "stranger"
+}
+```
+
+- The first of the `cases` whose `when` holds says what it is. When none does, it is `text`. Either
+  can be left out, and then there is nothing in its place.
+- The words can have values and styles of their own. A style around `{wrd_mara_calls_you}` goes for
+  all of them too, and one that begins in the wording has to end there.
+- A wording in another wording is shown as it is written, and is worth a look to the checks.
 
 ## Rules
 
@@ -228,7 +254,7 @@ the version, then one with the whole project. Any of them can be deleted, and Gi
 
 ## Versions
 
-Version 6 added [rules](#rules). Version 5 added [notes from readers](#notes-from-readers), and
+Version 6 added [rules](#rules) and [wordings](#wordings). Version 5 added [notes from readers](#notes-from-readers), and
 [`music` and `sound`](#pictures-and-the-web-page). Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
 older versions, and saves them as version 6 at the first change. A star or brace in a story of

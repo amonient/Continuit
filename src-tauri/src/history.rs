@@ -255,6 +255,7 @@ fn compare(then: Project, now: &Project) -> Comparison {
         ("areas", a.areas != b.areas),
         ("flags", a.flags != b.flags),
         ("rules", a.rules != b.rules),
+        ("wordings", a.wordings != b.wordings),
         ("translations", then.translations != now.translations),
     ];
     let others = others.into_iter().filter(|(_, differs)| *differs);

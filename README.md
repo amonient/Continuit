@@ -33,7 +33,8 @@
   music and sounds.
 - **Notes from readers**: they write a note on any line of that page and send you a file. Load
   it, and play to where each note was written.
-- **Text that keeps up**: lines can show the player's name, or how many coins they have.
+- **Text that keeps up**: lines can show the player's name, or how many coins they have, and a word
+  in them can change with what happened.
 - **Earlier versions**: go back to how a scene or the whole story was last week, without
   having made a copy.
 - **Translations**: send your translator a spreadsheet, load it when it comes back, and be

@@ -227,6 +227,24 @@ factions, and in lines, questions and options.
 
 You can rename what a text shows, and the text follows.
 
+### Words that depend on what happened
+
+One line can say different things, without a copy of it for each. Mara can call the player
+"friend" or "stranger", and a sky can be clear or stormy.
+
+1. In a line, question or option, select the words that should change and press **Vary**, beside
+   **Script**. They become a *wording*, which opens beside the map.
+2. Under **Case 1**, say when it is something else, and what it says then.
+3. Add more cases if you need them. The first case that holds decides. When none does, it says what
+   is under **Otherwise it says**.
+
+The line now has the wording's name in braces, such as `Hello, {friend}.` Put the same name in any
+other text, by typing it or from **Insert a value**, and it changes there too. All of them are in the
+list on the left, under **Wordings**.
+
+A wording can be empty, and can have values and styles in it, but no other wording. It only changes
+what is said. To change what happens, use an *only if* or a check.
+
 ### Use something again
 
 - The copy button on a block copies it, and **Copy all blocks** copies the whole script of a
@@ -451,6 +469,8 @@ Good to know for whoever translates:
 
 - `{Gold}` shows a value, so the same has to be in the translation. Continuit says so if it is
   not. Stars make text *italic* or **bold**, as in the original.
+- Words that depend on what happened are at the end, one row for each case, and **Only if** says when
+  each is used. The line that shows them has their name in braces.
 - The file can come back as an Excel file (`.xlsx`) or as CSV.
 - Leave empty what is not done. It shows in the story's own language.
 

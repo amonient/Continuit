@@ -362,6 +362,7 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
   await make("Stats", "stat", world.stats);
   await make("Global flags", "flag", world.flags);
   await make("Rules", "rule", world.rules);
+  await make("Wordings", "wording", world.wordings);
 
   // A new project comes with one scene, which serves as the start.
   const start = scenes[settings.start!]!;
@@ -435,6 +436,19 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     await link(inspector(), "After the last block", scene.next);
   }
 
+  for (const { name, cases = [], text = "" } of world.wordings) {
+    await go("wordings", name);
+    // There is one to begin with.
+    for (let i = 1; i < cases.length; i++) await press(inspector(), "Add another case");
+    if (cases.length === 0) await click(inspector().getByLabelText("Remove case 1"));
+    const list = () => within(inspector().getByLabelText("Cases")).queryAllByRole("listitem");
+    for (const [i, one] of cases.entries()) {
+      await condition(underLegend(part(list()[i]!), "If"), one.when);
+      await type(part(list()[i]!).getByLabelText("It says"), one.text ?? "");
+    }
+    await type(inspector().getByLabelText(cases.length > 0 ? "Otherwise it says" : "It always says"), text);
+  }
+
   // Last, because the scenes that end the story have to be known.
   for (const { name, must, at = "anytime", when } of world.rules) {
     await go("rules", name);
@@ -463,6 +477,9 @@ export function withOriginalIds(original: Project, rebuilt: Project): unknown {
       const same = (original.world[kind] as typeof made[]).find((e) => e.name === made.name);
       ids.set(made.id, same?.id ?? "?");
     }
+  }
+  for (const wording of rebuilt.world.wordings) {
+    byPlace(original.world.wordings.find((w) => w.name === wording.name)?.cases, wording.cases);
   }
   for (const quest of rebuilt.world.quests) {
     byPlace(original.world.quests.find((q) => q.name === quest.name)?.stages, quest.stages);

@@ -12,7 +12,7 @@ export interface Original {
   /** Whether it can have values and styles in it. */
   isScript: boolean;
   part: string;
-  /** Where it is from, to find it again. */
+  /** The scene or wording it is from, to find it again. */
   scene?: { id: string; name: string };
   type: string;
   speaker: string;
@@ -29,14 +29,14 @@ export function scriptTexts(project: Project): Original[] {
         const about =
           row.type === "line"
             ? { speaker: row.speaker ?? "Narrator", emotion: row.emotion, onlyIf: row.onlyIf }
-            : { speaker: "", emotion: "", onlyIf: row.type === "option" ? row.onlyIf : "" };
+            : { speaker: "", emotion: "", onlyIf: row.type === "prompt" ? "" : row.onlyIf };
         return {
           key: row.id,
           text: row.text,
           isScript: true,
           part: title ?? "",
           scene: { id, name },
-          type: { line: "Line", prompt: "Question", option: "Option" }[row.type],
+          type: { line: "Line", prompt: "Question", option: "Option", words: "Wording" }[row.type],
           ...about,
         };
       }),

@@ -129,7 +129,7 @@ func enter(scene_id: String) -> void:
 ## Puts the values of now in a text of your own, and takes its styles out.
 ## With [param rich] they become BBCode.
 func fill(text: String, rich := false) -> String:
-	var runs := Text.runs(text, _shown)
+	var runs := _runs(text)
 	return Text.rich(runs) if rich else Text.plain(runs)
 
 
@@ -362,6 +362,10 @@ func _restore(saved: Dictionary) -> void:
 	now = _look()
 
 
+func _runs(text: String) -> Array[Text.Run]:
+	return Text.runs(text, _shown, story._says.bind(_values))
+
+
 func _shown(name: String) -> Variant:
 	if name == "player":
 		return player_name
@@ -401,7 +405,7 @@ func _look() -> ContinuitMoment:
 		_At.BLOCK:
 			var step := story._scenes[_scene].steps[_block]
 			moment.id = step.id
-			var runs := Text.runs(step.text, _shown)
+			var runs := _runs(step.text)
 			moment.text = Text.plain(runs)
 			moment.rich_text = Text.rich(runs)
 			if step.does == ContinuitStory._Does.LINE:
@@ -423,7 +427,7 @@ func _look() -> ContinuitMoment:
 			for each in step.options:
 				var option := ContinuitMoment.Option.new()
 				option.id = each.id
-				runs = Text.runs(each.text, _shown)
+				runs = _runs(each.text)
 				option.text = Text.plain(runs)
 				option.rich_text = Text.rich(runs)
 				(moment.options if _holds(each.when) else moment.ruled_out).append(option)

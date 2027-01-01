@@ -21,7 +21,7 @@ export function findUses(project: Project, id: string): Use[] {
   for (const [sceneId, scene] of Object.entries(project.scenes)) {
     if (references(scene).has(id)) uses.push({ kind: "scenes", id: sceneId, name: scene.name });
   }
-  for (const kind of ["quests", "npcs", "rules"] as const) {
+  for (const kind of ["quests", "npcs", "rules", "wordings"] as const) {
     for (const entity of project.world[kind]) {
       if (entity.id !== id && references(entity).has(id)) {
         uses.push({ kind, id: entity.id, name: entity.name });

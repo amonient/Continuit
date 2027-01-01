@@ -5,8 +5,11 @@
 - Rules of your own: say what must never happen, must always be true or must be possible, such as
   "nobody gets the happy ending after betraying Mara". Continuit tries every route, and shows the way
   to where a rule is broken
+- Words that depend on what happened: select a few words in a line, press **Vary**, and say what they
+  are instead and when. Use the same words in as many lines as you like
 
-Projects are saved in a newer format, which 1.4.0 cannot open. Exported stories have not changed.
+Projects are saved in a newer format, which 1.4.0 cannot open. A game needs the new player for
+Unity or Godot before it can play a story with words that change. Other stories are exported as before.
 
 ## 1.4.0
 

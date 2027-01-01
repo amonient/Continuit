@@ -75,6 +75,25 @@ namespace Continuit.Tests
             Assert.That((choice.Prompt, choice.RichPrompt, choice.Options[0].Text), Is.EqualTo(("0", "<i>0</i>", "0")));
         }
 
+        [Test]
+        public void SaysWhatDependsOnWhatHappened()
+        {
+            var bundle = Bundle(Scenes.Replace("Then we walk.", "So, {wrd_kit} on day {day}."),
+                    "\"translations\": {\"fr\": {\"cas_two\": \"{itm_rope} cordes\"}},")
+                .Replace("\"world\": {", @"""world"": { ""wordings"": [{""id"": ""wrd_kit"", ""name"": ""Kit"", ""text"": ""*a* rope"",
+                    ""cases"": [{""id"": ""cas_two"", ""text"": ""{itm_rope} ropes"",
+                        ""when"": {""type"": ""item"", ""item"": ""itm_rope"", ""compare"": "">"", ""value"": 1}}]}],");
+            var play = new Playthrough(Story.Parse(bundle));
+            play.Continue();
+            Assert.That(((Line)play.Now).RichText, Is.EqualTo("So, <i>a</i> rope on day 1."));
+            play.GiveItem("itm_rope");
+            Assert.That(((Line)play.Now).Text, Is.EqualTo("So, 2 ropes on day 1."));
+            Assert.That(play.Fill("{wrd_kit}{wrd_gone}"), Is.EqualTo("2 ropes{wrd_gone}"));
+            play = new Playthrough(Story.Parse(bundle, "fr"));
+            play.GiveItem("itm_rope");
+            Assert.That(play.Fill("{wrd_kit}"), Is.EqualTo("2 cordes"));
+        }
+
         /// <summary>Goes around until the rope is gone, which three in four times takes longer.</summary>
         const string Dice = @"
             {""id"": ""scn_a"", ""name"": ""Quay"", ""next"": {""scene"": ""scn_a""}, ""blocks"": [
@@ -314,7 +333,7 @@ namespace Continuit.Tests
         {
             foreach (var text in new[] { "", "{}", "[1", "{\"continuit\": 1.5}", "{\"continuit\": 1} x", "{\"format\": 1}" })
                 Assert.Throws<FormatException>(() => Story.Parse(text), text);
-            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 4}")).Message,
+            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 5}")).Message,
                 Does.Contain("newer version"));
             Assert.That(Assert.Throws<FormatException>(() => Story.Parse(Bundle(Scenes.Replace("choice", "minigame")))).Message,
                 Is.EqualTo("This player does not know the block \"minigame\"."));

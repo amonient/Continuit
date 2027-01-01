@@ -34,19 +34,27 @@ namespace Continuit
         /// <summary>A mark after a backslash, something in braces, or stars.</summary>
         static readonly Regex Special = new Regex(@"\\([*{])|\{([^{}\n]+)\}|\*+", RegexOptions.CultureInvariant);
 
-        /// <param name="fill">Gives what to show for a value, or null to show it as it is written.</param>
-        internal static string Plain(string text, Func<string, string> fill)
+        /// <summary>What a text has in braces, as it is now.</summary>
+        internal sealed class Shown
+        {
+            /// <summary>Gives what to show for a value, or null to show it as it is written.</summary>
+            public Func<string, string> Value;
+            /// <summary>Gives what a wording says, or null for anything else.</summary>
+            public Func<string, string> Words;
+        }
+
+        internal static string Plain(string text, Shown shown)
         {
             var plain = new StringBuilder();
-            foreach (var run in Runs(text, fill)) plain.Append(run.Text);
+            foreach (var run in Runs(text, shown)) plain.Append(run.Text);
             return plain.ToString();
         }
 
         /// <summary>With the tags that Unity's text components know.</summary>
-        internal static string Rich(string text, Func<string, string> fill)
+        internal static string Rich(string text, Shown shown)
         {
             var rich = new StringBuilder();
-            foreach (var run in Runs(text, fill))
+            foreach (var run in Runs(text, shown))
             {
                 if (run.Bold) rich.Append("<b>");
                 if (run.Italic) rich.Append("<i>");
@@ -58,7 +66,7 @@ namespace Continuit
             return rich.ToString();
         }
 
-        internal static List<Run> Runs(string text, Func<string, string> fill)
+        internal static List<Run> Runs(string text, Shown shown)
         {
             var parts = new List<Run>();
             // Stars that could still begin a style, with the part that they are.
@@ -69,7 +77,7 @@ namespace Continuit
                 if (match.Index > done) Add(text.Substring(done, match.Index - done));
                 done = match.Index + match.Length;
                 if (match.Groups[1].Success) Add(match.Groups[1].Value);
-                else if (match.Groups[2].Success) Add(fill(match.Groups[2].Value) ?? match.Value);
+                else if (match.Groups[2].Success) Show(match.Groups[2].Value, match.Value);
                 else Stars(match.Length, match.Index);
             }
             if (done < text.Length) Add(text.Substring(done));
@@ -82,6 +90,14 @@ namespace Continuit
                 else if (part.Text.Length > 0) merged.Add(part);
             }
             return merged;
+
+            void Show(string name, string whole)
+            {
+                // A wording has values and styles of its own, but no other wordings.
+                var said = shown.Words?.Invoke(name);
+                if (said == null) Add(shown.Value(name) ?? whole);
+                else parts.AddRange(Runs(said, new Shown { Value = shown.Value }));
+            }
 
             void Add(string added) => parts.Add(new Run { Text = added });
 

@@ -205,6 +205,7 @@ pub struct World {
     pub areas: Vec<Area>,
     pub flags: Vec<Flag>,
     pub rules: Vec<Rule>,
+    pub wordings: Vec<Wording>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -319,6 +320,39 @@ pub struct Flag {
     pub notes: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub start: bool,
+}
+
+/// Words that depend on what happened, for texts to show by its ID in braces.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Wording {
+    pub id: WordingId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    /// The first whose condition holds says what it is.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub cases: Vec<WordingCase>,
+    /// What it is when none of them does.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WordingCase {
+    pub id: CaseId,
+    pub when: Condition,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub text: String,
+}
+
+impl Wording {
+    /// What it says in a case, by its place. The place after the last is for
+    /// when no condition holds.
+    pub fn says(&self, case: usize) -> &String {
+        self.cases.get(case).map_or(&self.text, |case| &case.text)
+    }
 }
 
 /// Something the author wants to be true of the story, whichever way it goes.

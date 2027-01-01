@@ -166,6 +166,31 @@ test("plays where the browser keeps nothing", async () => {
   expect(buttons()).toHaveLength(1);
 });
 
+test("words change with the story, in the reader's language", async () => {
+  const story = lamp(({ jetty }) => {
+    jetty.blocks[0] = line("blk_a", "You are {wrd_purse}.");
+  });
+  story.world.items = [{ id: "itm_coin", name: "Coin", start: 3, max: 9 }];
+  const has = (value: number) => ({ type: "item", item: "itm_coin", compare: ">=", value }) as const;
+  story.world.wordings = [
+    {
+      id: "wrd_purse",
+      name: "Purse",
+      cases: [
+        { id: "cas_rich", when: has(5), text: "rich" },
+        { id: "cas_fine", when: has(1), text: "*fine* with {itm_coin}" },
+      ],
+      text: "poor",
+    },
+  ];
+  await open(story);
+  expect(id("told").querySelector("p")!.innerHTML).toBe("You are <em>fine</em> with 3.");
+  // A name that only a wording shows is asked for too.
+  story.world.wordings[0]!.text = "{player}";
+  await open(story);
+  expect(id("now").querySelector("input")).toBeTruthy();
+});
+
 test("asks for a name when the story uses one, and shows values and styles", async () => {
   const story = lamp(({ jetty }) => {
     jetty.blocks[0] = line("blk_a", "**{player}** has {itm_coin} *coins*, {itm_gone}.");

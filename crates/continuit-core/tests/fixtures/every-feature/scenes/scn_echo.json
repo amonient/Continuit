@@ -5,7 +5,7 @@
       "type": "dialogue",
       "id": "blk_10",
       "speaker": "narrator",
-      "text": "Something answers."
+      "text": "Something answers. {wrd_weather}."
     },
     {
       "type": "choice",

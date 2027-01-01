@@ -1,4 +1,4 @@
-# Story bundle, version 3
+# Story bundle, version 4
 
 "Export" writes a story to one JSON file, for a game to play. This page is for
 anyone who writes a player for it. There are some already, for
@@ -17,7 +17,7 @@ UTF-8, with or without a byte-order mark.
   "language": "en",
   "world": {
     "chapters": [], "quests": [], "npcs": [], "items": [],
-    "factions": [], "stats": [], "areas": [], "flags": []
+    "factions": [], "stats": [], "areas": [], "flags": [], "wordings": []
   },
   "scenes": [
     { "id": "scn_arrival", "name": "Festival eve", "blocks": [], "next": "leave" }
@@ -30,7 +30,7 @@ UTF-8, with or without a byte-order mark.
 
 | Field | Holds |
 | --- | --- |
-| `continuit` | The version of this format, or 2 for a story [without chance and visits](#versions). It also marks the file as a bundle |
+| `continuit` | The version of this format, or a [lower one](#versions) for a story that older players can play too. It also marks the file as a bundle |
 | `start` | The scene a new game begins in. Left out when there is none |
 | `lastDay` | The last day of the day counter. Left out in a story without days |
 | `playerName` | What `{player}` shows until the player has a name. Left out when the author gave none |
@@ -71,6 +71,9 @@ as well:
 - **Text.** Lines, questions and options can have
   [values and styles](story-format.md#text) in them. Fill in the values when the text comes
   up, and keep them in what was already shown.
+- **Wordings.** Read what a [wording](story-format.md#wordings) says for values and styles on its
+  own, in the language that is shown, and then put it in its place. Styles around it are added to its
+  own. A wording in another one stays as it is written, and so does one that does not exist.
 - **Languages.** Show a text from `translations` in its place where there is one. Without one, or
   for an empty one, show the author's. It changes nothing about how the story plays.
 - **Start values.** Items, stats and factions begin at `start`, within their
@@ -111,7 +114,8 @@ wrong. Refuse a higher version than you know. Ignore fields you do not know, but
 refuse a block, condition or effect that you do not know: leaving it out would
 change the story without a word.
 
-Version 3 added the `chance` and `visit` blocks, and `"return"`. A story without them is still
+Version 4 added `wordings`. A story without them is still written as version 3 or lower, and has
+no list of them. Version 3 added the `chance` and `visit` blocks, and `"return"`. A story without any of these is
 written as version 2, so that older players can go on with it. Version 2 added values and styles in text, and `playerName`. `language`
 and `translations` came later, and a player that does not know them plays the story as it was
 written.

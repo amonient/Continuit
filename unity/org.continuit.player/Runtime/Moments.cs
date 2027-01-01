@@ -21,14 +21,14 @@ namespace Continuit
     /// <summary>A line of dialogue. <see cref="Playthrough.Continue"/> goes on.</summary>
     public sealed class Line : Moment
     {
-        internal Line(StoryScene scene, LineStep step, Func<string, string> fill) : base(scene)
+        internal Line(StoryScene scene, LineStep step, Text.Shown shown) : base(scene)
         {
             Id = step.Id;
             Speaker = step.Speaker;
             Npc = step.Npc;
             Emotion = step.Emotion;
-            Text = Continuit.Text.Plain(step.Text, fill);
-            RichText = Continuit.Text.Rich(step.Text, fill);
+            Text = Continuit.Text.Plain(step.Text, shown);
+            RichText = Continuit.Text.Rich(step.Text, shown);
             Presence = step.Presence;
         }
 
@@ -50,11 +50,11 @@ namespace Continuit
     public sealed class Choice : Moment
     {
         internal Choice(StoryScene scene, ChoiceStep step, List<Option> options, List<Option> ruledOut,
-            Func<string, string> fill) : base(scene)
+            Text.Shown shown) : base(scene)
         {
             Id = step.Id;
-            Prompt = Continuit.Text.Plain(step.Prompt, fill);
-            RichPrompt = Continuit.Text.Rich(step.Prompt, fill);
+            Prompt = Continuit.Text.Plain(step.Prompt, shown);
+            RichPrompt = Continuit.Text.Rich(step.Prompt, shown);
             Options = options;
             RuledOut = ruledOut;
         }
@@ -70,11 +70,11 @@ namespace Continuit
 
     public sealed class Option
     {
-        internal Option(OptionStep step, Func<string, string> fill)
+        internal Option(OptionStep step, Text.Shown shown)
         {
             Id = step.Id;
-            Text = Continuit.Text.Plain(step.Text, fill);
-            RichText = Continuit.Text.Rich(step.Text, fill);
+            Text = Continuit.Text.Plain(step.Text, shown);
+            RichText = Continuit.Text.Rich(step.Text, shown);
         }
 
         public string Id { get; }

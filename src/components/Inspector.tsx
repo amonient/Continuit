@@ -5,7 +5,7 @@ import { editor, useEditor, useProject, type Selection } from "../editor/editor"
 import { NotesHere, NotesSection, ReaderNotes } from "../readers/ReaderNotes";
 import { playFrom } from "../simulator/simulator";
 import { addScene, kindNames, newId, type WorldKind } from "../story/create";
-import type { Area, Flag, Item, Npc, Presence, Project, Quest, Rule, Scene, Score } from "../story/model";
+import type { Area, Flag, Item, Npc, Presence, Project, Quest, Rule, Scene, Score, Wording } from "../story/model";
 import { duplicateScene } from "../story/copy";
 import { reachesEnd } from "../story/links";
 import { byName, findUses } from "../story/uses";
@@ -34,6 +34,7 @@ import { EntityPicker, NextPicker } from "./references";
 import { ReplacePanel } from "./Replace";
 import { Versions, VersionsSection } from "../versions/Versions";
 import { RuleFields } from "../rules/RuleEditor";
+import { WordingFields } from "../wordings/WordingEditor";
 import { WritingTools } from "./Writing";
 
 /** Edits whatever is selected. */
@@ -470,6 +471,8 @@ function Specifics({ kind, entity, onChange }: SpecificsProps): ReactNode {
     }
     case "rules":
       return <RuleFields rule={entity as Rule} onChange={onChange} />;
+    case "wordings":
+      return <WordingFields wording={entity as Wording} onChange={onChange} />;
   }
 }
 

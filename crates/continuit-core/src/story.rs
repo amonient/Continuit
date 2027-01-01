@@ -72,6 +72,8 @@ pub enum Place {
     Area(AreaId),
     Flag(FlagId),
     Rule(RuleId),
+    Wording(WordingId),
+    Case(WordingId, CaseId),
     Scene(SceneId),
     Block(SceneId, BlockId),
     Option(SceneId, BlockId, OptionId),
@@ -92,6 +94,8 @@ impl Place {
             Self::Area(id) => id.as_str(),
             Self::Flag(id) => id.as_str(),
             Self::Rule(id) => id.as_str(),
+            Self::Wording(id) => id.as_str(),
+            Self::Case(_, id) => id.as_str(),
             Self::Scene(id) => id.as_str(),
             Self::Block(_, id) => id.as_str(),
             Self::Option(_, _, id) => id.as_str(),
@@ -269,6 +273,8 @@ pub struct Story {
     /// As many as the project has. `None` for one that refers to something
     /// that does not exist, since half a rule would say something else.
     pub(crate) rules: Vec<Option<CompiledRule>>,
+    /// When each case of each wording is what it says.
+    pub(crate) wordings: Vec<Vec<Cond>>,
     pub(crate) start: Option<usize>,
     /// Variables that the player gets to see in a text.
     pub(crate) shown: HashSet<Var>,
@@ -408,6 +414,9 @@ impl<'a> Compiler<'a> {
         }
         find_returning(&mut scenes);
         let rules = project.world.rules.iter().map(|r| self.rule(r)).collect();
+        let wordings = (project.world.wordings.iter())
+            .map(|w| self.wording(w))
+            .collect();
 
         Story {
             variables: self.variables,
@@ -417,6 +426,7 @@ impl<'a> Compiler<'a> {
             quests,
             expiries,
             rules,
+            wordings,
             start,
             shown: self.shown,
             faults: self.faults,
@@ -439,6 +449,15 @@ impl<'a> Compiler<'a> {
             at,
             when,
         })
+    }
+
+    fn wording(&mut self, wording: &Wording) -> Vec<Cond> {
+        self.place = Place::Wording(wording.id.clone());
+        for text in wording.cases.iter().map(|c| &c.text).chain([&wording.text]) {
+            self.text(text, false);
+        }
+        let whens = wording.cases.iter().map(|case| &case.when);
+        whens.map(|when| self.condition(when)).collect()
     }
 
     fn declare_variables(&mut self) {
@@ -551,7 +570,7 @@ impl<'a> Compiler<'a> {
                 text,
                 ..
             } => {
-                self.text(text);
+                self.text(text, true);
                 Step::Line {
                     when: self.optional_condition(when),
                     speaker: match speaker {
@@ -565,12 +584,12 @@ impl<'a> Compiler<'a> {
             Block::Choice {
                 options, prompt, ..
             } => Step::Choice({
-                self.text(prompt);
+                self.text(prompt, true);
                 options
                     .iter()
                     .map(|option| {
                         self.place = Place::Option(scene_id.clone(), id.clone(), option.id.clone());
-                        self.text(&option.text);
+                        self.text(&option.text, true);
                         Choice {
                             when: self.optional_condition(&option.when),
                             changes: self.effects(&option.effects),
@@ -621,8 +640,9 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    /// Finds the values that a text shows.
-    fn text(&mut self, text: &str) {
+    /// Finds the values that a text shows. Only the script can have wordings in
+    /// it, so that none ever leads back to itself.
+    fn text(&mut self, text: &str, is_script: bool) {
         for shown in text::shown(text) {
             let var = match shown {
                 Shown::Player => continue,
@@ -630,6 +650,16 @@ impl<'a> Compiler<'a> {
                 Shown::Item(id) => self.var(Subject::Item(id.clone()), id.as_str()),
                 Shown::Stat(id) => self.var(Subject::Stat(id.clone()), id.as_str()),
                 Shown::Faction(id) => self.var(Subject::Faction(id.clone()), id.as_str()),
+                Shown::Wording(id) if is_script => {
+                    if !self.project.world.wordings.iter().any(|w| w.id == id) {
+                        self.missing(id.as_str());
+                    }
+                    continue;
+                }
+                Shown::Wording(id) => {
+                    self.fault(FaultKind::UnknownValue(id.to_string()));
+                    continue;
+                }
                 Shown::Unknown(name) => {
                     self.fault(FaultKind::UnknownValue(name));
                     continue;

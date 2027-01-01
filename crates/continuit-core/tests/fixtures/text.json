@@ -1,5 +1,11 @@
 {
   "values": { "itm_coins": "3", "day": "2", "player": "W*r*en" },
+  "wordings": {
+    "wrd_mood": "*glad* of {itm_coins}",
+    "wrd_open": "*so",
+    "wrd_none": "",
+    "wrd_loop": "{wrd_loop} {wrd_mood}"
+  },
   "texts": [
     { "text": "", "runs": [], "shows": [] },
     { "text": "Plain.\nTwo lines.", "runs": [["Plain.\nTwo lines."]], "shows": [] },
@@ -22,6 +28,12 @@
     { "text": "*a** ****b**** *", "runs": [["*a** ****b**** *"]], "shows": [] },
     { "text": "*two\nlines*", "runs": [["two\nlines", "i"]], "shows": [] },
     { "text": "*a\\* b*", "runs": [["a* b", "i"]], "shows": [] },
-    { "text": "un*frigging*real <b>x</b>", "runs": [["un"], ["frigging", "i"], ["real <b>x</b>"]], "shows": [] }
+    { "text": "un*frigging*real <b>x</b>", "runs": [["un"], ["frigging", "i"], ["real <b>x</b>"]], "shows": [] },
+    { "text": "{wrd_mood}, {player}", "runs": [["glad", "i"], [" of 3, W*r*en"]], "shows": ["wrd_mood", "player"] },
+    { "text": "**{wrd_mood}**", "runs": [["glad", "bi"], [" of 3", "b"]], "shows": ["wrd_mood"] },
+    { "text": "{wrd_open} far* {wrd_open}", "runs": [["*so far* *so"]], "shows": ["wrd_open", "wrd_open"] },
+    { "text": "*{wrd_none}*, *{wrd_mood}*.", "runs": [[", "], ["glad of 3", "i"], ["."]], "shows": ["wrd_none", "wrd_mood"] },
+    { "text": "a{wrd_none}b{wrd_none}", "runs": [["ab"]], "shows": ["wrd_none", "wrd_none"] },
+    { "text": "{wrd_loop} \\{wrd_mood} {wrd_gone}", "runs": [["{wrd_loop} {wrd_mood} {wrd_mood} {wrd_gone}"]], "shows": ["wrd_loop", "wrd_gone"] }
   ]
 }

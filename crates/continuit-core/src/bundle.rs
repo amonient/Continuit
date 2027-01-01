@@ -12,9 +12,10 @@ use std::io;
 use std::path::Path;
 
 /// Goes up when a player made for the last version could get a bundle wrong.
-pub const BUNDLE_VERSION: u32 = 3;
-/// What a story needs that has neither chance nor visits, so that older players
-/// can still play it.
+pub const BUNDLE_VERSION: u32 = 4;
+/// What a story needs without wordings, and without chance and visits either,
+/// so that older players can still play it.
+const WITHOUT_WORDINGS: u32 = 3;
 const SIMPLER: u32 = 2;
 
 #[derive(Serialize, Deserialize)]
@@ -41,12 +42,16 @@ struct Bundle {
     translations: BTreeMap<Language, BTreeMap<String, String>>,
 }
 
-/// A game has no use for the author's rules.
+/// A game has no use for the author's rules, and an older player none for an
+/// empty list of wordings.
 fn without_rules<S: serde::Serializer>(world: &World, to: S) -> Result<S::Ok, S::Error> {
     macro_rules! write {
         ($($field:ident),*) => {{
-            let mut out = to.serialize_struct("World", 8)?;
+            let mut out = to.serialize_struct("World", 9)?;
             $(out.serialize_field(stringify!($field), &world.$field)?;)*
+            if !world.wordings.is_empty() {
+                out.serialize_field("wordings", &world.wordings)?;
+            }
             out.end()
         }};
     }
@@ -69,7 +74,9 @@ pub fn render(project: &Project) -> String {
             $(world.$field.iter_mut().for_each(|entry| entry.notes.clear());)*
         };
     }
-    drop_notes!(chapters, quests, npcs, items, factions, stats, areas, flags);
+    drop_notes!(
+        chapters, quests, npcs, items, factions, stats, areas, flags, wordings
+    );
     let scenes = project.scenes.iter().map(|(id, scene)| {
         let mut scene = Scene {
             notes: String::new(),
@@ -107,7 +114,13 @@ pub fn render(project: &Project) -> String {
             })
     });
     let bundle = Bundle {
-        continuit: if is_simple { SIMPLER } else { BUNDLE_VERSION },
+        continuit: if !world.wordings.is_empty() {
+            BUNDLE_VERSION
+        } else if is_simple {
+            SIMPLER
+        } else {
+            WITHOUT_WORDINGS
+        },
         name: project.settings.name.clone(),
         start: project.settings.start.clone(),
         last_day: project.settings.last_day,

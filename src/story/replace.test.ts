@@ -9,7 +9,7 @@ function story(...lines: string[]): Project {
   return {
     settings: { format: 6, name: "The harbour", start: "scn_a", playerName: "Harbour" },
     world: {
-      chapters: [], factions: [], stats: [], flags: [], rules: [], npcs: [{ id: "npc_m", name: "Mara", notes: "Harbour master" }],
+      chapters: [], factions: [], stats: [], flags: [], rules: [], wordings: [], npcs: [{ id: "npc_m", name: "Mara", notes: "Harbour master" }],
       quests: [{ id: "qst_a", name: "Q", stages: [{ id: "stg_a", name: "To the harbour" }] }],
       items: [{ id: "itm_coins", name: "Coins", max: 9 }, { id: "itm_gold", name: "Gold", max: 9 }],
       areas: [{ id: "are_a", name: "Harbour", unlocked: true }],

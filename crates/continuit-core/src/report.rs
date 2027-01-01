@@ -86,7 +86,7 @@ pub struct Spot {
     pub id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub block: Option<String>,
-    /// An option, branch or outcome in the block.
+    /// An option, branch or outcome in the block, or a case of a wording.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub part: Option<String>,
 }
@@ -103,6 +103,15 @@ impl From<&Place> for Spot {
             Place::Area(_) => ("areas", None, None, None),
             Place::Flag(_) => ("flags", None, None, None),
             Place::Rule(_) => ("rules", None, None, None),
+            Place::Wording(_) => ("wordings", None, None, None),
+            Place::Case(wording, case) => {
+                return Self {
+                    kind: "wordings",
+                    id: wording.to_string(),
+                    block: None,
+                    part: Some(case.to_string()),
+                };
+            }
             Place::Scene(scene) => ("scenes", Some(scene), None, None),
             Place::Block(scene, block) => ("scenes", Some(scene), Some(block), None),
             Place::Option(scene, block, part) => {
@@ -141,8 +150,10 @@ pub fn instant(project: &Project, story: &Story) -> Vec<Alert> {
                 AlertKind::NeverSet => (Warning, Problem::NeverSet),
                 AlertKind::NeverChecked => (Warning, Problem::NeverChecked),
                 AlertKind::Unused => (Warning, Problem::Unused),
-                // The mistake is in the rule, and players never see it.
-                AlertKind::Contradiction if matches!(alert.place, Place::Rule(_)) => {
+                // Nobody gets stuck on a rule, or on words that never show.
+                AlertKind::Contradiction
+                    if matches!(alert.place, Place::Rule(_) | Place::Case(..)) =>
+                {
                     (Warning, Problem::Contradiction)
                 }
                 AlertKind::Contradiction => (Broken, Problem::Contradiction),
@@ -536,6 +547,12 @@ pub fn without_words(mut project: Project) -> Project {
     .chain(world.flags.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
     .chain(world.rules.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
     .chain(
+        world
+            .wordings
+            .iter_mut()
+            .map(|x| (&mut x.name, &mut x.notes)),
+    )
+    .chain(
         project
             .scenes
             .values_mut()
@@ -547,6 +564,12 @@ pub fn without_words(mut project: Project) -> Project {
     }
     for stage in world.quests.iter_mut().flat_map(|quest| &mut quest.stages) {
         stage.name.clear();
+    }
+    for wording in &mut world.wordings {
+        wording.text = only_shown(&wording.text);
+        for case in &mut wording.cases {
+            case.text = only_shown(&case.text);
+        }
     }
     for block in project.scenes.values_mut().flat_map(|s| &mut s.blocks) {
         match block {

@@ -32,7 +32,7 @@ export interface Wanted {
   part: Part | "all";
 }
 
-const worldKinds: WorldKind[] = ["chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags", "rules"];
+const worldKinds: WorldKind[] = ["chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags", "wordings", "rules"];
 
 /** Every text, in the order the story is read, and then the rest. */
 export function places(project: Project): Place[] {
@@ -73,12 +73,17 @@ export function places(project: Project): Place[] {
       const add = (path: Place["path"], text: string | undefined, type: string, part: Part) => {
         const at = { kind, id: entity.id } as const;
         if (text) {
-          found.push({ path: ["world", kind, i, ...path], text, part, hasValues: false, at, title: entity.name || "Untitled", type });
+          found.push({ path: ["world", kind, i, ...path], text, part, hasValues: part === "script", at, title: entity.name || "Untitled", type });
         }
       };
       add(["name"], entity.name, noun, "names");
       if (kind === "quests") {
         world.quests[i]!.stages?.forEach((stage, s) => add(["stages", s, "name"], stage.name, "Stage", "names"));
+      }
+      if (kind === "wordings") {
+        const { cases = [], text } = world.wordings[i]!;
+        cases.forEach((one, c) => add(["cases", c, "text"], one.text, "Wording", "script"));
+        add(["text"], text, "Wording", "script");
       }
       add(["notes"], entity.notes, "Notes", "notes");
     });

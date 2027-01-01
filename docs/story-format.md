@@ -92,7 +92,7 @@ What players read, which is `text` and `prompt`, can have these in it:
   it follows one. Stars that do neither, or that have no partner, are plain.
 - The exact answers for difficult cases are in
   [`text.json`](../crates/continuit-core/tests/fixtures/text.json). The app, the web page and
-  the Unity player are all tested with it.
+  the players for Unity and Godot are all tested with it.
 
 ## Pictures and the web page
 

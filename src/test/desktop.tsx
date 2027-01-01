@@ -17,7 +17,7 @@ export const desktop = {
   /** What was asked of the guide, the samples and the player. */
   asked: [] as string[],
   /** A game that has no player yet. */
-  game: null as string | null,
+  game: null as { engine: string; folder: string } | null,
   exports: [] as { to: string; project: Project }[],
   pages: [] as { to: string; page: string; project: Project }[],
   /** The pictures in the project, by file. */
@@ -87,7 +87,7 @@ beforeEach(() => {
     const sent: unknown = ArrayBuffer.isView(payload)
       ? JSON.parse(new TextDecoder().decode(payload))
       : payload;
-    const args = sent as { path: string; to: string; project: Project; overwrite: boolean; name: string; sample: string; parent: string; game: string; page: string; picture: string };
+    const args = sent as { path: string; to: string; project: Project; overwrite: boolean; name: string; sample: string; parent: string; game: string; engine: string; page: string; picture: string };
     switch (command) {
       case "engine_info":
         return { version: "9.9.9" };
@@ -135,10 +135,10 @@ beforeEach(() => {
         desktop.asked.push(args.sample);
         return `${args.parent}\\${args.sample}`;
       case "game_without_player":
-        return desktop.game;
+        return desktop.game && desktop.game.engine === args.engine ? desktop.game.folder : null;
       case "add_player":
         if (desktop.failure) throw desktop.failure;
-        desktop.asked.push(args.game);
+        desktop.asked.push(`${args.engine} ${args.game}`);
         return null;
       case "check_story":
         desktop.checks.push(args.project);

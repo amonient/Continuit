@@ -1,0 +1,87 @@
+class_name ContinuitMoment
+extends RefCounted
+## What the player is faced with. See [member ContinuitPlaythrough.now].
+
+enum Kind {
+	## A line of dialogue. [method ContinuitPlaythrough.go_on] goes on.
+	LINE,
+	## A choice. [method ContinuitPlaythrough.pick] goes on.
+	CHOICE,
+	## Free roam. The player can walk into any of [member scenes] with
+	## [method ContinuitPlaythrough.enter].
+	ROAMING,
+	## The story has ended. [member scene] says which ending it was.
+	ENDED,
+	## The story cannot go on. Continuit's checks find these before a player does, unless
+	## the game changes the story's state in a way they do not know.
+	STUCK,
+}
+
+enum Speaker { NARRATOR, PLAYER, NPC }
+
+## How a speaker takes part in a line.
+enum Presence {
+	## In the scene.
+	HERE,
+	## Somewhere else, such as in a call or a letter.
+	REMOTE,
+	## In a memory, a dream or a recording.
+	FLASHBACK,
+}
+
+enum Reason {
+	## The story has no start scene.
+	NO_START,
+	## A link was never decided.
+	UNDECIDED,
+	## A link leads to a scene that does not exist.
+	NO_DESTINATION,
+	## Every option in a choice is ruled out.
+	NO_OPTION,
+	## Free roam, with no scene open.
+	NOTHING_OPEN,
+	## Scenes lead to each other for ever without stopping for the player.
+	LOOP,
+}
+
+
+## One of the options of a choice.
+class Option:
+	extends RefCounted
+	var id := ""
+	## What it says, with values and the player's name in it.
+	var text := ""
+	## The same with bold and italic, as BBCode.
+	var rich_text := ""
+
+
+var kind := Kind.STUCK
+## [code]null[/code] in free roam, and when there is no scene to start in.
+var scene: ContinuitEntry
+
+## Of a line or choice. Stays the same for good, so use it for voice lines.
+var id := ""
+## What is said, or what the player is asked, with values and the player's name in it.
+## A choice without a question has none.
+var text := ""
+## The same with bold and italic, as BBCode for a [RichTextLabel].
+var rich_text := ""
+
+## Of a line.
+var speaker := Speaker.NARRATOR
+## Who speaks, when that is an NPC.
+var npc: ContinuitEntry
+## As the author wrote it, or empty.
+var emotion := ""
+var presence := Presence.HERE
+
+## Of a choice: what the player can pick.
+var options: Array[Option] = []
+## Options whose condition does not hold, for games that show them greyed out.
+var ruled_out: Array[Option] = []
+
+## Of free roam: where the player can go.
+var scenes: Array[ContinuitEntry] = []
+
+## Why the story is stuck.
+var reason := Reason.NO_START

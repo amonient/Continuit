@@ -1,7 +1,7 @@
 /**
  * What the author writes, with values such as `{itm_coins}`, and `*italic*` and
  * `**bold**` in it. The rules are in docs/story-format.md, and Text.cs in the
- * Unity player follows the same ones.
+ * Unity player and continuit_text.gd in the Godot one follow the same ones.
  */
 
 import type { Project, World } from "./model";

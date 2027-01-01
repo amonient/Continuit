@@ -59,3 +59,22 @@ jobs:
           dotnet-version: 10
       - run: cargo test -p continuit-core --test bundle --locked -- --ignored
       - run: dotnet test unity/tests/Continuit.Player.Tests.csproj
+
+  godot-player:
+    runs-on: ubuntu-latest
+    env:
+      WALKS: ${{ github.workspace }}/target/walks
+      GODOT: https://github.com/godotengine/godot/releases/download/4.8-stable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p continuit-core --test bundle --locked -- --ignored
+      - name: Get Godot
+        run: |
+          curl -sSfLO $GODOT/Godot_v4.8-stable_linux.x86_64.zip -O $GODOT/SHA512-SUMS.txt
+          sha512sum --check --ignore-missing SHA512-SUMS.txt
+          unzip -q Godot_v4.8-stable_linux.x86_64.zip
+          mv Godot_v4.8-stable_linux.x86_64 ${{ runner.temp }}/godot
+      - run: ${{ runner.temp }}/godot --headless --path godot --import
+      - run: ${{ runner.temp }}/godot --headless --path godot --script tests/walks.gd
+      - run: ${{ runner.temp }}/godot --headless --path godot --script tests/play.gd

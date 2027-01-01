@@ -15,6 +15,7 @@ would get stuck, or meet someone who should not be there.
 - [Translate the story](#translate-the-story)
 - [Export the script](#export-the-script)
 - [Export to Unity](#export-to-unity)
+- [Export to Godot](#export-to-godot)
 - [Your files](#your-files)
 - [Updates](#updates)
 
@@ -101,7 +102,7 @@ turns up. From here you could:
 - close the project and open **The Lantern Festival** on the start screen, to see
   side quests that can be done in any order
 - [send your story to someone](#share-as-a-web-page), who can play it in their browser
-- [play your story in Unity](#export-to-unity)
+- play your story in [Unity](#export-to-unity) or [Godot](#export-to-godot)
 
 ## Import from Twine
 
@@ -315,7 +316,7 @@ Good to know for whoever translates:
 - Leave empty what is not done. It shows in the story's own language.
 
 A web page then has a menu with all the languages, and begins in the reader's own if it is there.
-In Unity, your game picks one, as the player's `README.md` explains. The
+In Unity and Godot, your game picks one, as the player's `README.md` explains. The
 simulator and the Word document stay in the language you write in.
 
 ## Export the script
@@ -354,9 +355,25 @@ Continuit remembers where to export to, so after a change it is **Export** twice
 can export at any time. If something is broken, the window says so first.
 
 How to use the player in your own game is explained in the `README.md` file of the
-package, in `Packages/Continuit Player` in Unity's Project window. If you use another
-engine, a programmer can find what is in the file in `docs/story-bundle.md` of
-Continuit's source.
+package, in `Packages/Continuit Player` in Unity's Project window.
+
+## Export to Godot
+
+1. Press **Export**, pick **Godot**, then press **Choose**, and go to the project folder of your
+   game, which has `project.godot` in it. Give the file a name and save.
+2. Press **Export**. The whole story goes into that file, without your notes and
+   the map.
+3. The first time, press **Add it** to put the Continuit player in your game. It is
+   a folder of scripts, `addons/continuit`.
+4. Go back to Godot, which picks up both.
+
+To see it work, open `story_player.tscn` in `addons/continuit/sample` and press F6. To play
+your own story there, drag your file onto **Story** of the StoryPlayer node.
+
+How to use the player in your own game is explained in `README.md` in `addons/continuit`.
+
+If you use another engine, a programmer can find what is in the file in
+`docs/story-bundle.md` of Continuit's source.
 
 ## Your files
 

@@ -1,5 +1,5 @@
 name: Something does not work
-description: A fault in Continuit or in the Unity player
+description: A fault in Continuit or in the Unity or Godot player
 labels: [bug]
 body:
   - type: textarea

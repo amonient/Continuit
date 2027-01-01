@@ -99,7 +99,7 @@ mod tests {
         assert_eq!(shown("{never closed\n}"), []);
     }
 
-    /// The interface and the Unity player are held to the same list.
+    /// The interface and the players are held to the same list.
     #[test]
     fn agrees_with_what_shows_the_text() {
         let list = include_str!("../tests/fixtures/text.json");

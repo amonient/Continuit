@@ -1,0 +1,13 @@
+; The Continuit player, with the sample and the tests, as a project to open in Godot.
+
+config_version=5
+
+[application]
+
+config/name="Continuit player"
+run/main_scene="res://addons/continuit/sample/story_player.tscn"
+config/features=PackedStringArray("4.8")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

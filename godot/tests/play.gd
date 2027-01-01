@@ -1,0 +1,297 @@
+extends SceneTree
+## Tests what a game does with the player, apart from playing the same as Continuit,
+## which walks.gd compares. These follow PlaythroughTests.cs of the Unity player.
+
+const Watch := preload("watch.gd")
+
+const WORLD := """
+	"flags": [{"id": "flg_a", "name": "A"}],
+	"items": [{"id": "itm_rope", "name": "Rope", "start": 1, "max": 3}],
+	"stats": [{"id": "stt_nerve", "name": "Nerve", "min": -2, "start": 0, "max": 2}],
+	"factions": [{"id": "fac_guild", "name": "Guild", "min": 0, "start": 0, "max": 9}],
+	"areas": [{"id": "are_quay", "name": "Quay", "unlocked": true}, {"id": "are_mill", "name": "Mill"}],
+	"npcs": [{"id": "npc_mara", "name": "Mara", "area": "are_quay"}],
+	"quests": [{"id": "qst_bell", "name": "Bell",
+		"availability": {"until": {"type": "day", "compare": ">=", "value": 3}},
+		"stages": [{"id": "stg_ask", "name": "Ask"}, {"id": "stg_dive", "name": "Dive"}]}]"""
+
+const SCENES := """
+	{"id": "scn_a", "name": "Quay", "area": "are_quay", "quest": "qst_bell", "presence": "remote",
+	 "next": "leave", "blocks": [
+		{"type": "dialogue", "id": "blk_1", "speaker": {"npc": "npc_mara"}, "emotion": "wary",
+		 "text": "Tide\\u2019s \\"out\\".\\n\\ud83d\\udd14"},
+		{"type": "dialogue", "id": "blk_2", "speaker": "player", "presence": "flashback", "text": "Then we walk."},
+		{"type": "choice", "id": "blk_3", "prompt": "Well?", "options": [
+			{"id": "opt_yes", "text": "Yes", "to": "continue"},
+			{"id": "opt_no", "text": "No", "to": "continue",
+			 "when": {"type": "flag", "flag": "flg_a", "is": true}}]}]},
+	{"id": "scn_b", "name": "Mill", "area": "are_mill", "open": {}, "next": "ending"}"""
+
+var _watch := Watch.new()
+var _test := ""
+var _checked := 0
+var _faults := 0
+
+
+func _initialize() -> void:
+	OS.add_logger(_watch)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var tests := 0
+	for method in get_method_list():
+		if method["name"].begins_with("test_"):
+			_test = method["name"]
+			var before := _checked
+			await call(_test)
+			_errors([])
+			if _checked < before + 2:
+				_same(true, false, "it stopped early")
+			tests += 1
+	print("%d tests, %d checks, %d failed." % [tests, _checked, _faults])
+	quit(1 if _faults or tests < 9 else 0)
+
+
+func _same(found: Variant, expected: Variant, what := "") -> void:
+	_checked += 1
+	if typeof(found) != typeof(expected) or found != expected:
+		_faults += 1
+		printerr("%s %s: %s should be %s" % [_test, what, found, expected])
+
+
+## The errors since the last time. A script that fails shows up here too.
+func _errors(expected: Array) -> void:
+	_same(Array(_watch.take()), expected, "errors")
+
+
+static func bundle(scenes := SCENES, extra := "") -> String:
+	return "{\"continuit\": 2, \"name\": \"Test\", \"start\": \"scn_a\", \"lastDay\": 5, %s \"world\": {%s}, \"scenes\": [%s]}" \
+			% [extra, WORLD, scenes]
+
+
+static func begin(text := bundle()) -> ContinuitPlaythrough:
+	return ContinuitPlaythrough.new(ContinuitStory.parse(text))
+
+
+func test_shows_all_there_is_to_a_line() -> void:
+	var play := begin()
+	var line := play.now
+	_same(line.text, "Tide\u2019s \"out\".\n\U01F514")
+	_same([line.kind, line.speaker, line.npc.name, line.emotion, line.presence],
+			[ContinuitMoment.Kind.LINE, ContinuitMoment.Speaker.NPC, "Mara", "wary", ContinuitMoment.Presence.REMOTE])
+	_same([line.scene.name, line.scene.area.name, line.scene.quest.name], ["Quay", "Quay", "Bell"])
+	play.go_on()
+	line = play.now
+	_same([line.speaker, line.npc, line.emotion, line.presence],
+			[ContinuitMoment.Speaker.PLAYER, null, "", ContinuitMoment.Presence.FLASHBACK])
+
+
+func test_puts_values_and_the_name_in_what_is_said() -> void:
+	var scenes := SCENES.replace("Then we walk.", "**{player}**: {itm_rope} [ 2 on day {day}, {itm_gone}.") \
+			.replace("Well?", "*{stt_nerve}*").replace("Yes", "{fac_guild}")
+	var play := begin(bundle(scenes, "\"playerName\": \"Wren\","))
+	play.go_on()
+	_same(play.now.text, "Wren: 1 [ 2 on day 1, {itm_gone}.")
+	play.player_name = " [b]*Ash* "
+	play.give_item("itm_rope")
+	_same(play.now.rich_text, "[b][lb]b]*Ash*[/b]: 2 [lb] 2 on day 1, {itm_gone}.")
+	var label := RichTextLabel.new()
+	label.bbcode_enabled = true
+	label.text = play.now.rich_text
+	_same(label.get_parsed_text(), play.now.text)
+	label.free()
+
+	# The name is kept, and a game can go back to the one in the story.
+	play = ContinuitPlaythrough.from_save(play.story, play.save()).copy()
+	_same(play.player_name, "[b]*Ash*")
+	play.player_name = ""
+	_same(ContinuitPlaythrough.from_save(play.story, play.save()).player_name, "Wren")
+	_same(play.fill("{player} hat *{itm_rope}*"), "Wren hat 2")
+	_same(play.fill("*{day}*", true), "[i]1[/i]")
+
+	play.go_on()
+	_same([play.now.text, play.now.rich_text, play.now.options[0].text], ["0", "[i]0[/i]", "0"])
+
+
+func test_tells_which_options_are_ruled_out() -> void:
+	var play := begin()
+	play.go_on()
+	play.go_on()
+	_same([play.now.text, play.now.options.size(), play.now.options[0].text], ["Well?", 1, "Yes"])
+	_same([play.now.ruled_out.size(), play.now.ruled_out[0].text], [1, "No"])
+	_errors([])
+	play.pick("opt_no")
+	play.go_on()
+	play.enter("scn_b")
+	_errors(["\"opt_no\" is not an option now.", "There is no line to go on from.",
+			"The player cannot walk into \"scn_b\" now."])
+	_same(play.now.id, "blk_3")
+
+	# The game changes something, and the same choice has more to pick.
+	play.set_flag("flg_a", true)
+	play.pick("opt_no")
+	_same([play.now.kind, play.now.reason], [ContinuitMoment.Kind.STUCK, ContinuitMoment.Reason.NOTHING_OPEN])
+	play.set_area_unlocked("are_mill", true)
+	_same([play.now.kind, play.now.scenes.size()], [ContinuitMoment.Kind.ROAMING, 1])
+	play.enter(play.now.scenes[0].id)
+	_same([play.now.kind, play.now.scene.name], [ContinuitMoment.Kind.ENDED, "Mill"])
+
+
+func test_changes_from_the_game_follow_the_same_rules() -> void:
+	var play := begin()
+	var changes := [0]
+	play.changed.connect(func() -> void: changes[0] += 1)
+	play.give_item("itm_rope", 9)
+	_same(play.get_item("itm_rope"), 3)
+	play.take_item("itm_rope", -9223372036854775807 - 1)
+	_same(play.get_item("itm_rope"), 3)
+	play.take_item("itm_rope", 9223372036854775807)
+	_same(play.get_item("itm_rope"), 0)
+	play.adjust_stat("stt_nerve", -9)
+	play.adjust_faction("fac_guild", 4)
+	_same([play.get_stat("stt_nerve"), play.get_faction("fac_guild")], [-2, 4])
+	play.move_npc("npc_mara", "are_mill")
+	_same(play.get_npc_area("npc_mara").name, "Mill")
+	play.move_npc("npc_mara")
+	play.set_npc_status("npc_mara", ContinuitStory.NpcStatus.DEAD)
+	_same([play.get_npc_area("npc_mara"), play.get_npc_status("npc_mara")], [null, ContinuitStory.NpcStatus.DEAD])
+
+	play.set_quest_stage("qst_bell", "stg_dive")
+	_same([play.get_quest_status("qst_bell"), play.get_quest_stage("qst_bell").name],
+			[ContinuitStory.QuestStatus.ACTIVE, "Dive"])
+	# On day 3 the quest runs out, and fails because it was active.
+	play.advance_day(2)
+	_same([play.day, play.has_expired("qst_bell"), play.get_quest_status("qst_bell")],
+			[3, true, ContinuitStory.QuestStatus.FAILED])
+	play.set_quest_status("qst_bell", ContinuitStory.QuestStatus.ACTIVE)
+	_same(play.get_quest_status("qst_bell"), ContinuitStory.QuestStatus.FAILED)
+	_same(changes[0], 11)
+
+
+func test_says_what_is_not_in_the_story() -> void:
+	var play := begin()
+	var before := play.save()
+	_same([play.get_flag("flg_z"), play.get_flag(""), play.get_npc_area("npc_z"), play.get_quest_stage("qst_z")],
+			[false, false, null, null])
+	_errors(["The story has no flag \"flg_z\".", "The story has no flag \"\".",
+			"The story has no NPC \"npc_z\".", "The story has no quest \"qst_z\"."])
+	play.move_npc("npc_mara", "are_z")
+	play.set_quest_stage("qst_bell", "stg_z")
+	play.set_quest_stage("qst_z", "stg_z")
+	play.give_item("itm_z")
+	_same(play.has_expired("npc_mara"), false)
+	play.advance_day(-1)
+	_errors(["The story has no area \"are_z\".", "The quest \"qst_bell\" has no stage \"stg_z\".",
+			"The story has no quest \"qst_z\".", "The story has no item \"itm_z\".",
+			"The story has no quest or scene \"npc_mara\".", "Days only go forward."])
+	_same(play.has_expired("scn_a"), false)
+	_same(play.save(), before)
+
+
+func test_a_copy_goes_on_separately() -> void:
+	var play := begin()
+	var before := play.copy()
+	play.go_on()
+	play.set_flag("flg_a", true)
+	_same(before.now.id, "blk_1")
+	_same(before.get_flag("flg_a"), false)
+	before.go_on()
+	_same(before.now.id, "blk_2")
+
+
+func test_a_save_outlives_changes_to_the_story() -> void:
+	var play := begin()
+	play.give_item("itm_rope", 2)
+	play.move_npc("npc_mara", "are_mill")
+	play.set_quest_stage("qst_bell", "stg_dive")
+	play.go_on()
+	var saved := play.save()
+
+	# Areas and stages now come in another order, the most rope is less, a flag is new,
+	# and the line the player was at is gone.
+	var changed := bundle() \
+			.replace("{\"id\": \"are_quay\"", "{\"id\": \"are_new\", \"name\": \"\"}, {\"id\": \"are_quay\"") \
+			.replace("{\"id\": \"stg_ask\"", "{\"id\": \"stg_new\", \"name\": \"\"}, {\"id\": \"stg_ask\"") \
+			.replace("\"max\": 3", "\"max\": 2") \
+			.replace("\"flags\": [", "\"flags\": [{\"id\": \"flg_new\", \"name\": \"\", \"start\": true},") \
+			.replace("blk_2", "blk_other")
+	var loaded := ContinuitPlaythrough.from_save(ContinuitStory.parse(changed), saved)
+	_same([loaded.get_item("itm_rope"), loaded.get_npc_area("npc_mara").name, loaded.get_quest_stage("qst_bell").name],
+			[2, "Mill", "Dive"])
+	_same([loaded.get_flag("flg_new"), loaded.now.id], [true, "blk_1"])
+
+	# Without the scene, the player is let out of it.
+	var gone := ContinuitPlaythrough.from_save(ContinuitStory.parse(bundle().replace("scn_a", "scn_c")), saved)
+	_same(gone.now.reason, ContinuitMoment.Reason.NOTHING_OPEN)
+
+
+func test_can_be_read_in_another_language() -> void:
+	var text := bundle(SCENES, """"language": "en-GB", "translations": {"pl": {}, "fr": {
+		"name": "Essai", "npc_mara": "Marie", "stg_ask": "Demander", "are_quay": "Quai",
+		"blk_2": "Puis {player} marche, *{itm_rope}*.", "blk_3": "Alors ?", "opt_yes": "Oui",
+		"page:player": "Joueur", "emotion:wary": "méfiante", "blk_1": ""}},""")
+	var story := ContinuitStory.parse(text, "fr")
+	_same(story.languages, PackedStringArray(["en-GB", "pl", "fr"]))
+	_same([story.language, story.name, story.quests[0].stages[0].name], ["fr", "Essai", "Demander"])
+
+	# What is not translated is as the author wrote it, and emotions are for the game.
+	var play := ContinuitPlaythrough.new(story)
+	_same(play.now.text.begins_with("Tide"), true)
+	_same([play.now.npc.name, play.now.emotion, play.now.scene.name, play.now.scene.area.name],
+			["Marie", "wary", "Quay", "Quai"])
+	play.go_on()
+	_same(play.now.rich_text, "Puis Joueur marche, [i]1[/i].")
+	play.go_on()
+	_same([play.now.text, play.now.options[0].text], ["Alors ?", "Oui"])
+
+	# A player can change their mind half-way.
+	story = ContinuitStory.parse(text, "de")
+	_same([story.language, story.name], ["en-GB", "Test"])
+	play = ContinuitPlaythrough.from_save(story, play.save())
+	_same(play.now.options[0].text, "Yes")
+	_same(begin().story.languages, PackedStringArray(["en"]))
+
+
+func test_refuses_what_is_not_a_story_or_save() -> void:
+	for text: String in ["", "{}", "[1", "{\"continuit\": 1.5}", "{\"continuit\": 1} x", "{\"format\": 1}", "[]", "3",
+			"{\"continuit\": 1, \"world\": []}", bundle(SCENES + ", 3"), bundle(SCENES + ", {}")]:
+		_same(ContinuitStory.parse(text), null, text)
+		_same(_watch.take().size(), 1, text)
+	_same(ContinuitStory.read(null), null)
+	_same(ContinuitStory.parse("{\"continuit\": 3}"), null)
+	_same(ContinuitStory.parse(bundle(SCENES.replace("choice", "minigame"))), null)
+	_errors(["This is not a story exported from Continuit.",
+			"This story was exported by a newer version of Continuit. Update the Continuit player in this project to play it.",
+			"This player does not know the block \"minigame\"."])
+	for text: String in ["", "{}", "[]", "{\"continuitSave\": 2, \"values\": {}}"]:
+		_same(ContinuitPlaythrough.from_save(begin().story, text), null)
+		_errors(["This is not a save that this player can read."])
+	# Fields that a later version adds without changing how stories play.
+	_same(ContinuitStory.parse("\ufeff" + bundle(SCENES, "\"later\": [1, {\"x\": null}],")).name, "Test")
+
+
+func test_the_sample_can_be_played_to_an_end() -> void:
+	const SAVE := "user://continuit_story_player.save"
+	if FileAccess.file_exists(SAVE):
+		DirAccess.remove_absolute(SAVE)
+	var sample: Control = load("res://addons/continuit/sample/story_player.tscn").instantiate()
+	root.add_child(sample)
+	await process_frame
+	_same(sample.get_node("%Title").text, "The Lantern Festival")
+	_same(sample.get_node("%Load").disabled, true)
+	sample.get_node("%Save").pressed.emit()
+	var first: String = sample.get_node("%Text").get_parsed_text()
+	var steps := 0
+	while steps < 100:
+		var open := sample.get_node("%Actions").get_children().filter(func(b: Button) -> bool: return not b.disabled)
+		if open.is_empty():
+			break
+		# The last one, so that it does not go round in a circle.
+		open[-1 if steps % 2 else 0].pressed.emit()
+		steps += 1
+	_same(sample.get_node("%Text").get_parsed_text(), "The end.", "after %d steps" % steps)
+	sample.get_node("%Load").pressed.emit()
+	_same(sample.get_node("%Text").get_parsed_text(), first)
+	sample.queue_free()
+	DirAccess.remove_absolute(SAVE)

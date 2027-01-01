@@ -49,7 +49,8 @@
       "../samples/hub": "samples/hub",
       "../samples/open": "samples/open",
       "../samples/days": "samples/days",
-      "../unity/org.continuit.player": "unity/org.continuit.player"
+      "../unity/org.continuit.player": "unity/org.continuit.player",
+      "../godot/addons/continuit": "godot/addons/continuit"
     },
     "windows": {
       "nsis": {

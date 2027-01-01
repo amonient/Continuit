@@ -147,7 +147,7 @@ pub fn export_story(request: Request) -> Result<(), Failure> {
 fn export(Export { path, to, project }: &Export) -> Result<(), Failure> {
     if !has_extension(to, "json") {
         return Err(Failure::new(
-            "The file's name has to end in .json, or Unity cannot read it.",
+            "The file's name has to end in .json, or your game cannot read it.",
         ));
     }
     check_place(path, to, bundle::is_bundle)?;

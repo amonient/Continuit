@@ -53,13 +53,28 @@ test("says why an export failed", async () => {
 test("offers the player to a game that has none", async () => {
   show(blank);
   desktop.chosen = file;
-  desktop.game = "C:\\Game";
+  desktop.game = { engine: "unity", folder: "C:\\Game" };
   const { user, dialog, run } = await openDialog();
   expect(dialog.queryByRole("button", { name: "Add it" })).toBeNull();
   await run();
   await user.click(await dialog.findByRole("button", { name: "Add it" }));
   expect(await dialog.findByText(/Player was added/)).toBeTruthy();
-  expect(desktop.asked).toEqual(["C:\\Game"]);
+  expect(desktop.asked).toEqual(["unity C:\\Game"]);
+});
+
+test("exports to Godot, and offers its own player", async () => {
+  show(blank);
+  desktop.chosen = "C:\\Other\\story.json";
+  desktop.game = { engine: "godot", folder: "C:\\Other" };
+  const { user, dialog, run } = await openDialog("Godot");
+  await run();
+  expect(desktop.exports).toMatchObject([{ to: desktop.chosen, project: editor.state.project }]);
+  await user.click(await dialog.findByRole("button", { name: "Add it" }));
+  expect(await dialog.findByText(/added, in addons/)).toBeTruthy();
+  expect(desktop.asked).toEqual(["godot C:\\Other"]);
+  // Each engine has a game of its own.
+  await user.click(dialog.getByRole("radio", { name: "Unity" }));
+  expect(dialog.queryByText(desktop.chosen)).toBeNull();
 });
 
 test("warns about broken things without standing in the way", async () => {
@@ -82,7 +97,7 @@ test("warns about broken things without standing in the way", async () => {
 test("exports a web page, and keeps its place apart from Unity's", async () => {
   show(blank);
   desktop.chosen = "C:\\Shared\\New.html";
-  desktop.game = "C:\\Game";
+  desktop.game = { engine: "unity", folder: "C:\\Game" };
   const { user, dialog, run } = await openDialog("Web page");
   await run();
   // The page is made with a real build of the engine.

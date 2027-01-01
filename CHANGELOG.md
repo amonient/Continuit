@@ -1,5 +1,9 @@
 # What changed
 
+## Not released yet
+
+- Export a story to Godot, with a player for your game and a sample scene
+
 ## 1.2.0
 
 - Import a story from Twine, with a list of what did not carry over

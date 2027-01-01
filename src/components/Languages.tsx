@@ -21,7 +21,7 @@ export function LanguageList() {
     <section aria-label="Languages" className="space-y-3 border-t border-line pt-4">
       <div>
         <h3 className="text-lg font-semibold">Languages</h3>
-        <p className="text-muted">Players of the web page can pick one. In Unity, your game does.</p>
+        <p className="text-muted">Players of the web page can pick one. In Unity and Godot, your game does.</p>
       </div>
       <Field label="Written in">
         <Select

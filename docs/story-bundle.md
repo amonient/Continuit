@@ -1,8 +1,8 @@
 # Story bundle, version 2
 
 "Export" writes a story to one JSON file, for a game to play. This page is for
-anyone who writes a player for it. If you use Unity, there is
-[one already](../unity/org.continuit.player/README.md).
+anyone who writes a player for it. There are some already, for
+[Unity](../unity/org.continuit.player/README.md) and [Godot](../godot/addons/continuit/README.md).
 
 The file is made by [`bundle.rs`](../crates/continuit-core/src/bundle.rs). It is
 UTF-8, with or without a byte-order mark.
@@ -139,4 +139,4 @@ Each of the `states` has:
   it leads to. The place is `null` when it is not in the list.
 
 [`SameAsContinuitTests.cs`](../unity/org.continuit.player/Tests/Editor/SameAsContinuitTests.cs)
-shows how to use them.
+and [`walks.gd`](../godot/tests/walks.gd) show how to use them.

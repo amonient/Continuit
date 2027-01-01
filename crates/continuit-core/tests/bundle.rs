@@ -89,17 +89,24 @@ fn a_bundle_from_a_newer_version_is_not_guessed_at() {
 }
 
 #[test]
-fn the_unity_sample_is_up_to_date() {
-    let file = "../../unity/org.continuit.player/Samples~/StoryPlayer/The Lantern Festival.json";
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
+fn the_samples_of_the_players_are_up_to_date() {
     let text = bundle::render(&open(&samples().join("hub")));
-    if std::env::var_os("UPDATE").is_some() {
-        fs::write(&path, &text).unwrap();
+    for folder in [
+        "unity/org.continuit.player/Samples~/StoryPlayer",
+        "godot/addons/continuit/sample",
+    ] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(folder)
+            .join("The Lantern Festival.json");
+        if std::env::var_os("UPDATE").is_some() {
+            fs::write(&path, &text).unwrap();
+        }
+        assert!(
+            fs::read_to_string(&path).unwrap() == text,
+            "run this test again with UPDATE set, to export the sample afresh"
+        );
     }
-    assert!(
-        fs::read_to_string(&path).unwrap() == text,
-        "run this test again with UPDATE set, to export the sample afresh"
-    );
 }
 
 #[test]

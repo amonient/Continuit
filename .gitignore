@@ -27,6 +27,9 @@ dist-ssr
 /target
 /src-tauri/gen/schemas
 
+# Godot
+/godot/.godot
+
 # .NET
 unity/tests/bin
 unity/tests/obj

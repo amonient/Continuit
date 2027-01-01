@@ -10,6 +10,7 @@ import {
   exportSpreadsheet,
   exportStory,
   gameWithoutPlayer,
+  type GameEngine,
 } from "../platform";
 import { languageName, usual } from "../translate/languages";
 import { countStates } from "../translate/texts";
@@ -55,8 +56,28 @@ const kinds = {
     exportsKey: "continuit.exports",
     run: exportStory,
   },
+  godot: {
+    name: "Godot",
+    about: "Puts the whole story in one file for your game to play.",
+    care: "Your notes and the map are left out.",
+    place: "Anywhere in your game's project folder",
+    extension: "json",
+    exportsKey: "continuit.godotExports",
+    run: exportStory,
+  },
 } as const;
 type Kind = keyof typeof kinds;
+
+const players: Record<GameEngine, { needed: string; added: string }> = {
+  unity: {
+    needed: "This game needs the Continuit Player package to play stories.",
+    added: "The Continuit Player was added. Unity sets it up when you go back to it.",
+  },
+  godot: {
+    needed: "This game needs the Continuit player to play stories.",
+    added: "The Continuit player was added, in addons/continuit. Godot finds it when you go back to it.",
+  },
+};
 
 const kindKey = "continuit.exportKind";
 
@@ -102,6 +123,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
 function ExportAs({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const { about, care, place, extension, exportsKey, run: write } = kinds[kind];
+  const isGame = kind === "unity" || kind === "godot";
   const path = useEditor((s) => s.path);
   const [to, setTo] = useState<string | null>(() => lastExports(kind)[path] ?? null);
   const [state, setState] = useState<"ready" | "busy" | "done" | Failure>("ready");
@@ -143,8 +165,8 @@ function ExportAs({ kind, onClose }: { kind: Kind; onClose: () => void }) {
           </div>
         </Titled>
       </div>
-      {kind === "unity" && to && <Player key={to} file={to} />}
-      {(kind === "page" || kind === "unity") && <Untranslated onShow={onClose} />}
+      {isGame && to && <Player key={to} engine={kind} file={to} />}
+      {(kind === "page" || isGame) && <Untranslated onShow={onClose} />}
       <Faults onShow={onClose} />
       <div className="mt-5 flex items-center justify-end gap-2">
         <p role="status" className="mr-auto text-muted">
@@ -166,12 +188,12 @@ function ExportAs({ kind, onClose }: { kind: Kind; onClose: () => void }) {
 }
 
 /** Offers to add the player to a game that cannot play stories yet. */
-function Player({ file }: { file: string }) {
+function Player({ engine, file }: { engine: GameEngine; file: string }) {
   const [game, setGame] = useState<string | null>(null);
   const [state, setState] = useState<"ready" | "busy" | "done" | Failure>("ready");
   useEffect(() => {
     let isStale = false;
-    gameWithoutPlayer(file).then(
+    gameWithoutPlayer(engine, file).then(
       (found) => isStale || setGame(found),
       // Only an offer, and exporting works without it.
       () => {},
@@ -179,13 +201,13 @@ function Player({ file }: { file: string }) {
     return () => {
       isStale = true;
     };
-  }, [file]);
+  }, [engine, file]);
   if (!game) return null;
 
   async function add(game: string) {
     setState("busy");
     try {
-      await addPlayer(game);
+      await addPlayer(engine, game);
       setState("done");
     } catch (error) {
       setState(asFailure(error));
@@ -196,10 +218,10 @@ function Player({ file }: { file: string }) {
     <div className="mt-4 flex items-center gap-3 border-t border-line pt-4">
       <p className="flex-1" role="status">
         {state === "done"
-          ? "The Continuit Player was added. Unity sets it up when you go back to it."
+          ? players[engine].added
           : typeof state === "object"
             ? state.message
-            : "This game needs the Continuit Player package to play stories."}
+            : players[engine].needed}
       </p>
       {state !== "done" && (
         <Button disabled={state === "busy"} onClick={() => void add(game)}>

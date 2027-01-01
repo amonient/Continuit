@@ -1,7 +1,8 @@
-//! What comes with the app: the guide, the samples and the Unity player.
+//! What comes with the app: the guide, the samples and the players.
 
 use crate::projects::Failure;
 use continuit_core::store::Store;
+use serde::Deserialize;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -60,30 +61,69 @@ fn copy_project(from: &Path, parent: &Path) -> Result<PathBuf, Failure> {
     Ok(to)
 }
 
-/// The Unity project that a file is in, when it has no player yet.
-#[tauri::command(async)]
-pub fn game_without_player(file: PathBuf) -> Option<PathBuf> {
-    let game = file.ancestors().skip(1).find(|folder| {
-        folder.join("Assets").is_dir() && folder.join("ProjectSettings/ProjectVersion.txt").exists()
-    })?;
-    let packages = game.join("Packages");
-    // Added from here, or in Unity.
-    let has_player = packages.join(PLAYER).exists()
-        || fs::read_to_string(packages.join("manifest.json"))
-            .is_ok_and(|manifest| manifest.contains(&format!("\"{PLAYER}\"")));
-    (!has_player).then(|| game.into())
+/// A game engine that there is a player for.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Engine {
+    Unity,
+    Godot,
 }
 
-const PLAYER: &str = "org.continuit.player";
+impl Engine {
+    /// Where the player is, in what comes with the app.
+    fn source(self) -> &'static str {
+        match self {
+            Engine::Unity => "unity/org.continuit.player",
+            Engine::Godot => "godot/addons/continuit",
+        }
+    }
 
-#[tauri::command(async)]
-pub fn add_player(app: AppHandle, game: PathBuf) -> Result<(), Failure> {
-    copy_player(&bundled(&app, &format!("unity/{PLAYER}"))?, &game)
+    /// Where the player goes in a game. Both engines pick it up from there.
+    fn place(self) -> &'static str {
+        match self {
+            Engine::Unity => "Packages/org.continuit.player",
+            Engine::Godot => "addons/continuit",
+        }
+    }
+
+    fn is_game(self, folder: &Path) -> bool {
+        match self {
+            Engine::Unity => {
+                folder.join("Assets").is_dir()
+                    && folder.join("ProjectSettings/ProjectVersion.txt").exists()
+            }
+            Engine::Godot => folder.join("project.godot").exists(),
+        }
+    }
+
+    fn has_player(self, game: &Path) -> bool {
+        game.join(self.place()).exists()
+            || match self {
+                // Added in Unity itself.
+                Engine::Unity => fs::read_to_string(game.join("Packages/manifest.json"))
+                    .is_ok_and(|manifest| manifest.contains("\"org.continuit.player\"")),
+                Engine::Godot => false,
+            }
+    }
 }
 
-/// Unity picks up any package that is in a project's `Packages` folder.
-fn copy_player(from: &Path, game: &Path) -> Result<(), Failure> {
-    let to = game.join("Packages").join(PLAYER);
+/// The game that a file is in, when it has no player yet.
+#[tauri::command(async)]
+pub fn game_without_player(engine: Engine, file: PathBuf) -> Option<PathBuf> {
+    let game = file
+        .ancestors()
+        .skip(1)
+        .find(|folder| engine.is_game(folder))?;
+    (!engine.has_player(game)).then(|| game.into())
+}
+
+#[tauri::command(async)]
+pub fn add_player(app: AppHandle, engine: Engine, game: PathBuf) -> Result<(), Failure> {
+    copy_player(&bundled(&app, engine.source())?, engine, &game)
+}
+
+fn copy_player(from: &Path, engine: Engine, game: &Path) -> Result<(), Failure> {
+    let to = game.join(engine.place());
     if to.exists() {
         return Err(Failure::new("This game already has the player."));
     }
@@ -148,12 +188,19 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let game = dir.path().join("Game");
         let file = game.join("Assets/Stories/story.json");
-        assert_eq!(game_without_player(file.clone()), None, "not a game");
+        assert_eq!(
+            game_without_player(Engine::Unity, file.clone()),
+            None,
+            "not a game"
+        );
         for folder in ["Assets/Stories", "Packages", "ProjectSettings"] {
             fs::create_dir_all(game.join(folder)).unwrap();
         }
         fs::write(game.join("ProjectSettings/ProjectVersion.txt"), "").unwrap();
-        assert_eq!(game_without_player(file.clone()), Some(game.clone()));
+        assert_eq!(
+            game_without_player(Engine::Unity, file.clone()),
+            Some(game.clone())
+        );
 
         // Added in Unity's own way.
         let manifest = game.join("Packages/manifest.json");
@@ -162,12 +209,12 @@ mod tests {
             r#"{"dependencies": {"org.continuit.player": "file:x"}}"#,
         )
         .unwrap();
-        assert_eq!(game_without_player(file.clone()), None);
+        assert_eq!(game_without_player(Engine::Unity, file.clone()), None);
         fs::remove_file(manifest).unwrap();
 
         let player = repo("unity/org.continuit.player");
-        copy_player(&player, &game).unwrap();
-        assert_eq!(game_without_player(file), None);
+        copy_player(&player, Engine::Unity, &game).unwrap();
+        assert_eq!(game_without_player(Engine::Unity, file), None);
         let added = game.join("Packages/org.continuit.player");
         for part in [
             "package.json",
@@ -177,9 +224,39 @@ mod tests {
             assert!(added.join(part).exists(), "{part}");
         }
         assert!(
-            copy_player(&player, &game).is_err(),
+            copy_player(&player, Engine::Unity, &game).is_err(),
             "never over one that is there"
         );
+    }
+
+    #[test]
+    fn a_godot_game_gets_the_player_in_its_addons() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = dir.path().join("Game");
+        let file = game.join("stories/story.json");
+        fs::create_dir_all(game.join("stories")).unwrap();
+        assert_eq!(game_without_player(Engine::Godot, file.clone()), None);
+        fs::write(game.join("project.godot"), "").unwrap();
+        assert_eq!(game_without_player(Engine::Unity, file.clone()), None);
+        assert_eq!(
+            game_without_player(Engine::Godot, file.clone()),
+            Some(game.clone())
+        );
+
+        // Other addons stay as they are.
+        fs::create_dir_all(game.join("addons/other")).unwrap();
+        let player = repo("godot/addons/continuit");
+        copy_player(&player, Engine::Godot, &game).unwrap();
+        assert_eq!(game_without_player(Engine::Godot, file), None);
+        assert!(game.join("addons/other").exists());
+        for part in [
+            "continuit_story.gd",
+            "continuit_story.gd.uid",
+            "sample/story_player.tscn",
+        ] {
+            assert!(game.join("addons/continuit").join(part).exists(), "{part}");
+        }
+        assert!(copy_player(&player, Engine::Godot, &game).is_err());
     }
 
     #[test]

@@ -29,7 +29,7 @@ or never reach what you wrote.
 - **Translations**: send your translator a spreadsheet, load it when it comes back, and be
   told which lines changed since. Players pick their language.
 - **Script export** to Word for proofreading and recording, and to Excel.
-- **Unity export**, with a player that follows the same rules.
+- **Unity and Godot export**, with players that follow the same rules.
 - **Your files stay yours**: a story is a folder of small text files on your computer.
   Continuit works without the internet and sends nothing anywhere. It only goes online when you
   press **Check for updates**, to ask GitHub for the newest version.
@@ -54,7 +54,8 @@ Then press **Start the tutorial** on the first screen. It takes about ten minute
 ## Documentation
 
 - [Guide](docs/guide.md): the tutorial, and how everything works
-- [Unity player](unity/org.continuit.player/README.md): play a story in your game
+- [Unity player](unity/org.continuit.player/README.md) and
+  [Godot player](godot/addons/continuit/README.md): play a story in your game
 - [How a story plays](docs/story-rules.md): the exact rules
 - [How it is checked](docs/deep-checks.md): what the checks prove, and what they do not
 - [Story format](docs/story-format.md) and [story bundle](docs/story-bundle.md): the files,

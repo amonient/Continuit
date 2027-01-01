@@ -13,7 +13,8 @@ By contributing you agree that your work is released under the [MIT licence](LIC
 
 You need Node 24, Rust, and the [Tauri requirements](https://tauri.app/start/prerequisites/)
 for your system. Cargo gets the part of Rust that compiles for browsers by itself, as
-`rust-toolchain.toml` asks. The Unity player's tests also need the .NET 10 SDK, but not Unity.
+`rust-toolchain.toml` asks. The Unity player's tests also need the .NET 10 SDK, but not
+Unity. The Godot player's need Godot 4.8.
 
 ```
 npm install
@@ -33,6 +34,7 @@ npm run tauri dev
 | `src/translate` | What there is to translate, and reading the spreadsheets that come back |
 | `src/twine` | Twine stories made into projects. `file.ts` finds the passages, each story format has a reader, and `convert.ts` makes the scenes |
 | `unity/org.continuit.player` | The Unity package that plays exported stories |
+| `godot` | The Godot player, in `addons/continuit`, in a project with its tests |
 | `docs` | What the engine promises, and the guide. The app shows `guide.md` in its own window |
 | `samples` | Sample stories, and faults to plant in them |
 
@@ -67,6 +69,16 @@ dotnet test unity/tests/Continuit.Player.Tests.csproj
 The same tests run in Unity when `org.continuit.player` is listed under `testables` in a
 project's `Packages/manifest.json`.
 
+The Godot player is compared with the same recordings. With `WALKS` still set:
+
+```
+godot --headless --path godot --import
+godot --headless --path godot --script tests/walks.gd
+godot --headless --path godot --script tests/play.gd
+```
+
+The last one makes mistakes on purpose, so it prints errors. What counts is the line it ends with.
+
 Some tests are worth knowing about:
 
 - `tests/oracle` finds faults by the simplest means there is, trying every route. The checks
@@ -86,10 +98,10 @@ Some tests are worth knowing about:
    is part of the comparisons
 4. The interface: `src/story/model.ts`, `create.ts`, `describe.ts` and `causes.ts`, then
    `ConditionEditor.tsx` or `EffectList.tsx`
-5. The Unity player: `Compiler.cs`
+5. The Unity player: `Compiler.cs`, and the Godot player: `continuit_story.gd`
 6. The version of the story format, and of the bundle if older players would get it wrong
 
-**The hub sample** is also in the Unity package. After changing it, run
+**The hub sample** is also in both players. After changing it, run
 `cargo test -p continuit-core --test bundle` with `UPDATE` set to export it again.
 
 **A new or updated dependency** needs `npm run notices`, which writes
@@ -98,8 +110,8 @@ Some tests are worth knowing about:
 **The guide's tutorial** should be followed from start to finish after a change to it, or to
 the parts of the app that it names.
 
-**The rules for values and styles in text** are in `src/story/text.ts` and the player's
-`Text.cs`, and `text.rs` finds the values for the checks. All three are held to
+**The rules for values and styles in text** are in `src/story/text.ts` and the players'
+`Text.cs` and `continuit_text.gd`, and `text.rs` finds the values for the checks. All are held to
 `tests/fixtures/text.json`, so begin with a case there.
 
 ## Style
@@ -111,8 +123,8 @@ the parts of the app that it names.
 
 ## Release
 
-1. Set the new version in `Cargo.toml` and in `unity/org.continuit.player/package.json`, and
-   run `cargo check` to update `Cargo.lock`.
+1. Set the new version in `Cargo.toml`, in `unity/org.continuit.player/package.json` and in
+   `godot/addons/continuit/continuit_story.gd`, and run `cargo check` to update `Cargo.lock`.
 2. Say what changed in `CHANGELOG.md`, and commit.
 3. Tag the commit with `v` and the version, such as `v0.2.0`, and push the tag.
 4. GitHub builds the installers and puts them in a draft release. Install the Windows one,

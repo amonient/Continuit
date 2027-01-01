@@ -69,12 +69,15 @@ export function exportSpreadsheet(
 }
 
 /** The Unity project an export goes into, when it cannot play stories yet. */
-export function gameWithoutPlayer(file: string): Promise<string | null> {
-  return invoke("game_without_player", { file });
+/** The game engines that there is a player for. */
+export type GameEngine = "unity" | "godot";
+
+export function gameWithoutPlayer(engine: GameEngine, file: string): Promise<string | null> {
+  return invoke("game_without_player", { engine, file });
 }
 
-export function addPlayer(game: string): Promise<void> {
-  return invoke("add_player", { game });
+export function addPlayer(engine: GameEngine, game: string): Promise<void> {
+  return invoke("add_player", { engine, game });
 }
 
 /** Makes a copy of a sample to play with, unless there is one. Gives its folder. */

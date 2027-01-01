@@ -46,7 +46,7 @@ export function script(project: Project): Part[] {
   for (const id of arrange(project).keys()) {
     const scene = scenes[id]!;
     const part = parts.get(scene.quest ?? "") ?? parts.get(scene.chapter ?? "") ?? others;
-    part.scenes.push(read(project, id, scene));
+    part.scenes.push(readScene(project, id, scene));
   }
   const found = [...parts.values()].filter((part) => part.scenes.length > 0);
   if (found.length === 1 && found[0] === others) others.title = null;
@@ -59,7 +59,8 @@ export function speakerName(speaker: Speaker, project: Project): string {
   return project.world.npcs.find((npc) => npc.id === speaker.npc)?.name || "Unknown";
 }
 
-function read(project: Project, id: string, scene: Scene): ScriptScene {
+/** One scene of the script. */
+export function readScene(project: Project, id: string, scene: Scene): ScriptScene {
   const about: string[] = [];
   const area = project.world.areas.find((a) => a.id === scene.area)?.name;
   if (area) about.push(area);

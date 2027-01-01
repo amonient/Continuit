@@ -13,6 +13,7 @@ import { documentParts } from "./script/document";
 import { spreadsheetParts } from "./script/spreadsheet";
 import type { Project } from "./story/model";
 import { forPlayers } from "./translate/texts";
+import type { Comparison, Version } from "./versions/model";
 
 export interface Opened {
   path: string;
@@ -29,6 +30,21 @@ export function openProject(path: string): Promise<Opened> {
 
 export function saveProject(path: string, project: Project, overwrite: boolean): Promise<void> {
   return invoke("save_project", pack({ path, overwrite }, project));
+}
+
+/** Lists what was kept of the project, newest first. */
+export function listVersions(path: string): Promise<Version[]> {
+  return invoke("versions", { path });
+}
+
+/** Keeps the project as it was last saved. Gives the version's ID. */
+export function keepVersion(path: string, label: string): Promise<number> {
+  return invoke("keep_version", { path, label });
+}
+
+/** Reads a version, and compares it with the project as it was last saved. */
+export function readVersion(path: string, id: number): Promise<Comparison> {
+  return invoke("read_version", { path, id });
 }
 
 /** Copies a picture, as a data URL, into the project. Gives its name there. */

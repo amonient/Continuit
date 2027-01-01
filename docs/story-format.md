@@ -14,6 +14,7 @@ my-story/
   translations/*.json   one file per language
   reader-notes.json     what readers of the web page said
   pictures/*            what the web page shows
+  history/*             earlier versions. Not part of the story
 ```
 
 Empty lists have no file, and fields left at their default are not written.
@@ -195,6 +196,10 @@ Only files whose content changed are written. If one of those was edited outside
 Continuit since it was read, nothing is written and the save reports the files.
 Links to things that do not exist can be saved: reporting them is the checker's
 job.
+
+Every ten minutes of work, what is about to be replaced goes to `history` first. Each file there is
+named after the time, in seconds since 1970, and packed with gzip. Inside is a line of JSON about
+the version, then one with the whole project. Any of them can be deleted, and Git ignores them.
 
 ## Versions
 

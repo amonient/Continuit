@@ -30,6 +30,7 @@ import {
 import { PageLookEditor, PictureField } from "./PageLook";
 import { EntityPicker, NextPicker } from "./references";
 import { ReplacePanel } from "./Replace";
+import { Versions, VersionsSection } from "../versions/Versions";
 import { WritingTools } from "./Writing";
 
 /** Edits whatever is selected. */
@@ -48,6 +49,7 @@ export function Inspector() {
       {selection?.kind === "scenes" && <SceneEditor key={selection.id} id={selection.id} />}
       {selection?.kind === "alerts" && <AllAlerts />}
       {selection?.kind === "readers" && <ReaderNotes />}
+      {selection?.kind === "versions" && <Versions />}
       {selection?.kind === "replace" && <ReplacePanel />}
       {selection?.kind === "translation" && (
         <TranslationEditor key={selection.language} language={selection.language} />
@@ -155,6 +157,7 @@ function ProjectEditor() {
       <LanguageList />
       <PageLookEditor />
       <NotesSection />
+      <VersionsSection />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 //! Commands that let the interface create, open and save projects.
 
+use crate::history;
 use crate::office::{self, Part};
 use crate::packed::unpack;
 use crate::pictures;
@@ -17,7 +18,13 @@ use tauri::ipc::Request;
 
 /// The project the window has open.
 #[derive(Default)]
-pub struct OpenProject(Mutex<Option<Store>>);
+pub struct OpenProject(Mutex<Option<Open>>);
+
+struct Open {
+    store: Store,
+    /// As it was last read or saved.
+    project: Project,
+}
 
 #[derive(Debug, Serialize)]
 pub struct Opened {
@@ -103,14 +110,14 @@ pub fn create_project(
     name: String,
 ) -> Result<Opened, Failure> {
     let (store, opened) = create(&parent, &name)?;
-    open.replace(store);
+    open.replace(store, &opened.project);
     Ok(opened)
 }
 
 #[tauri::command(async)]
 pub fn open_project(open: State<OpenProject>, path: PathBuf) -> Result<Opened, Failure> {
     let (store, project) = Store::open(&path)?;
-    open.replace(store);
+    open.replace(store, &project);
     Ok(Opened { path, project })
 }
 
@@ -272,30 +279,46 @@ fn check_place(path: &Path, to: &Path, is_export: fn(&[u8]) -> bool) -> Result<(
 }
 
 impl OpenProject {
-    fn replace(&self, store: Store) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(store);
+    fn replace(&self, store: Store, project: &Project) {
+        let project = project.clone();
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Open { store, project });
     }
 
     /// Fails when another project is open by now.
     pub fn check(&self, path: &Path) -> Result<(), Failure> {
+        self.with(path, |_| ())
+    }
+
+    /// Does something with the project as it was last saved. Fails when
+    /// another is open by now.
+    pub fn with<T>(&self, path: &Path, act: impl FnOnce(&Project) -> T) -> Result<T, Failure> {
         let open = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         match &*open {
-            Some(store) if store.root() == path => Ok(()),
+            Some(Open { store, project }) if store.root() == path => Ok(act(project)),
             _ => Err(Failure::new("This project is no longer open.")),
         }
     }
 
     fn save(&self, path: &Path, project: &Project, overwrite: bool) -> Result<(), Failure> {
         let mut open = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let store = open
+        let open = open
             .as_mut()
-            .filter(|store| store.root() == path)
+            .filter(|open| open.store.root() == path)
             .ok_or_else(|| Failure::new("This project is no longer open."))?;
         if overwrite {
-            store.overwrite(project)?;
+            // Files that cannot be read as a project are no version of it.
+            if let Ok((_, theirs)) = Store::open(path) {
+                history::before_overwriting(path, &theirs)
+                    .map_err(|error| Failure::new(format!("Could not keep the files: {error}")))?;
+            }
+            open.store.overwrite(project)?;
         } else {
-            store.save(project)?;
+            if *project != open.project {
+                history::before_change(path, &open.project);
+            }
+            open.store.save(project)?;
         }
+        open.project = project.clone();
         Ok(())
     }
 }
@@ -346,7 +369,7 @@ mod tests {
         assert_eq!(opened.project.settings.name, "Act 1: The \"Bell\"?");
 
         let open = OpenProject::default();
-        open.replace(store);
+        open.replace(store, &opened.project);
         let mut project = opened.project;
         project.settings.name = "Renamed".into();
         open.save(&opened.path, &project, false).unwrap();
@@ -370,7 +393,7 @@ mod tests {
         let (_, first) = create(dir.path(), "First").unwrap();
         let (store, second) = create(dir.path(), "Second").unwrap();
         let open = OpenProject::default();
-        open.replace(store);
+        open.replace(store, &second.project);
         assert!(open.save(&first.path, &first.project, false).is_err());
         assert_eq!(Store::open(&second.path).unwrap().1, second.project);
     }
@@ -495,7 +518,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (store, opened) = create(dir.path(), "Story").unwrap();
         let open = OpenProject::default();
-        open.replace(store);
+        open.replace(store, &opened.project);
         let file = opened.path.join("continuit.json");
         let theirs = fs::read_to_string(&file)
             .unwrap()
@@ -509,5 +532,10 @@ mod tests {
         assert_eq!(failure.files[0].file, "continuit.json");
         open.save(&opened.path, &project, true).unwrap();
         assert_eq!(Store::open(&opened.path).unwrap().1, project);
+        // What was there both times can still be had.
+        let kept = fs::read_dir(opened.path.join("history")).unwrap();
+        let is_version = |name: &std::ffi::OsStr| name.to_string_lossy().ends_with(".gz");
+        let kept = kept.filter(|entry| is_version(&entry.as_ref().unwrap().file_name()));
+        assert_eq!(kept.count(), 2);
     }
 }

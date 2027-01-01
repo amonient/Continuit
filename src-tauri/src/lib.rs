@@ -1,5 +1,6 @@
 mod checks;
 mod extras;
+mod history;
 mod office;
 mod packed;
 mod pictures;
@@ -50,6 +51,9 @@ pub fn run() {
             extras::copy_sample,
             extras::game_without_player,
             extras::add_player,
+            history::versions,
+            history::keep_version,
+            history::read_version,
             updates::update,
             updates::stop_update
         ])

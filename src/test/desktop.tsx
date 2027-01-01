@@ -9,6 +9,7 @@ import type { QuestEffect } from "../lanes/effects";
 import type { Played, Playthrough, Replay } from "../simulator/model";
 import type { FilePart } from "../script/script";
 import type { Project } from "../story/model";
+import type { Comparison, Version } from "../versions/model";
 
 const proven: NotProven = { softLocks: false, unreached: [], speakers: [] };
 
@@ -37,6 +38,8 @@ export const desktop = {
   effects: [] as QuestEffect[],
   checks: [] as Project[],
   replay: null as Replay | null,
+  /** What was kept of the project, newest first. */
+  versions: [] as (Version & { project: Project })[],
   /** Downloads an update. Gives `false` when it was stopped. */
   update: (async () => false) as (progress: (percent: number) => void) => Promise<boolean>,
   /** What the engine makes of a playthrough. */
@@ -86,6 +89,7 @@ beforeEach(() => {
   desktop.replay = null;
   desktop.play = () => null;
   desktop.update = async () => false;
+  desktop.versions = [];
   mockIPC((command, payload) => {
     // Whole projects come as bytes.
     const sent: unknown = ArrayBuffer.isView(payload)
@@ -135,6 +139,28 @@ beforeEach(() => {
         if (desktop.failure) throw desktop.failure;
         desktop.asked.push("releases");
         return null;
+      case "versions":
+        return desktop.versions.map(({ project: _, ...version }) => version);
+      case "keep_version": {
+        if (desktop.failure) throw desktop.failure;
+        const { label } = payload as { label: string };
+        const project = desktop.saves.at(-1)?.project ?? desktop.disk!;
+        const id = Math.floor(Date.now() / 1000) + desktop.versions.length;
+        desktop.versions.unshift({ id, label, scenes: 1, words: 2, project });
+        return id;
+      }
+      case "read_version": {
+        const then = desktop.versions.find(({ id }) => id === (payload as { id: number }).id)!.project;
+        const now = desktop.saves.at(-1)?.project ?? desktop.disk!;
+        const isSame = (id: string) => JSON.stringify(then.scenes[id]) === JSON.stringify(now.scenes[id]);
+        return {
+          project: then,
+          gone: Object.keys(then.scenes).filter((id) => !now.scenes[id]),
+          changed: Object.keys(then.scenes).filter((id) => now.scenes[id] && !isSame(id)),
+          added: Object.keys(now.scenes).filter((id) => !then.scenes[id]),
+          others: JSON.stringify(then.world) === JSON.stringify(now.world) ? [] : ["npcs"],
+        } satisfies Comparison;
+      }
       case "update":
         return desktop.update((payload as { progress: Channel<number> }).progress.onmessage);
       case "stop_update":

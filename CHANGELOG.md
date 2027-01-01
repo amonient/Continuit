@@ -4,6 +4,8 @@
 
 - Notes from readers: whoever plays your web page can write a note on any line, and send you
   them all as a file. Load it to see each note beside its scene, and play to where it was written
+- Earlier versions: Continuit keeps the story as it was while you write. See what changed since,
+  and bring back one scene or the whole story. Versions that you name stay for good
 - Update from within the app: **Check for updates** now also downloads the new version, installs
   it and opens it again. Continuit still only goes online when you ask it to
 

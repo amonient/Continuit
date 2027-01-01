@@ -92,7 +92,16 @@ function summarise(
 
 function SaveStatus({ save: { state, ...rest } }: { save: SaveState }) {
   if (state !== "failed") {
-    return <span>{state === "saved" ? "Saved" : "Saving…"}</span>;
+    return (
+      <button
+        type="button"
+        title="Show earlier versions"
+        className="-mx-2 h-7 shrink-0 rounded-[3px] px-2 hover:bg-field"
+        onClick={() => editor.select({ kind: "versions" })}
+      >
+        {state === "saved" ? "Saved" : "Saving…"}
+      </button>
+    );
   }
   if (!("failure" in rest)) return null;
   const { message, files } = rest.failure;

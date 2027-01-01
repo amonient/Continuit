@@ -10,6 +10,8 @@ export type Selection =
   | { kind: "alerts" }
   /** What readers of the web page said. */
   | { kind: "readers" }
+  /** The story as it was before. */
+  | { kind: "versions" }
   /** Find and replace. */
   | { kind: "replace" }
   | { kind: "translation"; language: string }
@@ -203,6 +205,7 @@ export function exists(project: Project, selection: Selection): boolean {
     case "project":
     case "alerts":
     case "readers":
+    case "versions":
     case "replace":
       return true;
     case "translation":

@@ -18,6 +18,7 @@ would get stuck, or meet someone who should not be there.
 - [Export the script](#export-the-script)
 - [Export to Unity](#export-to-unity)
 - [Export to Godot](#export-to-godot)
+- [Earlier versions](#earlier-versions)
 - [Your files](#your-files)
 - [Updates](#updates)
 
@@ -455,11 +456,33 @@ How to use the player in your own game is explained in `README.md` in `addons/co
 If you use another engine, a programmer can find what is in the file in
 `docs/story-bundle.md` of Continuit's source.
 
+## Earlier versions
+
+Everything is saved as you write, and **Undo** takes back the last steps until you close the
+project. For anything older there are earlier versions. Press **Saved** at the bottom of the window,
+or **Earlier versions** in the project settings.
+
+While you write, Continuit keeps the story as it was every ten minutes. After a day it holds on to
+the last version of each day, and after a month to the last of each week.
+
+- **To keep one for good**, give it a name, such as *First draft*, and press **Keep**.
+- **To see what changed**, pick a version. It lists the scenes that were deleted, changed or added
+  since then. Pick a scene to read it as it was, with the lines that are not the same now marked.
+- **To get a scene back**, pick it there and press **Bring back this scene**. The rest of the story
+  stays as it is now.
+- **To get everything back**, press **Go back to this version**. What you had is kept as a version
+  first. Notes from readers stay as they are.
+
+You can undo both. If the story was also changed outside Continuit and you choose your own, what was
+in the files is kept as a version too.
+
 ## Your files
 
 A project is an ordinary folder. Copy it to make a backup, or keep it in Git to work
 with others: every scene is a small text file of its own. Pictures are copied into its
 `pictures` folder, and stay there when you stop using them. You can delete those yourself.
+Earlier versions are in its `history` folder, which you can also delete. They are no replacement for a
+copy on another disk.
 
 Continuit works without the internet. It does not send your story, or anything about
 you, anywhere.

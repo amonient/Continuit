@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { showReleases } from "../platform";
+import { asFailure, showReleases, stopUpdate, update } from "../platform";
 import { newerThan } from "../updates";
+import { Button, Dialog, PrimaryButton } from "./fields";
 
 type State = "ready" | "checking" | "newest" | "failed" | { newer: string };
 
@@ -10,7 +11,7 @@ const button =
 /** Looks for a newer version when it is pressed, and never by itself. */
 export function UpdateCheck({ version }: { version: string }) {
   const [state, setState] = useState<State>("ready");
-  const [cannotOpen, setCannotOpen] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   async function check() {
     setState("checking");
@@ -26,12 +27,8 @@ export function UpdateCheck({ version }: { version: string }) {
   return (
     <div className="-ml-1.5 flex items-center gap-2">
       {isNewer ? (
-        <button
-          type="button"
-          className={`${button} order-last`}
-          onClick={() => void showReleases().catch(() => setCannotOpen(true))}
-        >
-          Open the download page
+        <button type="button" className={`${button} order-last`} onClick={() => setIsUpdating(true)}>
+          Update now
         </button>
       ) : (
         <button
@@ -48,11 +45,80 @@ export function UpdateCheck({ version }: { version: string }) {
         {state === "checking" && "Checking…"}
         {state === "newest" && "This is the newest version."}
         {state === "failed" && "Could not find out. Check your internet connection, or try again later."}
-        {isNewer &&
-          (cannotOpen
-            ? `Version ${state.newer} is at github.com/amonient/Continuit/releases`
-            : `Version ${state.newer} is out.`)}
+        {isNewer && `Version ${state.newer} is out.`}
       </span>
+      {isNewer && isUpdating && <Update version={state.newer} onClose={() => setIsUpdating(false)} />}
     </div>
+  );
+}
+
+/** Nothing else can be opened meanwhile, as Continuit closes when the update is there. */
+function Update({ version, onClose }: { version: string; onClose: () => void }) {
+  const [percent, setPercent] = useState<number | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [cannotOpen, setCannotOpen] = useState(false);
+
+  async function start() {
+    setProblem(null);
+    setPercent(0);
+    try {
+      // What was sent before a failure can come in after it.
+      const show = (percent: number) => setPercent((now) => (now === null ? null : percent));
+      if (!(await update(show))) onClose();
+    } catch (error) {
+      setProblem(asFailure(error).message);
+      setPercent(null);
+    }
+  }
+
+  const isRunning = percent !== null;
+  return (
+    <Dialog
+      title={`Update to ${version}`}
+      onClose={() => {
+        if (isRunning) void stopUpdate();
+        onClose();
+      }}
+    >
+      {problem ? (
+        <div role="alert" className="mt-2 space-y-2">
+          <p>{problem}</p>
+          <p className="text-muted">
+            {cannotOpen
+              ? "The download page is github.com/amonient/Continuit/releases"
+              : "Nothing was changed. You can also get the new version from the download page."}
+          </p>
+        </div>
+      ) : (
+        <p className="mt-2">
+          Continuit downloads the new version from GitHub and closes to install it. Then it opens again. Your projects
+          stay as they are.
+        </p>
+      )}
+      {isRunning && (
+        <div className="mt-4">
+          <div
+            role="progressbar"
+            aria-label="Download"
+            aria-valuenow={percent}
+            className="h-2 overflow-hidden rounded-[3px] bg-field"
+          >
+            <div className="h-full bg-story" style={{ width: `${percent}%` }} />
+          </div>
+          <p className="mt-1 text-muted">{percent < 100 ? `Downloading… ${percent}%` : "Installing…"}</p>
+        </div>
+      )}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button onClick={(event) => event.currentTarget.closest("dialog")?.close()}>
+          {isRunning || !problem ? "Cancel" : "Close"}
+        </Button>
+        {problem && (
+          <Button onClick={() => void showReleases().catch(() => setCannotOpen(true))}>Open the download page</Button>
+        )}
+        {!isRunning && (
+          <PrimaryButton onClick={() => void start()}>{problem ? "Try again" : "Update and restart"}</PrimaryButton>
+        )}
+      </div>
+    </Dialog>
   );
 }

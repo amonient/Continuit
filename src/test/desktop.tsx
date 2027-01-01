@@ -1,3 +1,4 @@
+import type { Channel } from "@tauri-apps/api/core";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, render } from "@testing-library/react";
 import { beforeEach } from "vitest";
@@ -36,6 +37,8 @@ export const desktop = {
   effects: [] as QuestEffect[],
   checks: [] as Project[],
   replay: null as Replay | null,
+  /** Downloads an update. Gives `false` when it was stopped. */
+  update: (async () => false) as (progress: (percent: number) => void) => Promise<boolean>,
   /** What the engine makes of a playthrough. */
   play: (() => null) as (playthrough: Playthrough) => Played | null,
 };
@@ -82,6 +85,7 @@ beforeEach(() => {
   desktop.checks = [];
   desktop.replay = null;
   desktop.play = () => null;
+  desktop.update = async () => false;
   mockIPC((command, payload) => {
     // Whole projects come as bytes.
     const sent: unknown = ArrayBuffer.isView(payload)
@@ -130,6 +134,11 @@ beforeEach(() => {
       case "show_releases":
         if (desktop.failure) throw desktop.failure;
         desktop.asked.push("releases");
+        return null;
+      case "update":
+        return desktop.update((payload as { progress: Channel<number> }).progress.onmessage);
+      case "stop_update":
+        desktop.asked.push("stop update");
         return null;
       case "copy_sample":
         desktop.asked.push(args.sample);

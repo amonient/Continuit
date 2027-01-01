@@ -4,6 +4,8 @@
 
 - Notes from readers: whoever plays your web page can write a note on any line, and send you
   them all as a file. Load it to see each note beside its scene, and play to where it was written
+- Update from within the app: **Check for updates** now also downloads the new version, installs
+  it and opens it again. Continuit still only goes online when you ask it to
 
 Projects are saved in a newer format, which 1.3.0 cannot open. Exported stories have not
 changed, so games can keep the player they have.

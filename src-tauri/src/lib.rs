@@ -4,6 +4,7 @@ mod office;
 mod packed;
 mod pictures;
 mod projects;
+mod updates;
 
 use continuit_core::EngineInfo;
 use tauri::{Manager, WindowEvent};
@@ -17,8 +18,10 @@ fn engine_info() -> EngineInfo {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(projects::OpenProject::default())
         .manage(checks::Checks::default())
+        .manage(updates::Updating::default())
         .on_window_event(|window, event| {
             // The guide does not stay behind on its own.
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
@@ -46,7 +49,9 @@ pub fn run() {
             extras::show_releases,
             extras::copy_sample,
             extras::game_without_player,
-            extras::add_player
+            extras::add_player,
+            updates::update,
+            updates::stop_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running Continuit");

@@ -41,9 +41,33 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Installed copies only accept an update that is signed with this.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Continuit ${{ github.ref_name }}
           releaseBody: See CHANGELOG.md for what changed, and README.md for how to install it.
           releaseDraft: true
-          args: ${{ matrix.args }}
+          # They are in latest.json already, which is what installed copies read.
+          uploadUpdaterSignatures: false
+          args: --config src-tauri/release.conf.json ${{ matrix.args }}
+
+  # The builds all write to latest.json. Without one of them there, those who
+  # have that system could not update.
+  updates:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that there is an update for every system
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json
+          jq --exit-status --arg version "${TAG#v}" '
+            .version == $version and
+            (.platforms as $there
+              | ["windows-x86_64", "darwin-aarch64", "darwin-x86_64", "linux-x86_64"]
+              | all($there[.].signature != null and $there[.].url != null))
+          ' latest.json

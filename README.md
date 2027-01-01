@@ -35,7 +35,7 @@
 - **Unity and Godot export**, with players that follow the same rules.
 - **Your files stay yours**: a story is a folder of small text files on your computer.
   Continuit works without the internet and sends nothing anywhere. It only goes online when you
-  press **Check for updates**, to ask GitHub for the newest version.
+  press **Check for updates**, to ask GitHub for the newest version and to install it.
 
 ## Install it
 

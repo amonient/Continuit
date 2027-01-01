@@ -128,7 +128,15 @@ the parts of the app that it names.
 2. Say what changed in `CHANGELOG.md`, and commit.
 3. Tag the commit with `v` and the version, such as `v0.2.0`, and push the tag.
 4. GitHub builds the installers and puts them in a draft release. Install the Windows one,
-   follow the tutorial with it, and then publish the draft.
+   follow the tutorial with it, and then publish the draft. The last job checks that there is an
+   update for every system. If only that one fails, run the builds again before publishing.
+
+Installed copies look for `latest.json` in the newest release that is published, and only accept
+an update that is signed with the project's key. The public half is `pubkey` in
+`src-tauri/tauri.conf.json`. The private half and its password are secrets of the repository on
+GitHub, `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep a copy of both
+somewhere safe, and never in the repository. Without them, nobody who has Continuit can get an
+update from within it again. `npx tauri signer generate` makes a new pair.
 
 To build an installer yourself, run `npm run tauri build`. It ends up in
 `target/release/bundle`.

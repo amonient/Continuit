@@ -467,6 +467,10 @@ you, anywhere.
 ## Updates
 
 **Check for updates**, at the bottom of the first screen, asks GitHub which version is the
-newest. That is the only time Continuit goes online, and it never does so by itself. GitHub sees
-your internet address then, as any website does. If there is a newer version, a button opens the
-page to download it from. Install it over the old one. Your projects stay as they are.
+newest. Continuit only goes online for that and for the update itself, and never does so by itself. GitHub sees
+your internet address then, as any website does.
+
+If there is a newer version, press **Update now**, then **Update and restart**. Continuit downloads
+it, closes to install it, and opens again. It only installs what its makers have signed. Your
+projects stay as they are. If it does not work, a button opens the page to download it from.
+Install that over the old one.

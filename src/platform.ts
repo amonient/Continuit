@@ -1,6 +1,6 @@
 /** Everything the interface asks of the desktop app. */
 
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { documentDir } from "@tauri-apps/api/path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -92,6 +92,18 @@ export function showGuide(): Promise<void> {
 /** Opens the page with the newest version, in the browser. */
 export function showReleases(): Promise<void> {
   return invoke("show_releases");
+}
+
+/**
+ * Puts the newest version in place of this one and opens it, which ends this
+ * one. So it only gives something, `false`, when the update was stopped.
+ */
+export function update(onProgress: (percent: number) => void): Promise<boolean> {
+  return invoke("update", { progress: new Channel(onProgress) });
+}
+
+export function stopUpdate(): Promise<void> {
+  return invoke("stop_update");
 }
 
 /** Checks a draft, and stops trying routes for the one before. */

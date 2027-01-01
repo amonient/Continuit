@@ -51,6 +51,26 @@ pub fn only_shown(text: &str) -> String {
         .collect()
 }
 
+/// How many words there are in a text. Chinese and Japanese have no spaces
+/// between theirs, so each character counts as one, as in Word.
+pub fn words(text: &str) -> usize {
+    let mut count = 0;
+    let mut is_inside = false;
+    for c in text.chars() {
+        if matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{3ffff}')
+        {
+            count += 1;
+            is_inside = false;
+        } else if c.is_whitespace() {
+            is_inside = false;
+        } else if !is_inside && c.is_alphanumeric() {
+            count += 1;
+            is_inside = true;
+        }
+    }
+    count
+}
+
 impl fmt::Display for Shown {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

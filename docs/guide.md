@@ -12,6 +12,7 @@ would get stuck, or meet someone who should not be there.
 - [Quest lanes](#quest-lanes)
 - [Alerts](#alerts)
 - [The simulator](#the-simulator)
+- [Story in numbers](#story-in-numbers)
 - [Share as a web page](#share-as-a-web-page)
 - [Notes from readers](#notes-from-readers)
 - [Translate the story](#translate-the-story)
@@ -320,6 +321,23 @@ to the start. Nothing you do here changes your story.
   player only gets stuck later, you can play on to there.
 - **Edit scene**, or a click on the map, goes back to editing. The playthrough
   waits, and is played again in the story as you leave it.
+
+## Story in numbers
+
+Click the number of scenes at the bottom of the window, or **Story in numbers** in the project
+settings. It shows:
+
+- **Playing time**, and how much of the script one player reads. It is for 200 words a minute, or
+  400 characters in Chinese and Japanese, and a few seconds for each choice. Videos, fights and
+  walking around in your game are not in it.
+- **Where players end up**: how many reach each ending, and how many get stuck.
+- **Scenes few players see**, which may be more work than they are worth, or need an easier way in.
+- **Who says how much**, in words and lines. That helps to plan recordings.
+
+To find out, Continuit lets 1,000 made-up players play the story. They pick at random, and some
+are more curious than others. Real players have tastes, so it is a rough guide. When it says that
+nobody saw a scene, it can still be possible to get there: [the alerts](#alerts) say for certain
+when it is not. Very large stories get fewer players, so that you do not have to wait.
 
 ## Share as a web page
 

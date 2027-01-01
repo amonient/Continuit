@@ -12,6 +12,7 @@ export type Selection =
   | { kind: "readers" }
   /** The story as it was before. */
   | { kind: "versions" }
+  | { kind: "numbers" }
   /** Find and replace. */
   | { kind: "replace" }
   | { kind: "translation"; language: string }
@@ -206,6 +207,7 @@ export function exists(project: Project, selection: Selection): boolean {
     case "alerts":
     case "readers":
     case "versions":
+    case "numbers":
     case "replace":
       return true;
     case "translation":

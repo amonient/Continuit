@@ -4,6 +4,7 @@
 
 use crate::projects::{Failure, OpenProject};
 use continuit_core::model::{Block, FORMAT_VERSION, Project};
+use continuit_core::text;
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
@@ -87,7 +88,7 @@ fn read(root: &Path, id: u64) -> io::Result<Project> {
 }
 
 fn words(project: &Project) -> usize {
-    let count = |text: &str| text.split_whitespace().count();
+    let count = text::words;
     project
         .scenes
         .values()

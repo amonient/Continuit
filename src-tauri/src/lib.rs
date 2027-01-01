@@ -46,6 +46,7 @@ pub fn run() {
             checks::alert_route,
             checks::alert_replay,
             checks::play,
+            checks::story_numbers,
             checks::quest_effects,
             checks::stop_checks,
             extras::show_guide,

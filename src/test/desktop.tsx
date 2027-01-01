@@ -8,6 +8,7 @@ import { editor } from "../editor/editor";
 import type { QuestEffect } from "../lanes/effects";
 import type { Played, Playthrough, Replay } from "../simulator/model";
 import type { FilePart } from "../script/script";
+import type { Numbers } from "../numbers/model";
 import type { Project } from "../story/model";
 import type { Comparison, Version } from "../versions/model";
 
@@ -24,6 +25,9 @@ export const desktop = {
   pages: [] as { to: string; page: string; project: Project }[],
   /** The pictures in the project, by file. */
   pictures: {} as Record<string, string>,
+  /** What the engine says about the length of the story, and the stories it was asked about. */
+  numbers: {} as Numbers,
+  counted: [] as Project[],
   /** The sounds in the project, by file. */
   sounds: {} as Record<string, string>,
   scripts: [] as { to: string; kind: string; parts: FilePart[] }[],
@@ -79,6 +83,7 @@ beforeEach(() => {
   desktop.scripts = [];
   desktop.pictures = {};
   desktop.sounds = {};
+  desktop.counted = [];
   desktop.asked = [];
   desktop.game = null;
   desktop.chosen = null;
@@ -147,6 +152,9 @@ beforeEach(() => {
         if (desktop.failure) throw desktop.failure;
         desktop.asked.push("releases");
         return null;
+      case "story_numbers":
+        desktop.counted.push(args.project);
+        return desktop.numbers;
       case "versions":
         return desktop.versions.map(({ project: _, ...version }) => version);
       case "keep_version": {

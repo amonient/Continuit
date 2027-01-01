@@ -14,10 +14,15 @@ export function StatusBar({ engine }: { engine: EngineStatus }) {
     <footer className="flex items-center gap-6 border-t border-line bg-white px-4 text-[15px] text-muted">
       {scenes !== null && (
         <>
-          <span className="shrink-0">
+          <button
+            type="button"
+            title="Show the story in numbers"
+            className="-mx-2 h-7 shrink-0 rounded-[3px] px-2 hover:bg-field"
+            onClick={() => editor.select({ kind: "numbers" })}
+          >
             <b className="font-semibold text-ink">{scenes.toLocaleString()}</b>{" "}
             {scenes === 1 ? "scene" : "scenes"}
-          </span>
+          </button>
           <SaveStatus save={saving} />
           <AlertStatus />
           <NotesStatus />

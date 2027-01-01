@@ -8,6 +8,7 @@ pub mod checks;
 pub mod deep;
 pub mod id;
 pub mod model;
+pub mod numbers;
 pub mod page;
 pub mod play;
 pub mod report;

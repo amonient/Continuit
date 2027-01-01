@@ -27,6 +27,7 @@ import {
   Toggle,
   type Change,
 } from "./fields";
+import { NumbersSection, StoryNumbers } from "../numbers/Numbers";
 import { PageLookEditor, PictureField } from "./PageLook";
 import { MusicField } from "./SoundFields";
 import { EntityPicker, NextPicker } from "./references";
@@ -51,6 +52,7 @@ export function Inspector() {
       {selection?.kind === "alerts" && <AllAlerts />}
       {selection?.kind === "readers" && <ReaderNotes />}
       {selection?.kind === "versions" && <Versions />}
+      {selection?.kind === "numbers" && <StoryNumbers />}
       {selection?.kind === "replace" && <ReplacePanel />}
       {selection?.kind === "translation" && (
         <TranslationEditor key={selection.language} language={selection.language} />
@@ -158,6 +160,7 @@ function ProjectEditor() {
       <LanguageList />
       <PageLookEditor />
       <NotesSection />
+      <NumbersSection />
       <VersionsSection />
     </div>
   );

@@ -8,6 +8,7 @@ import type { Alert, NotProven, Route } from "./alerts/model";
 import type { Failure } from "./editor/editor";
 import { pack } from "./pack";
 import type { Played, Playthrough, Replay } from "./simulator/model";
+import type { Numbers } from "./numbers/model";
 import type { QuestEffect } from "./lanes/effects";
 import { documentParts } from "./script/document";
 import { spreadsheetParts } from "./script/spreadsheet";
@@ -30,6 +31,11 @@ export function openProject(path: string): Promise<Opened> {
 
 export function saveProject(path: string, project: Project, overwrite: boolean): Promise<void> {
   return invoke("save_project", pack({ path, overwrite }, project));
+}
+
+/** Says how long the story is, and where made-up players end up in it. */
+export function storyNumbers(project: Project): Promise<Numbers> {
+  return invoke("story_numbers", pack({}, project));
 }
 
 /** Lists what was kept of the project, newest first. */

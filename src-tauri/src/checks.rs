@@ -8,6 +8,7 @@
 use crate::packed::unpack;
 use continuit_core::deep::{self, Limits, QuestEffect};
 use continuit_core::model::Project;
+use continuit_core::numbers::{self, Numbers};
 use continuit_core::report::{self, Alert, NotProven, Replay, Route, Routes};
 use continuit_core::simulator::{self, Played, Playthrough};
 use continuit_core::story::Story;
@@ -65,6 +66,13 @@ pub struct Tried {
 pub fn check_story(checks: State<Checks>, request: Request) -> Result<Instant, String> {
     let Sent { project } = unpack(&request)?;
     Ok(checks.start(project))
+}
+
+/// Says how long the story is, and where players end up in it.
+#[tauri::command(async)]
+pub fn story_numbers(request: Request) -> Result<Numbers, String> {
+    let Sent { project } = unpack(&request)?;
+    Ok(numbers::numbers(&project, numbers::Limits::default()))
 }
 
 /// Returns nothing when a newer draft has come in.

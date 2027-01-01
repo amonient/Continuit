@@ -83,6 +83,19 @@ pub enum Stuck {
     Loop { scene: usize },
 }
 
+impl Stuck {
+    /// The scene it happens in, if it is in one.
+    pub fn scene(self) -> Option<usize> {
+        match self {
+            Self::NoStart | Self::NothingOpen => None,
+            Self::Undecided { scene, .. }
+            | Self::NoDestination { scene, .. }
+            | Self::NoOption { scene, .. }
+            | Self::Loop { scene } => Some(scene),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Action {
     Continue,

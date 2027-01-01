@@ -8,6 +8,8 @@
   and bring back one scene or the whole story. Versions that you name stay for good
 - Music and sounds for your web page: music that plays from a scene on, and a sound for any line,
   such as a door or a recorded voice. Readers can turn it off
+- Story in numbers: playing time, how many players reach each ending, which scenes few of them
+  see, and how much everyone says. 1,000 made-up players play it to find out
 - Update from within the app: **Check for updates** now also downloads the new version, installs
   it and opens it again. Continuit still only goes online when you ask it to
 

@@ -24,6 +24,8 @@
 - **Honest checks**: every fault comes with the steps that lead to it. When a story has
   too many routes to try them all, it says so.
 - **A simulator** to play any scene in any situation.
+- **Story in numbers**: how long it takes to play, how many players reach each ending, and which
+  scenes hardly anyone sees.
 - **Share it as a web page**: one file that anyone can play in their browser on a computer,
   with nothing to install and no website needed. Pick its colours, and add pictures,
   music and sounds.

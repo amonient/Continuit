@@ -10,9 +10,8 @@
 
 <p align="center">
   Continuit is a free desktop app for stories in which the player decides. You write
-scenes and link them on a map. While you do, it plays through the routes on its own
-and shows you where a player would get stuck, hear from someone who is already dead,
-or never reach what you wrote.
+  scenes and link them on a map. While you do, Continuit plays through your story and automatically identifies issues.
+  Track characters, variables, locations, scenes and more.
 </p>
 
 # The App

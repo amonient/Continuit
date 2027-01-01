@@ -11,6 +11,14 @@ export const pageWords = {
   someone: "Someone",
   where: "Where to next?",
   end: "The end",
+  places: "Saved places",
+  savePlace: "Save this place",
+  noPlaces: "Nothing saved yet.",
+  goThere: "Go there",
+  removePlace: "Remove",
+  leaveHere: "Go there? Where you are now is not saved.",
+  placesLost: "Your browser keeps nothing for this page, so these are gone when you close it.",
+  close: "Close",
   sure: "Go back to the beginning of the story?",
   stuck:
     "The story cannot go on from here. That is a gap in the story, and not something you did wrong. You can go back and try another way.",
@@ -30,14 +38,12 @@ export const noteWords = {
   notesName: "Your name, if you want to give it",
   saveNotes: "Save the file",
   notesSaved: "Saved. The file is where your browser puts downloads.",
-  close: "Close",
 };
 
 /** Only there when readers can look up what they have. */
 export const statusWords = {
   status: "What you have",
   nothingYet: "Nothing yet.",
-  close: "Close",
 };
 
 /** Only there when readers are told how many endings they have found. */

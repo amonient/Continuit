@@ -10,6 +10,7 @@ import { countDown } from "./clock";
 import type { Play } from "./engine";
 import { moodOf, type Look } from "./look";
 import { notebook, type Slot, type Spot } from "./notes";
+import { savedPlaces } from "./places";
 import { soundsOf } from "./sounds";
 import { showStatus } from "./status";
 import { endingWords, limitWords, noteWords, pageWords, soundWords, statusWords, typingWords, type PageWord } from "./words";
@@ -64,10 +65,11 @@ const mostRolls = 1000;
 const isStop = ({ type }: PlayEvent) => ["line", "picked", "chanced", "roaming"].includes(type);
 
 export function read(story: Bundle, playWith: Play, look: Look = {}) {
-  const [title, back, again, status, sound, limits, cover, told, now] = [
+  const [title, back, again, places, status, sound, limits, cover, told, now] = [
     "title",
     "back",
     "again",
+    "places",
     "status",
     "sound",
     "limits",
@@ -186,7 +188,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     }
     document.title = title.textContent = translated("name") || story.name;
     speak(title, "name", original);
-    for (const [button, name] of [[back, "back"], [again, "again"], [status, "status"]] as const) {
+    for (const [button, name] of [[back, "back"], [again, "again"], [places, "places"], [status, "status"]] as const) {
       button.textContent = word(name);
       speak(button, `page:${name}`, "en");
     }
@@ -262,6 +264,35 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
       () => go([...moves, { type: "pick", option: limit.option.id }]),
     );
     return [element];
+  }
+
+  // ---- Saved places ----
+
+  const saved = savedPlaces({
+    place,
+    own,
+    word,
+    language: () => language,
+    here() {
+      if (isToBegin || !moves.some(isReaders)) return undefined;
+      // What the reader is asked now says more than what was said last.
+      const lines = document.querySelectorAll<HTMLElement>("#told .line, #now .line");
+      const said = [...lines].at(-1)?.textContent ?? "";
+      return { moves, name, seed, about: said.length > 120 ? `${said.slice(0, 119).trimEnd()}…` : said };
+    },
+    isUnderWay: () => !hasEnded,
+    go(to) {
+      stopClock();
+      ({ name, seed } = to);
+      moves = to.moves;
+      isToBegin = false;
+      go(moves, true);
+    },
+    onChange: offerPlaces,
+  });
+
+  function offerPlaces() {
+    places.hidden = saved.isEmpty() && (isToBegin || !moves.some(isReaders));
   }
 
   // ---- Notes for the author ----
@@ -509,6 +540,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     shown = 0;
     moves = [];
     back.hidden = again.hidden = status.hidden = true;
+    offerPlaces();
     now.replaceChildren(form);
     (usesName ? input : begin).focus({ preventScroll: true });
   }
@@ -568,6 +600,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     if (notes && last && played.now.type !== "roaming") now.append(notes.leave(last));
     const hasActed = moves.some(isReaders);
     back.hidden = again.hidden = !hasActed;
+    offerPlaces();
     keep();
 
     // A choice is never made by pressing Enter once too often.
@@ -602,6 +635,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     picker.focus({ preventScroll: true });
   };
   label();
+  places.onclick = saved.open;
   status.onclick = () => showStatus({ world: story.world, hidden: look.hidden ?? [], own, written }, facts);
   sound.hidden = !sounds;
   sounds?.quiet(isQuiet);

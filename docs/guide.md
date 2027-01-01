@@ -514,6 +514,8 @@ A page can also be heard:
   way. It has to be taken out of the zip before it is opened.
 - **Back** undoes the last step. Most browsers also remember where the reader was. If you
   send a newer version, they may go on from as far as it is still the same.
+- With **Saved places**, readers can save where they are, as often as they like, and go back there later. These
+  stay in their browser too.
 - Options that are ruled out are not shown. In free roam, readers see the names of the
   scenes and areas they can go to.
 - Your notes, what readers said and the map are left out. Everything else is in the file, so someone who looks

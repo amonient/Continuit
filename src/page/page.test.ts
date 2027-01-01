@@ -298,6 +298,91 @@ describe("A portrait", () => {
   });
 });
 
+describe("A saved place", () => {
+  const dialog = () => document.querySelector("dialog");
+  const choose = (name: string, at = 0) =>
+    [...dialog()!.querySelectorAll("button")].filter((b) => b.textContent === name)[at]!.click();
+  const abouts = () => [...dialog()!.querySelectorAll("li p:first-child")].map((p) => p.textContent);
+  const offers = () => [...dialog()!.querySelectorAll("button")].map((b) => b.textContent);
+
+  test("can be gone back to, also in another game or after opening the page again", async () => {
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await open(lamp());
+    expect(id("places").hidden).toBe(true);
+    press("Continue");
+    id("places").click();
+    expect(dialog()!.textContent).toContain("Nothing saved yet.");
+    choose("Save this place");
+    expect([abouts(), offers()]).toEqual([["What now?"], ["Go there", "Remove", "Close"]]);
+    choose("Close");
+    press("Swim");
+    id("places").click();
+    // Nothing is lost without asking.
+    choose("Go there");
+    expect(ask).toHaveBeenCalledOnce();
+    expect(said()).toContain("You made it.");
+    choose("Save this place");
+    expect(abouts()).toEqual(["You made it.", "What now?"]);
+    choose("Go there", 1);
+    expect([ask.mock.calls.length, dialog(), said()]).toEqual([1, null, ["<b>Dark</b> water."]]);
+    expect(buttons().map((b) => b.textContent)).toEqual(["Swim"]);
+
+    ask.mockReturnValue(true);
+    id("again").click();
+    await open(lamp());
+    expect([id("places").hidden, id("back").hidden]).toEqual([false, true]);
+    id("places").click();
+    expect(offers()).not.toContain("Save this place");
+    choose("Go there");
+    expect(said()).toContain("You made it.");
+    id("back").click();
+    expect(buttons().map((b) => b.textContent)).toEqual(["Swim"]);
+
+    id("places").click();
+    choose("Remove");
+    choose("Remove");
+    expect(abouts()).toEqual([]);
+  });
+
+  test("has the name that the reader had there", async () => {
+    const story = lamp(({ jetty }) => {
+      jetty.blocks[0] = line("blk_a", "Evening, {player}.");
+    });
+    const begin = (name: string) => {
+      (id("name") as HTMLInputElement).value = name;
+      press("Begin");
+      press("Continue");
+    };
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await open(story);
+    expect(id("places").hidden).toBe(true);
+    begin("Wren");
+    id("places").click();
+    choose("Save this place");
+    choose("Close");
+    id("again").click();
+    begin("Tern");
+    expect(said()).toContain("Evening, Tern.");
+    id("again").click();
+    // It can be picked before the story begins as well.
+    id("places").click();
+    choose("Go there");
+    expect(said()).toContain("Evening, Wren.");
+  });
+
+  test("says so when the browser keeps nothing", async () => {
+    await open(lamp());
+    press("Continue");
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("no room");
+    });
+    id("places").click();
+    choose("Save this place");
+    expect(abouts()).toEqual(["What now?"]);
+    expect(dialog()!.textContent).toContain("Your browser keeps nothing");
+  });
+});
+
 test("a portrait goes with the emotion of the line, if there is one for it", async () => {
   const feels = (id: string, emotion?: string): Block => ({ type: "dialogue", id, speaker: { npc: "npc_m" }, emotion, text: id });
   const story = lamp(({ jetty }) => {

@@ -311,6 +311,7 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     await type(inspector().getByLabelText("Last day"), settings.lastDay);
   }
   if (settings.playerName) await type(inspector().getByLabelText("Player’s name"), settings.playerName);
+  if (settings.language) await type(inspector().getByLabelText("Written in"), settings.language);
   const { theme, lettering, accent, cover } = settings.page ?? {};
   if (theme) await type(inspector().getByLabelText("Colours"), theme);
   if (lettering) await type(inspector().getByLabelText("Lettering"), lettering);

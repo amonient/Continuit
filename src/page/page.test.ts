@@ -267,3 +267,88 @@ test("shows the same as the engine says, whatever way the sample is played", asy
     expect(id("now").textContent).toBe("The end");
   }
 });
+
+const french = {
+  name: "Le bac de nuit",
+  npc_m: "Marie",
+  blk_a: "Eau *noire*, {player}.",
+  opt_swim: "Nager",
+  scn_dawn: "Fin secrète",
+  "emotion:tired": "fatiguée",
+  "page:continue": "Continuer",
+  "page:back": "Retour",
+  "page:language": "Langue",
+  "page:player": "Toi",
+};
+
+function speakers(languages: string[]) {
+  vi.spyOn(navigator, "languages", "get").mockReturnValue(languages);
+}
+
+test("a story in one language has nothing to pick", async () => {
+  await open(lamp());
+  expect(id("language").hidden).toBe(true);
+  expect(id("again").textContent).toBe("Start again");
+  expect(buttons()[0]!.lang).toBe("en");
+});
+
+test("begins in the reader's language, and can go on in another", async () => {
+  speakers(["nl", "fr-CA", "en"]);
+  const story = { ...lamp(), translations: { ar: {}, fr: french } };
+  await open(story);
+  const picker = id("language") as HTMLSelectElement;
+  expect([...picker.options].map((o) => [o.value, o.textContent])).toEqual([["en", "English"], ["ar", "العربية"], ["fr", "français"]]);
+  expect([picker.value, picker.ariaLabel, document.title, document.documentElement.lang]).toEqual(["fr", "Langue", "Le bac de nuit", "fr"]);
+  expect(said()).toEqual(["Eau noire, Toi."]);
+  press("Continuer");
+  // What is missing is as the author wrote it, and says so to screen readers.
+  expect(id("now").querySelector("p")!.textContent).toBe("What now?");
+  expect(id("now").querySelector("p")!.lang).toBe("en");
+  press("Nager");
+  expect(said().slice(1)).toEqual(["What now?", "Nager", "Marie fatiguée", "You made it."]);
+
+  const pick = (language: string) => {
+    picker.value = language;
+    picker.dispatchEvent(new Event("change"));
+  };
+  pick("en");
+  expect(said()).toEqual(["<b>Dark</b> water.", "What now?", "Swim", "Mara tired", "You made it."]);
+  expect(document.activeElement).toBe(picker);
+  pick("ar");
+  expect(document.documentElement.dir).toBe("rtl");
+  // The next visit is in what was picked, at the same place.
+  await open(story);
+  expect((id("language") as HTMLSelectElement).value).toBe("ar");
+  expect(said()).toHaveLength(5);
+});
+
+test("falls back to the author's language", async () => {
+  speakers(["nl"]);
+  await open({ ...lamp(), language: "es", translations: { fr: french } });
+  expect((id("language") as HTMLSelectElement).value).toBe("es");
+  expect(id("told").querySelector("p")!.lang).toBe("es");
+  expect(buttons()[0]!.lang).toBe("en");
+});
+
+test("a name that is half typed survives a change of language", async () => {
+  speakers(["en"]);
+  const story = {
+    ...lamp(({ jetty }) => {
+      jetty.blocks[0] = line("blk_a", "Ahoy {player}.");
+    }),
+    translations: { fr: french },
+  };
+  await open(story);
+  const input = () => id("now").querySelector("input")!;
+  expect(input().placeholder).toBe("Player");
+  input().value = "Ash";
+  const picker = id("language") as HTMLSelectElement;
+  picker.value = "fr";
+  picker.dispatchEvent(new Event("change"));
+  expect([input().value, input().placeholder]).toEqual(["Ash", "Toi"]);
+  // It has not been given yet, so the next visit asks for it too.
+  await open(story);
+  expect(input().placeholder).toBe("Toi");
+  input().form!.requestSubmit();
+  expect(said()).toEqual(["Eau noire, Toi."]);
+});

@@ -49,6 +49,7 @@ export function TextInput({ value, onChange, label, placeholder, className = "w-
   return (
     <input
       type="text"
+      dir="auto"
       className={`${box} h-9 ${className}`}
       aria-label={label}
       placeholder={placeholder}
@@ -200,6 +201,7 @@ const icons = {
   up: "M4 10l4-4 4 4",
   down: "M4 6l4 4 4-4",
   right: "M6 4l4 4-4 4",
+  left: "M10 4L6 8l4 4",
   undo: "M6 3L3 6l3 3M3 6h6a4 4 0 010 8H6",
   redo: "M10 3l3 3-3 3M13 6H7a4 4 0 000 8h3",
   grip: "M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01",

@@ -29,6 +29,8 @@ export function Writing({ value, onChange, label, placeholder, oneLine }: Props)
 
   const shared = {
     "data-writing": true,
+    // A translation can be in a language that is read from the right.
+    dir: "auto",
     "aria-label": label,
     placeholder,
     value: withNames(value, world),

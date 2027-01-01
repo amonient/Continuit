@@ -1,0 +1,20 @@
+{
+  "texts": {
+    "blk_1": {
+      "from": "Gulls. Salt. A bell, somewhere under the water.",
+      "to": "Des mouettes. Du sel. Une cloche, quelque part sous l’eau."
+    },
+    "blk_3": {
+      "from": "Do *not* ring it. {itm_rope} ropes.",
+      "to": "Ne la sonne *pas*. {itm_rope} cordes."
+    },
+    "emotion:wary": {
+      "from": "wary",
+      "to": "méfiante"
+    },
+    "page:continue": {
+      "from": "Continue",
+      "to": "Continuer"
+    }
+  }
+}

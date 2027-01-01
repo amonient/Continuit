@@ -3,6 +3,13 @@
 ## Not released yet
 
 - Import a story from Twine, with a list of what did not carry over
+- Translate a story: send a spreadsheet to a translator and load it when it comes back. Lines
+  that changed since are pointed out
+- Exported web pages have a menu with the languages, and the Unity player can play each
+
+Projects are saved in a newer format, which 1.1.0 cannot open. Games need the new player package
+to play translations. Exported stories still play in the older one, in the language they were
+written in.
 
 ## 1.1.0
 

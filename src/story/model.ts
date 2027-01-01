@@ -10,6 +10,18 @@ export interface Project {
   world: World;
   scenes: Record<string, Scene>;
   layout: { scenes: Record<string, { x: number; y: number }> };
+  /** By language, such as `fr` or `pt-BR`. */
+  translations?: Record<string, Translation>;
+}
+
+export interface Translation {
+  texts: Record<string, Translated>;
+}
+
+export interface Translated {
+  /** What the author's text was when this was translated. */
+  from: string;
+  to: string;
 }
 
 export interface Settings {
@@ -18,6 +30,8 @@ export interface Settings {
   start?: string;
   lastDay?: number;
   playerName?: string;
+  /** What the story is written in. English when it is left out. */
+  language?: string;
   page?: PageLook;
 }
 

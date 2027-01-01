@@ -89,7 +89,8 @@ export function valuesIn(text: string): string[] {
   return Array.from(text.matchAll(special), (match) => match[2]).filter((name) => name !== undefined);
 }
 
-function swap(text: string, change: (name: string) => string | undefined): string {
+/** Changes what is in braces, where there is something to change it to. */
+export function swap(text: string, change: (name: string) => string | undefined): string {
   return text.replace(special, (whole, _, name?: string) => {
     const next = name && change(name);
     return next ? `{${next}}` : whole;

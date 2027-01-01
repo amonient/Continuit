@@ -165,6 +165,71 @@ impl From<PictureFile> for String {
     }
 }
 
+/// A language such as `fr`, `pt-BR` or `zh-Hans`. It is also a file name, so
+/// there is only one way to write each.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Language(String);
+
+impl Language {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for Language {
+    type Error = String;
+
+    fn try_from(value: String) -> Result<Self, String> {
+        let is = |part: &str, lengths: &[usize], all: fn(&u8) -> bool| {
+            lengths.contains(&part.len()) && part.as_bytes().iter().all(all)
+        };
+        let is_script = |part: &str| {
+            part.len() == 4
+                && part.as_bytes()[0].is_ascii_uppercase()
+                && part.as_bytes()[1..].iter().all(u8::is_ascii_lowercase)
+        };
+        let is_region = |part: &str| {
+            is(part, &[2], u8::is_ascii_uppercase) || is(part, &[3], u8::is_ascii_digit)
+        };
+        let mut parts = value.split('-').peekable();
+        // Windows has other uses for files with these names.
+        let is_known = parts.next().is_some_and(|part| {
+            is(part, &[2, 3], u8::is_ascii_lowercase)
+                && !["aux", "con", "nul", "prn"].contains(&part)
+        });
+        parts.next_if(|part| is_script(part));
+        parts.next_if(|part| is_region(part));
+        if is_known && parts.next().is_none() {
+            Ok(Self(value))
+        } else {
+            Err(format!(
+                "\"{value}\" is not a valid language: expected a code such as fr, pt-BR or zh-Hans"
+            ))
+        }
+    }
+}
+
+impl std::str::FromStr for Language {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, String> {
+        value.to_owned().try_into()
+    }
+}
+
+impl From<Language> for String {
+    fn from(language: Language) -> String {
+        language.0
+    }
+}
+
+impl fmt::Display for Language {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,6 +250,29 @@ mod tests {
             "", "scn_", "npc_mara", "scn_A", "scn_../x", "scn_a b", "scn_é", &too_long,
         ] {
             assert!(bad.parse::<SceneId>().is_err(), "accepted {bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_language_is_written_in_one_way() {
+        for good in ["fr", "fil", "pt-BR", "es-419", "zh-Hans", "sr-Latn-RS"] {
+            assert_eq!(good.parse::<Language>().unwrap().as_str(), good);
+        }
+        for bad in [
+            "",
+            "f",
+            "FR",
+            "pt-br",
+            "zh-hans",
+            "fr-",
+            "fr-FR-Latn",
+            "con",
+            "../fr",
+            "fr/a",
+            "é",
+            "french",
+        ] {
+            assert!(bad.parse::<Language>().is_err(), "accepted {bad:?}");
         }
     }
 

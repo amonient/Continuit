@@ -14,13 +14,17 @@ UTF-8, with or without a byte-order mark.
   "start": "scn_arrival",
   "lastDay": 5,
   "playerName": "Wren",
+  "language": "en",
   "world": {
     "chapters": [], "quests": [], "npcs": [], "items": [],
     "factions": [], "stats": [], "areas": [], "flags": []
   },
   "scenes": [
     { "id": "scn_arrival", "name": "Festival eve", "blocks": [], "next": "leave" }
-  ]
+  ],
+  "translations": {
+    "fr": { "scn_arrival": "La veille de la fête" }
+  }
 }
 ```
 
@@ -30,8 +34,10 @@ UTF-8, with or without a byte-order mark.
 | `start` | The scene a new game begins in. Left out when there is none |
 | `lastDay` | The last day of the day counter. Left out in a story without days |
 | `playerName` | What `{player}` shows until the player has a name. Left out when the author gave none |
+| `language` | What the story is written in. Left out for English, or when the author never said |
 | `world` | Everything in the project's `world` folder, under the names of its files |
 | `scenes` | Every scene, sorted by ID. Show open scenes in this order |
+| `translations` | The texts in each other language, by the keys in [the story format](story-format.md#translations). Left out when there are none |
 
 What is inside `world` and `scenes` is written as in
 [the story format](story-format.md), with two differences: a scene has its `id`
@@ -65,6 +71,8 @@ as well:
 - **Text.** Lines, questions and options can have
   [values and styles](story-format.md#text) in them. Fill in the values when the text comes
   up, and keep them in what was already shown.
+- **Languages.** Show a text from `translations` in its place where there is one. Without one, or
+  for an empty one, show the author's. It changes nothing about how the story plays.
 - **Start values.** Items, stats and factions begin at `start`, within their
   limits. The least of an item is 0. Quests begin as `notStarted` at their first
   stage, and the day at 1. Then everything whose `until` holds expires, before
@@ -96,7 +104,8 @@ wrong. Refuse a higher version than you know. Ignore fields you do not know, but
 refuse a block, condition or effect that you do not know: leaving it out would
 change the story without a word.
 
-Version 2 added values and styles in text, and `playerName`.
+Version 2 added values and styles in text, and `playerName`. `language` and `translations` came
+later, and a player that does not know them plays the story as it was written.
 
 ## Testing a player
 

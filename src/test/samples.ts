@@ -11,16 +11,19 @@ export function readProject(folder: string): Project {
     const path = join(folder, file);
     return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : otherwise;
   };
-  const files = readdirSync(join(folder, "scenes"));
+  const all = (dir: string) => {
+    const files = existsSync(join(folder, dir)) ? readdirSync(join(folder, dir)) : [];
+    return Object.fromEntries(files.map((file) => [basename(file, ".json"), read(`${dir}/${file}`, null)]));
+  };
+  const translations = all("translations");
   return {
     settings: read("continuit.json", null),
     world: Object.fromEntries(
       kinds.map((kind) => [kind, read(`world/${kind}.json`, [])]),
     ) as unknown as World,
-    scenes: Object.fromEntries(
-      files.map((file) => [basename(file, ".json"), read(`scenes/${file}`, null)]),
-    ),
+    scenes: all("scenes"),
     layout: read("layout.json", { scenes: {} }),
+    ...(Object.keys(translations).length > 0 && { translations }),
   };
 }
 

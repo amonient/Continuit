@@ -1,9 +1,10 @@
 {
-  "format": 2,
+  "format": 3,
   "name": "The Drowned Bell",
   "start": "scn_harbour",
   "lastDay": 5,
   "playerName": "Wren",
+  "language": "en-GB",
   "page": {
     "theme": "parchment",
     "accent": "#7a3b2e",

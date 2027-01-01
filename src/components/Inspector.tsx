@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertsHere, AllAlerts } from "../alerts/AlertList";
 import { marksOf, useAlerts } from "../alerts/alerts";
 import { editor, useEditor, useProject, type Selection } from "../editor/editor";
@@ -10,6 +10,7 @@ import { reachesEnd } from "../story/links";
 import { byName, findUses } from "../story/uses";
 import { BlockList, moved, PartHeader } from "./BlockList";
 import { npcStatuses, OptionalCondition } from "./ConditionEditor";
+import { LanguageList, TranslationEditor } from "./Languages";
 import {
   AddButton,
   Button,
@@ -32,12 +33,21 @@ import { WritingTools } from "./Writing";
 /** Edits whatever is selected. */
 export function Inspector() {
   const selection = useEditor((s) => s.selection);
+  const pane = useRef<HTMLElement>(null);
+  const language = selection?.kind === "translation" ? selection.language : null;
+  // Another kind of thing is read from its beginning.
+  useLayoutEffect(() => {
+    if (pane.current) pane.current.scrollTop = 0;
+  }, [selection?.kind, language]);
   return (
-    <aside aria-label="Inspector" className="overflow-y-auto border-l border-line bg-white px-[18px] py-5">
+    <aside ref={pane} aria-label="Inspector" className="overflow-y-auto border-l border-line bg-white px-[18px] py-5">
       {!selection && <p className="text-muted">Choose something on the left to edit it.</p>}
       {selection?.kind === "project" && <ProjectEditor />}
       {selection?.kind === "scenes" && <SceneEditor key={selection.id} id={selection.id} />}
       {selection?.kind === "alerts" && <AllAlerts />}
+      {selection?.kind === "translation" && (
+        <TranslationEditor key={selection.language} language={selection.language} />
+      )}
       {selection && "id" in selection && selection.kind !== "scenes" && (
         <EntityEditor key={selection.id} kind={selection.kind} id={selection.id} />
       )}
@@ -138,6 +148,7 @@ function ProjectEditor() {
           />
         </Field>
       )}
+      <LanguageList />
       <PageLookEditor />
     </div>
   );

@@ -80,8 +80,8 @@ play.PlayerName = nameField.value;
 ```
 
 It goes with the save. Until then the story uses the name from Continuit's project settings.
-For a translation with the same `{…}` and stars in it, call `play.Fill(translated)`, or
-`play.Fill(translated, rich: true)` to have the styles.
+To put the values in a text of your own, call `play.Fill(text)`, or `play.Fill(text, rich: true)`
+to have the styles.
 
 ## Let the game and the story affect each other
 
@@ -113,7 +113,28 @@ put in free roam.
 
 `play.Copy()` keeps a playthrough as it is, such as for stepping back.
 
-## Translations and voice
+## Languages
+
+A story that is translated in Continuit has all its languages in the same file. Say which to
+read it in, and every text and name in it is in that language:
+
+```csharp
+Story story = Story.Parse(textAsset.text, "fr");
+```
+
+`story.Languages` lists what there is, with the author's own first. What has no translation yet
+stays in that one, and so does everything if the language is not there. `story.Language` says
+which it became.
+
+To change it half-way, go on from a save:
+
+```csharp
+play = Playthrough.Load(Story.Parse(textAsset.text, "de"), play.Save());
+```
+
+`Emotion` is always as the author wrote it, so that you can choose a picture or an animation by it.
+
+## Voice
 
 `Line.Id` and `Option.Id` never change, so use them as keys.
 

@@ -2,7 +2,9 @@
 
 import type { Project } from "../story/model";
 import { withNames } from "../story/text";
-import { officeRelations, part, relations, script, wrap, xml, type FilePart } from "./script";
+import { languageName } from "../translate/languages";
+import { originals, scriptTexts, stateOf, type State } from "../translate/texts";
+import { officeRelations, part, relations, wrap, xml, type FilePart } from "./script";
 
 const sheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const kind = (name: string) =>
@@ -20,47 +22,65 @@ const columns: [name: string, width: number][] = [
   ["Emotion", 14],
   ["Only if", 26],
   ["Text", 80],
-  ["Text with IDs", 60],
 ];
+const ids: [name: string, width: number] = ["Text with IDs", 60];
 
-export function spreadsheetRows(project: Project): string[][] {
-  const rows = script(project).flatMap(({ title, scenes }) =>
-    scenes.flatMap((scene) =>
-      scene.rows.flatMap((row) => {
-        if (row.type === "aside" || !row.text) return [];
-        const { speaker, emotion, onlyIf } =
-          row.type === "line"
-            ? { ...row, speaker: row.speaker ?? "Narrator" }
-            : { speaker: "", emotion: "", onlyIf: row.type === "option" ? row.onlyIf : "" };
-        const type = { line: "Line", prompt: "Question", option: "Option" }[row.type];
-        const text = withNames(row.text, project.world);
-        // A game needs the IDs, so they are there for whoever puts texts back.
-        const raw = text === row.text ? "" : row.text;
-        return [[row.id, title ?? "", scene.name, type, speaker, emotion, onlyIf, text, raw]];
-      }),
-    ),
-  );
+/** What a translator is told about each text. */
+const toDo: Record<State, string> = {
+  missing: "New",
+  changed: "The text changed",
+  values: "Check the braces",
+  done: "",
+};
+
+/** With a language, it has what there is to translate, and room to do it in. */
+export function spreadsheetRows(project: Project, language?: string): string[][] {
+  const texts = (language && project.translations?.[language]?.texts) || {};
+  const found = language ? originals(project) : scriptTexts(project);
+  const rows = found.map((original) => {
+    const { key, text, isScript, part, scene, type, speaker, emotion, onlyIf } = original;
+    const names = (text: string) => (isScript ? withNames(text, project.world) : text);
+    const shown = names(text);
+    const translated = texts[key];
+    return [
+      ...[key, part, scene?.name ?? "", type, speaker, emotion, onlyIf, shown],
+      ...(language ? [names(translated?.to ?? ""), toDo[stateOf(original, translated)]] : []),
+      // A game needs the IDs, so they are there for whoever puts texts back.
+      shown === text ? "" : text,
+    ];
+  });
+  const head = columnsFor(language).map(([name]) => name);
   const hasIds = rows.some((row) => row.at(-1) !== "");
-  const all = [columns.map(([name]) => name), ...rows];
+  const all = [head, ...rows];
   return hasIds ? all : all.map((row) => row.slice(0, -1));
 }
 
-export function spreadsheetParts(project: Project): FilePart[] {
+function columnsFor(language?: string): [name: string, width: number][] {
+  // The code is how the file is recognised when it comes back.
+  const own: [string, number][] = language
+    ? [[`${languageName(language)} (${language})`, 80], ["To do", 18]]
+    : [];
+  return [...columns, ...own, ids];
+}
+
+export function spreadsheetParts(project: Project, language?: string): FilePart[] {
   const title = project.settings.name || "Untitled";
-  const rows = spreadsheetRows(project);
+  const rows = spreadsheetRows(project, language);
+  const all = columnsFor(language);
   const letter = (column: number) => String.fromCharCode(65 + column);
   const cells = rows.map((row, r) => {
-    // Written as text, so that no line can turn into a formula.
-    const filled = row.map((text, c) =>
-      text === ""
-        ? ""
-        : `<c r="${letter(c)}${r + 1}" s="${r === 0 ? 1 : 2}" t="inlineStr"><is><t xml:space="preserve">${xml(text.slice(0, longest))}</t></is></c>`,
-    );
+    // Written as text, so that no line can turn into a formula. That goes for
+    // what is yet to be typed as well, so empty cells are there too.
+    const filled = row.map((text, c) => {
+      const cell = `<c r="${letter(c)}${r + 1}" s="${r === 0 ? 1 : 2}"`;
+      if (text === "") return language ? `${cell}/>` : "";
+      return `${cell} t="inlineStr"><is><t xml:space="preserve">${written(text)}</t></is></c>`;
+    });
     return `<row r="${r + 1}">${filled.join("")}</row>`;
   });
   const last = letter(rows[0]!.length - 1);
   const widths = rows[0]!.map(
-    (_, c) => `<col min="${c + 1}" max="${c + 1}" width="${columns[c]![1]}" customWidth="1"/>`,
+    (_, c) => `<col min="${c + 1}" max="${c + 1}" width="${all[c]![1]}" customWidth="1"/>`,
   );
   return [
     ...wrap(title, "xl/workbook.xml", {
@@ -82,6 +102,11 @@ export function spreadsheetParts(project: Project): FilePart[] {
       `<worksheet xmlns="${sheet}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.join("")}</cols><sheetData>${cells.join("")}</sheetData><autoFilter ref="A1:${last}${rows.length}"/></worksheet>`,
     ),
   ];
+}
+
+/** Excel reads "_x0041_" as the character with that number. */
+function written(text: string): string {
+  return xml(text.slice(0, longest).replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_"));
 }
 
 const styles = `<styleSheet xmlns="${sheet}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;

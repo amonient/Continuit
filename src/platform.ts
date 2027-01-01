@@ -12,6 +12,7 @@ import type { QuestEffect } from "./lanes/effects";
 import { documentParts } from "./script/document";
 import { spreadsheetParts } from "./script/spreadsheet";
 import type { Project } from "./story/model";
+import { forPlayers } from "./translate/texts";
 
 export interface Opened {
   path: string;
@@ -42,14 +43,14 @@ export function readPicture(path: string, file: string): Promise<string | null> 
 
 /** Writes the whole story to one file for a game. `path` is the project's own folder. */
 export function exportStory(path: string, to: string, project: Project): Promise<void> {
-  return invoke("export_story", pack({ path, to }, project));
+  return invoke("export_story", pack({ path, to }, forPlayers(project)));
 }
 
 /** Writes a web page that plays the story. `path` is the project's own folder. */
 export async function exportPage(path: string, to: string, project: Project): Promise<void> {
   // Has the whole engine in it, so it is only read when it is needed.
   const { default: page } = await import("virtual:story-page");
-  return invoke("export_page", pack({ path, to, page }, project));
+  return invoke("export_page", pack({ path, to, page }, forPlayers(project)));
 }
 
 /** Writes the script for people to read. `path` is the project's own folder. */
@@ -57,9 +58,14 @@ export function exportDocument(path: string, to: string, project: Project): Prom
   return invoke("export_script", { path, to, kind: "docx", parts: documentParts(project) });
 }
 
-/** Writes every text that players read into a spreadsheet. */
-export function exportSpreadsheet(path: string, to: string, project: Project): Promise<void> {
-  return invoke("export_script", { path, to, kind: "xlsx", parts: spreadsheetParts(project) });
+/** Writes every text that players read into a spreadsheet, with room for a translation. */
+export function exportSpreadsheet(
+  path: string,
+  to: string,
+  project: Project,
+  language?: string,
+): Promise<void> {
+  return invoke("export_script", { path, to, kind: "xlsx", parts: spreadsheetParts(project, language) });
 }
 
 /** The Unity project an export goes into, when it cannot play stories yet. */
@@ -82,7 +88,9 @@ export function showGuide(): Promise<void> {
 
 /** Checks a draft, and stops trying routes for the one before. */
 export function checkStory(project: Project): Promise<{ number: number; alerts: Alert[] }> {
-  return invoke("check_story", pack({}, project));
+  // What a translation says changes nothing about where a story can go.
+  const { translations: _, ...story } = project;
+  return invoke("check_story", pack({}, story));
 }
 
 /** Tries every route through a draft. Gives `null` once there is a newer one. */

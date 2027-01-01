@@ -11,6 +11,8 @@ import {
   exportStory,
   gameWithoutPlayer,
 } from "../platform";
+import { languageName, usual } from "../translate/languages";
+import { countStates } from "../translate/texts";
 import { Button, Dialog, PrimaryButton, Titled } from "./fields";
 
 const kinds = {
@@ -37,8 +39,8 @@ const kinds = {
   spreadsheet: {
     name: "Spreadsheet",
     about:
-      "Puts every line, question and option in an Excel file, one to a row. For translators, and for finding all the lines of one character.",
-    care: "Each has an ID that never changes. Texts keep their stars and braces, so translations need them too.",
+      "Puts every line, question and option in an Excel file, one to a row. For finding all the lines of one character, or counting words.",
+    care: "To have the story translated, use Languages in the project settings instead. That file can come back.",
     place: "Anywhere outside the project's own folder",
     extension: "xlsx",
     exportsKey: "continuit.spreadsheets",
@@ -142,6 +144,7 @@ function ExportAs({ kind, onClose }: { kind: Kind; onClose: () => void }) {
         </Titled>
       </div>
       {kind === "unity" && to && <Player key={to} file={to} />}
+      {(kind === "page" || kind === "unity") && <Untranslated onShow={onClose} />}
       <Faults onShow={onClose} />
       <div className="mt-5 flex items-center justify-end gap-2">
         <p role="status" className="mr-auto text-muted">
@@ -203,6 +206,33 @@ function Player({ file }: { file: string }) {
           Add it
         </Button>
       )}
+    </div>
+  );
+}
+
+/** Says which translations have gaps, since those show in the story's own language. */
+function Untranslated({ onShow }: { onShow: () => void }) {
+  const project = useEditor((s) => s.project);
+  if (!project) return null;
+  const gaps = Object.keys(project.translations ?? {}).filter(
+    (language) => countStates(project, language).missing > 0,
+  );
+  if (gaps.length === 0) return null;
+  return (
+    <div className="mt-4 flex items-center gap-3 border-l-3 border-control pl-3">
+      <p className="flex-1">
+        {new Intl.ListFormat("en").format(gaps.map(languageName))}{" "}
+        {gaps.length === 1 ? "is" : "are"} not finished. What is missing shows in{" "}
+        {languageName(project.settings.language ?? usual)}.
+      </p>
+      <Button
+        onClick={() => {
+          editor.select({ kind: "translation", language: gaps[0]! });
+          onShow();
+        }}
+      >
+        Show
+      </Button>
     </div>
   );
 }

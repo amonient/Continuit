@@ -67,6 +67,20 @@ fn a_bundle_holds_the_whole_story_and_nothing_private() {
 }
 
 #[test]
+fn a_bundle_has_the_translations_without_what_they_were_made_from() {
+    let (_, project) = projects()
+        .into_iter()
+        .find(|(name, _)| name == "every-feature")
+        .unwrap();
+    let bundle: Value = serde_json::from_str(&bundle::render(&project)).unwrap();
+    assert_eq!(bundle["language"], "en-GB");
+    let french = bundle["translations"]["fr"].as_object().unwrap();
+    assert_eq!(french["page:continue"], "Continuer");
+    assert_eq!(french["blk_3"], "Ne la sonne *pas*. {itm_rope} cordes.");
+    assert_eq!(french.len(), 4);
+}
+
+#[test]
 fn a_bundle_from_a_newer_version_is_not_guessed_at() {
     let text = bundle::render(&Project::new("x"));
     assert!(bundle::read(text.as_bytes()).is_some());

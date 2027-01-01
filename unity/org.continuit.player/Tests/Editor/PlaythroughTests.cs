@@ -186,6 +186,37 @@ namespace Continuit.Tests
         }
 
         [Test]
+        public void CanBeReadInAnotherLanguage()
+        {
+            var text = Bundle(extra: @"""language"": ""en-GB"", ""translations"": {""pl"": {}, ""fr"": {
+                ""name"": ""Essai"", ""npc_mara"": ""Marie"", ""stg_ask"": ""Demander"", ""are_quay"": ""Quai"",
+                ""blk_2"": ""Puis {player} marche, *{itm_rope}*."", ""blk_3"": ""Alors ?"", ""opt_yes"": ""Oui"",
+                ""page:player"": ""Joueur"", ""emotion:wary"": ""méfiante"", ""blk_1"": """"}},");
+            var story = Story.Parse(text, "fr");
+            Assert.That(story.Languages, Is.EqualTo(new[] { "en-GB", "pl", "fr" }));
+            Assert.That((story.Language, story.Name, story.Quests[0].Stages[0].Name), Is.EqualTo(("fr", "Essai", "Demander")));
+
+            // What is not translated is as the author wrote it, and emotions are for the game.
+            var play = new Playthrough(story);
+            var line = (Line)play.Now;
+            Assert.That(line.Text, Does.StartWith("Tide"));
+            Assert.That((line.Npc.Name, line.Emotion, line.Scene.Name, line.Scene.Area.Name),
+                Is.EqualTo(("Marie", "wary", "Quay", "Quai")));
+            play.Continue();
+            Assert.That(((Line)play.Now).RichText, Is.EqualTo("Puis Joueur marche, <i>1</i>."));
+            play.Continue();
+            var choice = (Choice)play.Now;
+            Assert.That((choice.Prompt, choice.Options[0].Text), Is.EqualTo(("Alors ?", "Oui")));
+
+            // A player can change their mind half-way.
+            story = Story.Parse(text, "de");
+            Assert.That((story.Language, story.Name), Is.EqualTo(("en-GB", "Test")));
+            play = Playthrough.Load(story, play.Save());
+            Assert.That(((Choice)play.Now).Options[0].Text, Is.EqualTo("Yes"));
+            Assert.That(New().Story.Languages, Is.EqualTo(new[] { "en" }));
+        }
+
+        [Test]
         public void RefusesWhatIsNotAStoryOrSave()
         {
             foreach (var text in new[] { "", "{}", "[1", "{\"continuit\": 1.5}", "{\"continuit\": 1} x", "{\"format\": 1}" })

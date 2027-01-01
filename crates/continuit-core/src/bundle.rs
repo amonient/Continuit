@@ -3,9 +3,10 @@
 //! `docs/story-bundle.md` describes the file. It holds what the project does,
 //! in the same words, without what is only for the author.
 
-use crate::id::SceneId;
+use crate::id::{Language, SceneId};
 use crate::model::*;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
@@ -24,10 +25,15 @@ struct Bundle {
     last_day: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     player_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    language: Option<Language>,
     world: World,
     /// A list, because players show open scenes in this order, and JSON objects
     /// have none.
     scenes: Vec<BundledScene>,
+    /// Each text by its key, for each language besides the story's own.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    translations: BTreeMap<Language, BTreeMap<String, String>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -55,22 +61,29 @@ pub fn render(project: &Project) -> String {
             ..scene.clone()
         },
     });
+    let translations = project.translations.iter().map(|(language, translation)| {
+        let texts = translation.texts.iter();
+        let texts = texts.map(|(key, text)| (key.clone(), text.to.clone()));
+        (language.clone(), texts.collect())
+    });
     let bundle = Bundle {
         continuit: BUNDLE_VERSION,
         name: project.settings.name.clone(),
         start: project.settings.start.clone(),
         last_day: project.settings.last_day,
         player_name: project.settings.player_name.clone(),
+        language: project.settings.language.clone(),
         world,
         scenes: scenes.collect(),
+        translations: translations.collect(),
     };
     let mut text = serde_json::to_string_pretty(&bundle).expect("a project is always valid JSON");
     text.push('\n');
     text
 }
 
-/// Puts a bundle back together as a project, without notes or a map. Returns
-/// nothing for a file that is not a bundle, or one of a newer version.
+/// Puts a bundle back together as a project, without notes, a map or
+/// translations, which are up to whatever shows the text. Returns nothing for a file that is not a bundle, or one of a newer version.
 pub fn read(text: &[u8]) -> Option<Project> {
     let bundle: Bundle = serde_json::from_slice(text).ok()?;
     if bundle.continuit > BUNDLE_VERSION {
@@ -80,6 +93,7 @@ pub fn read(text: &[u8]) -> Option<Project> {
     project.settings.start = bundle.start;
     project.settings.last_day = bundle.last_day;
     project.settings.player_name = bundle.player_name;
+    project.settings.language = bundle.language;
     project.world = bundle.world;
     let scenes = bundle.scenes.into_iter();
     project.scenes = scenes.map(|s| (s.id, s.scene)).collect();

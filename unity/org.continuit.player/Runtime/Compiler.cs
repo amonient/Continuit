@@ -202,16 +202,30 @@ namespace Continuit
         /// <summary>Position of the start scene, or -1.</summary>
         internal readonly int Start;
 
+        /// <summary>What is translated, by key. Null in the author's own language.</summary>
+        readonly JsonObject texts;
+
         readonly Dictionary<(Kind, string), int> lookup = new Dictionary<(Kind, string), int>();
         readonly Dictionary<string, int> sceneIndex = new Dictionary<string, int>(StringComparer.Ordinal);
         readonly Dictionary<string, int> areaIndex = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        Story(JsonObject bundle)
+        Story(JsonObject bundle, string language)
         {
+            var translations = bundle.Object("translations") ?? new JsonObject();
+            var languages = new List<string> { bundle.Text("language") ?? "en" };
+            languages.AddRange(translations.Keys);
+            Languages = languages;
+            Language = languages[0];
+            if (language != null && translations.Has(language))
+            {
+                Language = language;
+                texts = translations.Object(language);
+            }
+
             var world = bundle.Object("world") ?? new JsonObject();
-            Name = bundle.Text("name") ?? "";
-            PlayerName = bundle.Text("playerName");
-            if (string.IsNullOrEmpty(PlayerName)) PlayerName = "Player";
+            Name = Translated("name", bundle.Text("name") ?? "");
+            PlayerName = Translated("playerName", bundle.Text("playerName"));
+            if (string.IsNullOrEmpty(PlayerName)) PlayerName = Translated("page:player", "Player");
             LastDay = bundle.Has("lastDay") ? bundle.Number("lastDay") : (int?)null;
             Chapters = ReadList(world, "chapters", json => new Named(json));
             Quests = ReadList(world, "quests", json => new Quest(json));
@@ -246,6 +260,17 @@ namespace Continuit
             }
             var index = 0;
             foreach (var json in bundle.Objects("scenes")) Steps.Add(ReadScene(json, Scenes[index++], windows));
+        }
+
+        string Translated(string key, string text)
+        {
+            var translated = key == null ? null : texts?.Text(key);
+            return string.IsNullOrEmpty(translated) ? text : translated;
+        }
+
+        void TranslateName(JsonObject json)
+        {
+            if (texts != null) json["name"] = Translated(json.Text("id"), json.Text("name"));
         }
 
         internal int SceneIndex(string id) => id != null && sceneIndex.TryGetValue(id, out var index) ? index : -1;
@@ -337,7 +362,7 @@ namespace Continuit
                     {
                         When = ReadOptionalCondition(json, "when"),
                         Emotion = json.Text("emotion") ?? "",
-                        Text = json.Text("text") ?? "",
+                        Text = Translated(json.Text("id"), json.Text("text") ?? ""),
                         Presence = ReadEnum(json.Text("presence"), presence),
                     };
                     json.TryGetValue("speaker", out var speaker);
@@ -349,12 +374,12 @@ namespace Continuit
                     else line.Speaker = ReadEnum(speaker as string, SpeakerKind.Narrator);
                     return line;
                 case "choice":
-                    var choice = new ChoiceStep { Prompt = json.Text("prompt") ?? "" };
+                    var choice = new ChoiceStep { Prompt = Translated(json.Text("id"), json.Text("prompt") ?? "") };
                     foreach (var option in json.Objects("options"))
                         choice.Options.Add(new OptionStep
                         {
                             Id = option.Text("id"),
-                            Text = option.Text("text") ?? "",
+                            Text = Translated(option.Text("id"), option.Text("text") ?? ""),
                             When = ReadOptionalCondition(option, "when"),
                             Changes = ReadEffects(option),
                             To = ReadGo(option, "to"),

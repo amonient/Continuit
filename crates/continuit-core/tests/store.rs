@@ -117,6 +117,24 @@ fn deleting_a_scene_removes_its_file_and_position() {
 }
 
 #[test]
+fn a_translation_has_a_file_of_its_own() {
+    let german = files_changed_by(|p| {
+        let none = Translation::default();
+        p.translations.insert("de".parse().unwrap(), none);
+    });
+    assert_eq!(german, ["translations/de.json"]);
+    let gone = files_changed_by(|p| p.translations.clear());
+    assert_eq!(gone, ["translations/fr.json"]);
+
+    let dir = copy();
+    let from = dir.path().join("translations/fr.json");
+    fs::rename(from, dir.path().join("translations/french.json")).unwrap();
+    let found = problems(&dir);
+    assert_eq!(found[0].file, "translations/french.json");
+    assert!(found[0].message.contains("such as fr"), "{found:?}");
+}
+
+#[test]
 fn a_new_project_can_be_saved_and_reopened() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::new("Untitled");
@@ -291,7 +309,7 @@ fn a_project_that_would_not_reopen_is_never_written() {
 #[test]
 fn an_older_project_becomes_a_new_one_when_it_is_saved() {
     let dir = copy();
-    edit(&dir, "continuit.json", "\"format\": 2", "\"format\": 1");
+    edit(&dir, "continuit.json", "\"format\": 3", "\"format\": 1");
     let before = snapshot(dir.path());
     let (mut store, project) = Store::open(dir.path()).unwrap();
     assert_eq!(snapshot(dir.path()), before, "opening must change nothing");
@@ -305,12 +323,12 @@ fn newer_and_missing_projects_are_told_apart() {
     edit(
         &dir,
         "continuit.json",
-        "\"format\": 2",
-        "\"format\": 3, \"future\": true",
+        "\"format\": 3",
+        "\"format\": 4, \"future\": true",
     );
     assert!(matches!(
         Store::open(dir.path()),
-        Err(StoreError::NewerFormat { found: 3 })
+        Err(StoreError::NewerFormat { found: 4 })
     ));
     let empty = tempfile::tempdir().unwrap();
     assert!(matches!(

@@ -4,7 +4,7 @@
 //! anything if a file it would change has been edited by someone else since it
 //! was read.
 
-use crate::id::SceneId;
+use crate::id::{Language, SceneId};
 use crate::model::*;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -13,10 +13,12 @@ use std::fmt;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 const SETTINGS_FILE: &str = "continuit.json";
 const LAYOUT_FILE: &str = "layout.json";
 const SCENES_DIR: &str = "scenes";
+const TRANSLATIONS_DIR: &str = "translations";
 
 /// Something wrong with one file, worded for the author.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,7 +128,9 @@ impl Store {
             flags: reader.optional("world/flags.json")?,
         };
         let layout = reader.optional(LAYOUT_FILE)?;
-        let scenes = reader.scenes()?;
+        let scenes = reader.folder::<SceneId, Scene>(SCENES_DIR, "scene's ID")?;
+        let translations =
+            reader.folder::<Language, Translation>(TRANSLATIONS_DIR, "language's code")?;
 
         let settings: Option<Settings> = settings;
         let Some(mut settings) = settings.filter(|_| reader.problems.is_empty()) else {
@@ -139,6 +143,7 @@ impl Store {
             world,
             scenes,
             layout,
+            translations,
         };
         reject_repeated_ids(&project)?;
         Ok((
@@ -251,16 +256,22 @@ impl Reader {
             .unwrap_or_default())
     }
 
-    fn scenes(&mut self) -> Result<BTreeMap<SceneId, Scene>, StoreError> {
-        let mut scenes = BTreeMap::new();
-        let entries = match fs::read_dir(self.root.join(SCENES_DIR)) {
+    /// Reads a folder with a file for each thing. `named` says what the files
+    /// are called after.
+    fn folder<K, T>(&mut self, dir: &str, named: &str) -> Result<BTreeMap<K, T>, StoreError>
+    where
+        K: FromStr<Err: fmt::Display> + Ord,
+        T: Serialize + DeserializeOwned,
+    {
+        let mut found = BTreeMap::new();
+        let entries = match fs::read_dir(self.root.join(dir)) {
             Ok(entries) => entries,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(scenes),
-            Err(e) => return Err(io_error(SCENES_DIR, e)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(found),
+            Err(e) => return Err(io_error(dir, e)),
         };
         let mut names = Vec::new();
         for entry in entries {
-            let entry = entry.map_err(|e| io_error(SCENES_DIR, e))?;
+            let entry = entry.map_err(|e| io_error(dir, e))?;
             names.push(entry.file_name().to_string_lossy().into_owned());
         }
         names.sort();
@@ -269,22 +280,22 @@ impl Reader {
             let Some(stem) = name.strip_suffix(".json") else {
                 continue;
             };
-            let file = format!("{SCENES_DIR}/{name}");
-            let id = match stem.parse::<SceneId>() {
-                Ok(id) => id,
+            let file = format!("{dir}/{name}");
+            let key = match stem.parse::<K>() {
+                Ok(key) => key,
                 Err(error) => {
-                    let message = format!("the file name is the scene's ID, but {error}");
+                    let message = format!("the file name is the {named}, but {error}");
                     self.problems.push(Problem { file, message });
                     continue;
                 }
             };
             if let Some(bytes) = read(&self.root, &file)?
-                && let Some(scene) = self.parse(&file, bytes)
+                && let Some(value) = self.parse(&file, bytes)
             {
-                scenes.insert(id, scene);
+                found.insert(key, value);
             }
         }
-        Ok(scenes)
+        Ok(found)
     }
 }
 
@@ -335,6 +346,13 @@ fn render_project(project: &Project) -> Result<BTreeMap<String, String>, StoreEr
     for (id, scene) in &project.scenes {
         let file = format!("{SCENES_DIR}/{id}.json");
         let text = render_checked(&file, scene);
+        add(file, text)?;
+    }
+
+    // One without texts still says that there is to be a translation.
+    for (language, translation) in &project.translations {
+        let file = format!("{TRANSLATIONS_DIR}/{language}.json");
+        let text = render_checked(&file, translation);
         add(file, text)?;
     }
 

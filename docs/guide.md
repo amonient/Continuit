@@ -12,6 +12,7 @@ would get stuck, or meet someone who should not be there.
 - [Alerts](#alerts)
 - [The simulator](#the-simulator)
 - [Share as a web page](#share-as-a-web-page)
+- [Translate the story](#translate-the-story)
 - [Export the script](#export-the-script)
 - [Export to Unity](#export-to-unity)
 - [Your files](#your-files)
@@ -288,6 +289,34 @@ each picture, so that players who cannot see it know what it shows.
 - If something is broken, the window says so first. A reader who gets stuck is told that it
   is a gap in the story, and can go back.
 
+## Translate the story
+
+1. Press the project's name at the top. Under **Languages**, say what the story is written in,
+   and pick a language from **Translate into**.
+2. Press **Export for the translator** and send them the spreadsheet. It works in Excel,
+   LibreOffice and Google Sheets.
+3. They fill in the column that is named after the language. They should leave the **ID** column
+   as it is, and can sort and filter the rows.
+4. When you have it back, press **Load a translation** and pick the file.
+
+You can go on writing while it is away. A line that changed since is pointed out after loading,
+with what it was translated from. Export again at any time: what is done is in the file already,
+and **To do** says what is new or has changed.
+
+Below the buttons is every text with its translation, for you to correct, or to do it all there.
+Besides the script there are names, and the words of the web page, such as **Continue**.
+
+Good to know for whoever translates:
+
+- `{Gold}` shows a value, so the same has to be in the translation. Continuit says so if it is
+  not. Stars make text *italic* or **bold**, as in the original.
+- The file can come back as an Excel file (`.xlsx`) or as CSV.
+- Leave empty what is not done. It shows in the story's own language.
+
+A web page then has a menu with all the languages, and begins in the reader's own if it is there.
+In Unity, your game picks one, as the player's `README.md` explains. The
+simulator and the Word document stay in the language you write in.
+
 ## Export the script
 
 Press **Export** and pick one of these, then choose where to put it:
@@ -295,7 +324,8 @@ Press **Export** and pick one of these, then choose where to put it:
 - **Document** is a Word file to read, proofread or record from. It has the scenes in order,
   with who speaks and how, when a line is said, and where each choice leads.
 - **Spreadsheet** is an Excel file with one row for every line, question and option. Sort or
-  filter it to find all the lines of one character, or send it to a translator.
+  filter it to find all the lines of one character. A translator needs
+  [another one](#translate-the-story), which can come back into your story.
 
 Your notes are left out of both. They are copies: what someone changes in them does not come
 back into your story. Continuit does not write over a file that was changed since, so choose

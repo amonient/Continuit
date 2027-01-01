@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// The format version this build reads and writes.
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 
 /// The whole project in one piece is how the app and its interface exchange it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,6 +19,8 @@ pub struct Project {
     pub world: World,
     pub scenes: BTreeMap<SceneId, Scene>,
     pub layout: Layout,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub translations: BTreeMap<Language, Translation>,
 }
 
 impl Project {
@@ -30,11 +32,13 @@ impl Project {
                 start: None,
                 last_day: None,
                 player_name: None,
+                language: None,
                 page: PageLook::default(),
             },
             world: World::default(),
             scenes: BTreeMap::new(),
             layout: Layout::default(),
+            translations: BTreeMap::new(),
         }
     }
 }
@@ -53,8 +57,27 @@ pub struct Settings {
     /// What `{player}` shows until the player has chosen a name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub player_name: Option<String>,
+    /// What the story is written in. English when it is left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<Language>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub page: PageLook,
+}
+
+/// The story in another language. `docs/story-format.md` lists the keys.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Translation {
+    pub texts: BTreeMap<String, Translated>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Translated {
+    /// What the author's text was. When that is another by now, the translation
+    /// needs another look.
+    pub from: String,
+    pub to: String,
 }
 
 /// What the story looks like as a web page.

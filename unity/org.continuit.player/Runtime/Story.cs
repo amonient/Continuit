@@ -15,8 +15,12 @@ namespace Continuit
         readonly Dictionary<string, Named> byId = new Dictionary<string, Named>(StringComparer.Ordinal);
 
         /// <summary>Reads the file that Continuit exports.</summary>
+        /// <param name="language">
+        /// One of the <see cref="Languages"/>, such as "fr" or "pt-BR". Without it, or when
+        /// the story is not in that language, everything is as the author wrote it.
+        /// </param>
         /// <exception cref="FormatException">The text is not a story this player can read.</exception>
-        public static Story Parse(string json)
+        public static Story Parse(string json, string language = null)
         {
             var bundle = Json.Read(json) as JsonObject;
             if (bundle == null || !bundle.Has("continuit"))
@@ -25,10 +29,18 @@ namespace Continuit
             if (version > BundleVersion)
                 throw new FormatException("This story was exported by a newer version of Continuit. " +
                     "Update the Continuit Player in this project to play it.");
-            return new Story(bundle);
+            return new Story(bundle, language);
         }
 
         public string Name { get; }
+
+        /// <summary>The language everything is in now. What is not translated yet is in the first of the
+        /// <see cref="Languages"/>.</summary>
+        public string Language { get; }
+
+        /// <summary>The languages the story can be read in. The first is the author's own.</summary>
+        public IReadOnlyList<string> Languages { get; }
+
         public IReadOnlyList<Named> Chapters { get; }
         public IReadOnlyList<Quest> Quests { get; }
         public IReadOnlyList<Named> Npcs { get; }
@@ -55,6 +67,8 @@ namespace Continuit
             var list = new List<T>();
             foreach (var item in json.Objects(name))
             {
+                TranslateName(item);
+                foreach (var stage in item.Objects("stages")) TranslateName(stage);
                 var made = read(item);
                 if (made.Id == null) throw new FormatException($"Something in \"{name}\" has no ID.");
                 list.Add(made);

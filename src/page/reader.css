@@ -166,6 +166,23 @@ nav button {
   font-size: 1rem;
 }
 
+nav select {
+  max-width: 11rem;
+  min-height: 2.25rem;
+  padding: 0 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--muted);
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+nav select:hover {
+  background: var(--hover);
+}
+
 nav {
   margin-inline-start: -0.5rem;
 }

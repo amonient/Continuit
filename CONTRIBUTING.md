@@ -30,6 +30,7 @@ npm run tauri dev
 | `src` | The interface, in React and TypeScript. Colours and fonts are in `theme.css` |
 | `src/page` | The web page that stories are exported to. `scripts/page.ts` puts it together |
 | `src/script` | The script as a Word document and a spreadsheet |
+| `src/translate` | What there is to translate, and reading the spreadsheets that come back |
 | `src/twine` | Twine stories made into projects. `file.ts` finds the passages, each story format has a reader, and `convert.ts` makes the scenes |
 | `unity/org.continuit.player` | The Unity package that plays exported stories |
 | `docs` | What the engine promises, and the guide. The app shows `guide.md` in its own window |

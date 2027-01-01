@@ -2,17 +2,21 @@
 
 import type { Move, Now, PlayEvent, Values } from "../simulator/model";
 import type { Picture, Scene, World } from "../story/model";
-import { playerName, runs, valuesIn } from "../story/text";
+import { runs, valuesIn } from "../story/text";
 import type { Play } from "./engine";
 import type { Look } from "./look";
+import { pageWords, type PageWord } from "./words";
 
 /** The parts of a story bundle that a reader gets to see. */
 export interface Bundle {
   name: string;
   start?: string;
   playerName?: string;
+  language?: string;
   world: Partial<World>;
   scenes: (Scene & { id: string })[];
+  /** Each text by its key, by language. */
+  translations?: Record<string, Record<string, string>>;
 }
 
 type Child = Node | string;
@@ -24,24 +28,33 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", ...
   return element;
 }
 
-/** Something the author wrote, in whatever direction its language is read. */
-function written(tag: "p" | "span" | "h2", className: string, text: string) {
-  const element = make(tag, className, text);
-  element.dir = "auto";
-  return element;
+/** Languages that are read from the right. */
+const fromRight = /^(ar|ckb|dv|fa|he|ps|sd|ug|ur|yi)(-|$)/;
+
+/** What a language is called by those who speak it. */
+function nameOf(language: string): string {
+  try {
+    return new Intl.DisplayNames([language], { type: "language" }).of(language) ?? language;
+  } catch {
+    return language;
+  }
 }
 
-/** Something from Continuit, which is in English whatever the story is in. */
-function own<K extends "p" | "span" | "h2" | "label" | "button">(tag: K, className: string, text: string) {
-  const element = make(tag, className, text);
-  element.lang = "en";
-  return element;
+/** The first language of the reader that there is, such as `fr` for `fr-CA`. */
+function preferred(languages: string[]): string {
+  const base = (language: string) => language.split("-")[0];
+  for (const wanted of navigator.languages ?? []) {
+    const found = languages.find((each) => each === wanted) ?? languages.find((each) => base(each) === base(wanted));
+    if (found) return found;
+  }
+  return languages[0]!;
 }
 
 export function read(story: Bundle, play: Play, look: Look = {}) {
   const [title, back, again, cover, told, now] = ["title", "back", "again", "cover", "told", "now"].map(
     (id) => document.getElementById(id)!,
   );
+  const picker = document.getElementById("language") as HTMLSelectElement;
   const scenes = new Map(story.scenes.map((scene) => [scene.id, scene]));
   const { npcs = [], areas = [] } = story.world;
   const place = `continuit:${story.start ?? ""}:${story.name}`;
@@ -54,8 +67,13 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     }),
   );
 
-  /** What the reader did, and what they are called. */
-  let { moves, name } = kept();
+  /** What the reader did, what they are called, and the language they picked. */
+  let { moves, name, picked } = kept();
+  /** What the story is written in. The others are translations of it. */
+  const languages = [story.language ?? "en", ...Object.keys(story.translations ?? {})];
+  /** Nothing when the author never said. */
+  const original = story.language ?? (languages.length > 1 ? "en" : undefined);
+  let language = languages.find((each) => each === picked) ?? preferred(languages);
   /** Whether the reader has yet to say what they are called. */
   let isNameless = usesName && name === null;
   let hasEnded = false;
@@ -65,10 +83,14 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
   // ---- The reader's place ----
 
   // Some browsers keep nothing for a file, and some fail when asked.
-  function kept(): { moves: Move[]; name: string | null } {
+  function kept(): { moves: Move[]; name: string | null; picked?: string } {
     try {
-      const { moves, name } = JSON.parse(localStorage.getItem(place) ?? "{}");
-      return { moves: Array.isArray(moves) ? moves : [], name: typeof name === "string" ? name : null };
+      const { moves, name, language } = JSON.parse(localStorage.getItem(place) ?? "{}");
+      return {
+        moves: Array.isArray(moves) ? moves : [],
+        name: typeof name === "string" ? name : null,
+        picked: language,
+      };
     } catch {
       return { moves: [], name: null };
     }
@@ -76,19 +98,62 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
 
   function keep() {
     try {
-      localStorage.setItem(place, JSON.stringify({ moves, name }));
+      localStorage.setItem(place, JSON.stringify({ moves, name: isNameless ? null : name, language: picked }));
     } catch {
       // The story can be played without.
     }
   }
 
+  // ---- Languages ----
+
+  const translated = (key: string) => story.translations?.[language]?.[key];
+
+  /** Something the author wrote, in whatever direction its language is read. */
+  function written(tag: "p" | "span", className: string, key: string, text: string) {
+    const element = make(tag, className, translated(key) || text);
+    element.dir = "auto";
+    speak(element, key, original);
+    return element;
+  }
+
+  const word = (name: PageWord) => translated(`page:${name}`) || pageWords[name];
+
+  /** Something from Continuit, which is in English until it is translated. */
+  function own<K extends "p" | "span" | "h2" | "label" | "button">(tag: K, className: string, name: PageWord) {
+    const element = make(tag, className, word(name));
+    speak(element, `page:${name}`, "en");
+    return element;
+  }
+
+  /** Tells screen readers about what is not in the language of the rest. */
+  function speak(element: HTMLElement, key: string, otherwise: string | undefined) {
+    const spoken = translated(key) ? language : otherwise;
+    if (spoken) element.lang = spoken;
+  }
+
+  /** Puts everything that does not change as the story goes on in the language. */
+  function label() {
+    if (original) {
+      document.documentElement.lang = language;
+      document.documentElement.dir = fromRight.test(language) ? "rtl" : "ltr";
+    }
+    document.title = title.textContent = translated("name") || story.name;
+    speak(title, "name", original);
+    for (const [button, name] of [[back, "back"], [again, "again"]] as const) {
+      button.textContent = word(name);
+      speak(button, `page:${name}`, "en");
+    }
+    picker.ariaLabel = word("language");
+    cover.replaceChildren(...show(look.cover, "cover"));
+  }
+
   // ---- What was told ----
 
-  function show(picture: Picture | undefined): Child[] {
+  function show(picture: Picture | undefined, of: string): Child[] {
     const source = picture && look.pictures?.[picture.file];
     if (!source) return [];
     const image = make("img");
-    image.alt = picture.description ?? "";
+    image.alt = translated(`picture:${of}`) || (picture.description ?? "");
     // Until it is there it takes no room, and then pushes the rest down.
     image.onload = () => {
       if (image.isConnected && moves.length > 0) follow("instant");
@@ -98,16 +163,20 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
   }
 
   /** What a story says, with its values and styles. */
-  function said(tag: "p" | "span", className: string, text: string, values: Values = {}) {
-    const fill = (id: string) => (id === "player" ? name || playerName(story) : values[id]?.toString());
+  function said(tag: "p" | "span", className: string, key: string, text: string, values: Values = {}) {
+    const fill = (id: string) => (id === "player" ? name || usualName() : values[id]?.toString());
     const element = make(tag, className);
     element.dir = "auto";
-    for (const { text: words, bold, italic } of runs(text, fill)) {
+    speak(element, key, original);
+    for (const { text: words, bold, italic } of runs(translated(key) || text, fill)) {
       const styled = italic ? make("em", "", words) : words;
       element.append(bold ? make("strong", "", styled) : styled);
     }
     return element;
   }
+
+  /** What the reader is called until they say. */
+  const usualName = () => translated("playerName") || story.playerName || word("player");
 
   function block(scene: string, id: string) {
     return scenes.get(scene)?.blocks.find((b) => b.id === id);
@@ -120,22 +189,23 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
         const isChosen = before?.type === "roaming";
         return [
           make("hr"),
-          ...(isChosen ? [written("p", "picked", sceneName(event.scene))] : []),
-          ...show(look.scenes?.[event.scene]),
+          ...(isChosen ? [written("p", "picked", event.scene, sceneName(event.scene))] : []),
+          ...show(look.scenes?.[event.scene], event.scene),
         ];
       }
       case "line": {
         const line = block(event.scene, event.block);
         if (line?.type !== "dialogue") return [];
         const { speaker, emotion } = line;
-        const text = said("p", speaker === "narrator" ? "line" : "line spoken", line.text, event.values);
+        const text = said("p", speaker === "narrator" ? "line" : "line spoken", line.id, line.text, event.values);
         if (speaker === "narrator") return [text];
+        const npc = speaker !== "player" && npcs.find((n) => n.id === speaker.npc);
         const name =
-          speaker === "player"
-            ? own("span", "name", "You")
-            : written("span", "name", npcs.find((n) => n.id === speaker.npc)?.name || "Someone");
+          npc && npc.name
+            ? written("span", "name", npc.id, npc.name)
+            : own("span", "name", speaker === "player" ? "you" : "someone");
         const who = make("p", "who", name);
-        if (emotion) who.append(" ", written("span", "emotion", emotion));
+        if (emotion) who.append(" ", written("span", "emotion", `emotion:${emotion}`, emotion));
         return [who, text];
       }
       case "picked": {
@@ -143,8 +213,8 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
         if (choice?.type !== "choice") return [];
         const option = choice.options.find((o) => o.id === event.option);
         return [
-          ...(choice.prompt ? [said("p", "line", choice.prompt, event.values)] : []),
-          said("p", "picked", option?.text || "…", event.values),
+          ...(choice.prompt ? [said("p", "line", choice.id, choice.prompt, event.values)] : []),
+          said("p", "picked", event.option, option?.text || "…", event.values),
         ];
       }
       default:
@@ -167,9 +237,9 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
   function ask(at: Now): Child[] {
     switch (at.type) {
       case "line": {
-        const on = button({ type: "continue" }, "Continue");
+        const on = button({ type: "continue" }, word("continue"));
         on.className = "continue";
-        on.lang = "en";
+        speak(on, "page:continue", "en");
         return [on];
       }
       case "choice": {
@@ -177,34 +247,28 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
         if (choice?.type !== "choice") return [];
         const options = choice.options.filter((o) => at.options.includes(o.id));
         return [
-          ...(choice.prompt ? [said("p", "line", choice.prompt, at.values)] : []),
+          ...(choice.prompt ? [said("p", "line", choice.id, choice.prompt, at.values)] : []),
           ...options.map((o) =>
-            button({ type: "pick", option: o.id }, said("span", "", o.text || "…", at.values)),
+            button({ type: "pick", option: o.id }, said("span", "", o.id, o.text || "…", at.values)),
           ),
         ];
       }
       case "roaming":
         return [
-          own("p", "aside", "Where to next?"),
+          own("p", "aside", "where"),
           ...at.scenes.map((id) => {
-            const area = areas.find((a) => a.id === scenes.get(id)?.area)?.name;
+            const area = areas.find((a) => a.id === scenes.get(id)?.area);
             return button(
               { type: "enter", scene: id },
-              written("span", "", sceneName(id)),
-              ...(area ? [written("span", "area", area)] : []),
+              written("span", "", id, sceneName(id)),
+              ...(area?.name ? [written("span", "area", area.id, area.name)] : []),
             );
           }),
         ];
       case "ended":
-        return [own("h2", "end", "The end")];
+        return [own("h2", "end", "end")];
       default:
-        return [
-          own(
-            "p",
-            "aside",
-            "The story cannot go on from here. That is a gap in the story, and not something you did wrong. You can go back and try another way.",
-          ),
-        ];
+        return [own("p", "aside", "stuck")];
     }
   }
 
@@ -216,10 +280,10 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     input.autocomplete = "off";
     input.dir = "auto";
     input.value = name ?? "";
-    input.placeholder = playerName(story);
-    const label = own("label", "aside", "What is your name?");
+    input.placeholder = usualName();
+    const label = own("label", "aside", "name");
     label.htmlFor = "name";
-    const begin = own("button", "continue", "Begin");
+    const begin = own("button", "continue", "begin");
     const form = make("form", "", label, input, begin);
     form.onsubmit = (event) => {
       event.preventDefault();
@@ -273,11 +337,28 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     now.scrollIntoView({ block: "end", behavior });
   }
 
-  title.textContent = story.name;
-  cover.replaceChildren(...show(look.cover));
+  picker.replaceChildren(
+    ...languages.map((each) => {
+      const option = make("option", "", nameOf(each));
+      option.value = option.lang = each;
+      return option;
+    }),
+  );
+  picker.hidden = languages.length === 1;
+  picker.value = language;
+  picker.onchange = () => {
+    language = picked = picker.value;
+    // What was typed so far is not lost.
+    name = now.querySelector("input")?.value ?? name;
+    label();
+    go(moves, true);
+    keep();
+    picker.focus({ preventScroll: true });
+  };
+  label();
   back.onclick = () => go(moves.slice(0, -1));
   again.onclick = () => {
-    if (hasEnded || confirm("Go back to the beginning of the story?")) {
+    if (hasEnded || confirm(word("sure"))) {
       isNameless = usesName;
       go([]);
       scrollTo(0, 0);

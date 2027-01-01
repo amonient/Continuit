@@ -1,4 +1,4 @@
-# Story format, version 2
+# Story format, version 3
 
 A project is a folder of JSON files. The exact definition is
 [`model.rs`](../crates/continuit-core/src/model.rs), and
@@ -7,10 +7,11 @@ small project that uses all of it.
 
 ```
 my-story/
-  continuit.json        name, format version, start scene, last day, look of the web page
+  continuit.json        name, format version, language, start scene, last day, look of the web page
   layout.json           where scenes sit on the map
   scenes/scn_*.json     one file per scene
   world/*.json          chapters, quests, npcs, items, factions, stats, areas, flags
+  translations/*.json   one file per language
   pictures/*            what the web page shows
 ```
 
@@ -108,6 +109,36 @@ shows pictures.
 | `lettering` | `book`, `plain` or `typewriter` |
 | `cover` | A picture, as in a scene |
 
+## Translations
+
+`language` in `continuit.json` is what the story is written in, such as `es`. English when it is
+left out. Each translation is a file named after its language:
+
+```json
+{
+  "texts": {
+    "blk_7k2m9x4qwz": { "from": "Night falls.", "to": "La nuit tombe." },
+    "emotion:wary": { "from": "wary", "to": "méfiante" }
+  }
+}
+```
+
+`from` is what the author's text was at the time. When that is another by now, the app points the
+translation out. Texts without a translation show as they are. A language is written as `fr`,
+`pt-BR`, `zh-Hans` or `sr-Latn-RS`, with the same capitals, and the keys are:
+
+| Key | Translates |
+| --- | --- |
+| The ID of a block | The `text` of a line, or the `prompt` of a choice |
+| The ID of an option | Its `text` |
+| The ID of an NPC, area, item, stat, faction, quest, quest stage or open scene | Its `name` |
+| `name`, `playerName` | The same in `continuit.json` |
+| `emotion:` and an emotion | That emotion, wherever it is used |
+| `picture:` and a scene's ID, or `picture:cover` | The `description` of the picture |
+| `page:` and a word | What the web page says itself. [`words.ts`](../src/page/words.ts) lists them |
+
+Lines, questions and options can have [values and styles](#text) in them, and the rest cannot.
+
 ## Conditions
 
 - Groups: `all`, `any`, `atLeast` (with a `count`), `not`
@@ -140,7 +171,7 @@ job.
 
 ## Versions
 
-Version 2 added everything under [Text](#text) and
-[Pictures and the web page](#pictures-and-the-web-page). Continuit still opens version 1, and
-saves it as version 2 at the first change. A star or brace in an older story now means what it
-does here.
+Version 3 added [translations](#translations) and `language`. Version 2 added everything under
+[Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
+older versions, and saves them as version 3 at the first change. A star or brace in a story of
+version 1 now means what it does here.

@@ -1,19 +1,23 @@
-import type { Project, Scene } from "./story/model";
+import type { Project, Scene, Translation } from "./story/model";
 
-const packed = new WeakMap<Scene, string>();
+const packed = new WeakMap<Scene | Translation, string>();
 
 /**
- * Turns arguments with a whole project into JSON. A scene is a new object after
- * every change, so the text of the others can be kept. That leaves so little to
+ * Turns arguments with a whole project into JSON. A scene or translation is a new
+ * object after every change, so the text of the others can be kept. That leaves so little to
  * do in a big story that typing does not falter.
  */
-export function pack(args: object, { settings, world, scenes, layout }: Project): Uint8Array {
-  const all = Object.entries(scenes).map(([id, scene]) => {
-    let text = packed.get(scene);
-    if (!text) packed.set(scene, (text = JSON.stringify(scene)));
-    return `${JSON.stringify(id)}:${text}`;
-  });
-  const project = `${JSON.stringify({ settings, world, layout }).slice(0, -1)},"scenes":{${all.join()}}}`;
+export function pack(args: object, project: Project): Uint8Array {
+  const { settings, world, scenes, layout, translations } = project;
+  const all = (things: Record<string, Scene | Translation>) =>
+    Object.entries(things).map(([id, thing]) => {
+      let text = packed.get(thing);
+      if (!text) packed.set(thing, (text = JSON.stringify(thing)));
+      return `${JSON.stringify(id)}:${text}`;
+    });
+  const rest = JSON.stringify({ settings, world, layout }).slice(0, -1);
+  const last = translations ? `,"translations":{${all(translations).join()}}` : "";
+  const whole = `${rest},"scenes":{${all(scenes).join()}}${last}}`;
   const start = JSON.stringify({ ...args, project: null }).slice(0, -"null}".length);
-  return new TextEncoder().encode(`${start}${project}}`);
+  return new TextEncoder().encode(`${start}${whole}}`);
 }

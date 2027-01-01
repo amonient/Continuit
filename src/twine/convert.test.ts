@@ -478,10 +478,10 @@ describe("The project", () => {
       "SugarCube",
       ":: Start [dark]\n<<audio 'wind' play>>Hi.<<set $n += 1>>\n\n:: PassageHeader\nHP: $hp",
     );
+    expect(Object.values(project.scenes)[0]!.tags).toEqual([project.world.tags[0]!.id]);
+    expect(project.world.tags).toMatchObject([{ name: "dark" }]);
     expect(Object.values(project.scenes)[0]!.notes).toBe(
       [
-        "Tags in Twine: dark",
-        "",
         "To do by hand, from Twine:",
         "- Shown around every passage: PassageHeader: HP: $hp",
         "- Picture, sound or video: <<audio 'wind' play>>",

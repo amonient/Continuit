@@ -190,6 +190,10 @@ fn words_and_places_on_the_map_make_no_difference() {
     }
     let same = report::without_words(project.clone());
     assert_eq!(report::without_words(reworded), same);
+    let mut untagged = project.clone();
+    untagged.world.tags.clear();
+    untagged.scenes.values_mut().for_each(|s| s.tags.clear());
+    assert_eq!(report::without_words(untagged), same);
 
     let mut rewired = project;
     rewired.scenes.values_mut().next().unwrap().next = Next::Unset;

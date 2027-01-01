@@ -8,7 +8,7 @@
  */
 
 import { freeSpot } from "../story/arrange";
-import { newId } from "../story/create";
+import { addEntity, newId } from "../story/create";
 import { exits } from "../story/links";
 import type { Block, Condition, Destination, Effect, Project, Scene } from "../story/model";
 import { Chapbook, Snowman } from "./chapbook";
@@ -95,7 +95,7 @@ class Import {
     this.#story = story;
     this.#project = {
       settings: { format: 6, name },
-      world: { chapters: [], quests: [], npcs: [], items: [], factions: [], stats: [], areas: [], flags: [], rules: [], wordings: [] },
+      world: { chapters: [], quests: [], npcs: [], items: [], factions: [], stats: [], areas: [], flags: [], rules: [], wordings: [], tags: [] },
       scenes: {},
       layout: { scenes: {} },
     };
@@ -165,11 +165,15 @@ class Import {
       this.#project.scenes[id] = { name, blocks: [] };
       new SceneMaker(this.#context(name), id, name).make(this.#passages.get(name) ?? []);
       const shown = tags.filter((tag) => tag !== "nobr" && tag !== "bookmark");
-      if (shown.length > 0) this.#project.scenes[id].notes = `Tags in Twine: ${shown.join(", ")}`;
+      if (shown.length > 0) this.#project.scenes[id].tags = [...new Set(shown)].map((tag) => this.#tag(tag));
     }
     this.#place(scenes);
     this.#write();
     return { project: this.#project, left: this.#left, counted: this.#values.counted };
+  }
+
+  #tag(name: string): string {
+    return this.#project.world.tags.find((tag) => tag.name === name)?.id ?? addEntity(this.#project, "tags", name);
   }
 
   /** Whether what is set before the story has become where a value begins. */

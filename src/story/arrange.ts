@@ -1,14 +1,17 @@
 import { exits } from "./links";
-import type { Project, Scene } from "./model";
+import type { Project, Scene, StickyNote } from "./model";
 
 /** The size of a scene on the map. The map draws them to match. */
 export const cardWidth = 240;
 export const headHeight = 58;
 export const rowHeight = 26;
-const cardPadding = 6;
+export const cardPadding = 6;
+/** Room for the tags, under everything else. */
+export const tagsHeight = 24;
 
 export function cardHeight(scene: Scene): number {
-  return headHeight + exits(scene).length * rowHeight + cardPadding;
+  const tags = scene.tags?.length ? tagsHeight : 0;
+  return headHeight + exits(scene).length * rowHeight + tags + cardPadding;
 }
 
 const columnWidth = 340;
@@ -197,4 +200,24 @@ export function freeSpot(project: Project, near: string | Position | undefined):
     if (at.y < y + height + rowGap / 2 && below > y) y = below;
   }
   return { x: Math.round(x), y: Math.round(y) };
+}
+
+/** Moves each note as far as the scene that it was closest to, when all of them move. */
+export function carryNotes(project: Project, to: Map<string, Position>): StickyNote[] | undefined {
+  const { scenes, layout } = project;
+  const cards = Object.entries(layout.scenes).flatMap(([id, from]) => {
+    const [scene, next] = [scenes[id], to.get(id)];
+    return scene && next ? [{ from, next, height: cardHeight(scene) }] : [];
+  });
+  return layout.notes?.map((note) => {
+    const away = ({ from, height }: (typeof cards)[number]) =>
+      Math.hypot(
+        Math.max(from.x - note.x - note.width, note.x - from.x - cardWidth, 0),
+        Math.max(from.y - note.y - note.height, note.y - from.y - height, 0),
+      );
+    const closest = cards.reduce<(typeof cards)[number] | null>((a, b) => (a && away(a) <= away(b) ? a : b), null);
+    if (!closest) return note;
+    const { from, next } = closest;
+    return { ...note, x: Math.round(note.x + next.x - from.x), y: Math.round(note.y + next.y - from.y) };
+  });
 }

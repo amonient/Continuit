@@ -11,11 +11,25 @@ export interface Project {
   settings: Settings;
   world: World;
   scenes: Record<string, Scene>;
-  layout: { scenes: Record<string, { x: number; y: number }> };
+  layout: { scenes: Record<string, { x: number; y: number }>; notes?: StickyNote[] };
   /** By language, such as `fr` or `pt-BR`. */
   translations?: Record<string, Translation>;
   readerNotes?: ReaderNote[];
 }
+
+/** A note on the map, behind the scenes. */
+export interface StickyNote {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: Color;
+  text?: string;
+}
+
+/** What the author can tell things apart by. None of them looks like an alert. */
+export type Color = "purple" | "teal" | "pink" | "olive" | "brown" | "slate";
 
 /** What someone wrote while playing the web page. */
 export interface ReaderNote {
@@ -82,6 +96,7 @@ export interface World {
   flags: Flag[];
   rules: Rule[];
   wordings: Wording[];
+  tags: Tag[];
 }
 
 interface Named {
@@ -121,6 +136,11 @@ export interface Score extends Named {
 
 export interface Area extends Named {
   unlocked: boolean;
+}
+
+/** What the author sorts scenes by. Players never see it. */
+export interface Tag extends Named {
+  color: Color;
 }
 
 /** Words that depend on what happened, for texts to show by its ID in braces. */
@@ -167,6 +187,7 @@ export interface Scene {
   notes?: string;
   chapter?: string;
   quest?: string;
+  tags?: string[];
   area?: string;
   open?: Availability;
   repeatable?: boolean;

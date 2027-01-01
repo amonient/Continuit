@@ -132,6 +132,7 @@ the links and simple values do.
 | Passage shown inside others | A copy in each of them. To have it once, make it a scene and use [visits](#play-a-scene-from-several-places) |
 | `random`, `either` and the like | A **Chance** block, with a flag or stat for what came up when something depends on it |
 | Passage without a way on | Ending |
+| Tag | Tag |
 
 After the import, Continuit lists what did not carry over, such as pictures, scripts and
 questions the player types an answer to. The list is also in the notes of each scene, so you can
@@ -288,9 +289,23 @@ Translations stay as they are. The lines that changed are marked there, for you 
 - Double-click empty ground to add a scene.
 - Choose an NPC, item, flag or anything else on the left to point out every scene
   that uses it, and how.
+- **Add note** puts a sticky note on the map. Drag it by its top, make it bigger from its corner,
+  and click it to change its colour or delete it. Notes stay behind the scenes, so a big one can go
+  around a group of them. **Tidy** moves each note along with the scene it is closest to.
 - Ctrl+F searches names and script. Enter goes to the next scene found.
 - Far out, the story is drawn as one picture. Point at a scene for its name, click
   to open it, or double-click to zoom in on it.
+
+### Tags
+
+Tags sort scenes in any way you like, such as "draft", "needs art" or "Mara's story".
+
+- Under **Details** of a scene, type a name in **Add a tag** to make one, or pick one you have. A scene
+  can have several. They show in their colours along the bottom of the scene, even from far away.
+- Choose a tag on the left, under **Tags**, to point out every scene that has it. There you can
+  also change its name and colour.
+
+Tags and sticky notes are only for you. They are not in exported stories or on web pages.
 
 ## Quest lanes
 

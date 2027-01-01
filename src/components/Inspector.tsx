@@ -5,7 +5,7 @@ import { editor, useEditor, useProject, type Selection } from "../editor/editor"
 import { NotesHere, NotesSection, ReaderNotes } from "../readers/ReaderNotes";
 import { playFrom } from "../simulator/simulator";
 import { addScene, kindNames, newId, type WorldKind } from "../story/create";
-import type { Area, Flag, Item, Npc, Presence, Project, Quest, Rule, Scene, Score, Wording } from "../story/model";
+import type { Area, Flag, Item, Npc, Presence, Project, Quest, Rule, Scene, Score, Tag, Wording } from "../story/model";
 import { duplicateScene } from "../story/copy";
 import { reachesEnd } from "../story/links";
 import { byName, findUses } from "../story/uses";
@@ -34,6 +34,7 @@ import { EntityPicker, NextPicker } from "./references";
 import { ReplacePanel } from "./Replace";
 import { Versions, VersionsSection } from "../versions/Versions";
 import { RuleFields } from "../rules/RuleEditor";
+import { ColorField, TagsField } from "../tags/Tags";
 import { WordingFields } from "../wordings/WordingEditor";
 import { WritingTools } from "./Writing";
 
@@ -253,6 +254,7 @@ function SceneEditor({ id }: { id: string }) {
             />
           </Titled>
         </div>
+        <TagsField value={scene.tags ?? []} onChange={(tags) => change({ ...scene, tags })} />
         <Titled title="Area">
           <EntityPicker
             kind="areas"
@@ -473,6 +475,8 @@ function Specifics({ kind, entity, onChange }: SpecificsProps): ReactNode {
       return <RuleFields rule={entity as Rule} onChange={onChange} />;
     case "wordings":
       return <WordingFields wording={entity as Wording} onChange={onChange} />;
+    case "tags":
+      return <ColorField value={(entity as Tag).color} onChange={(color) => onChange({ ...entity, color } as Tag)} />;
   }
 }
 
@@ -606,10 +610,15 @@ function DeleteButton({ kind, id, name }: { kind: WorldKind | "scenes"; id: stri
       } else {
         const world = p.world as Record<WorldKind, { id: string }[]>;
         world[kind] = world[kind].filter((e) => e.id !== id);
-        // Chapters only sort scenes, so nothing in the story depends on them.
+        // Chapters and tags only sort scenes, so nothing in the story depends on them.
         if (kind === "chapters") {
           for (const scene of Object.values(p.scenes)) {
             if (scene.chapter === id) delete scene.chapter;
+          }
+        }
+        if (kind === "tags") {
+          for (const scene of Object.values(p.scenes)) {
+            if (scene.tags?.includes(id)) scene.tags = scene.tags.filter((tag) => tag !== id);
           }
         }
       }
@@ -623,7 +632,7 @@ function DeleteButton({ kind, id, name }: { kind: WorldKind | "scenes"; id: stri
         icon="delete"
         label={`Delete ${noun}`}
         onClick={() => {
-          if (kind === "chapters" || findUses(editor.state.project!, id).length === 0) remove();
+          if (kind === "chapters" || kind === "tags" || findUses(editor.state.project!, id).length === 0) remove();
           else setAsking(true);
         }}
       />

@@ -25,6 +25,7 @@
   too many routes to try them all, it says so.
 - **Rules of your own**: say what must never happen, or must always stay possible, and every route
   is tried to see whether it holds.
+- **A map to think on**: see the whole story, sort scenes with coloured tags, and leave sticky notes.
 - **A simulator** to play any scene in any situation.
 - **Story in numbers**: how long it takes to play, how many players reach each ending, and which
   scenes hardly anyone sees.

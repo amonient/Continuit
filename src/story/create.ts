@@ -1,5 +1,5 @@
 import { freeSpot, type Position } from "./arrange";
-import type { Block, Condition, Effect, Project, Scene, World } from "./model";
+import type { Block, Color, Condition, Effect, Project, Scene, World } from "./model";
 
 /** ID prefixes, as listed in docs/story-format.md. */
 const prefixes = {
@@ -15,6 +15,8 @@ const prefixes = {
   rules: "rul",
   wordings: "wrd",
   cases: "cas",
+  tags: "tag",
+  stickyNotes: "stk",
   stages: "stg",
   blocks: "blk",
   options: "opt",
@@ -58,6 +60,7 @@ export const kindNames: Record<WorldKind | "scenes", string> = {
   flags: "flag",
   rules: "rule",
   wordings: "wording",
+  tags: "tag",
 };
 
 /** What an ID is for, from how it starts. */
@@ -66,7 +69,9 @@ export function kindOf(id: string): WorldKind | "scenes" | null {
   return kinds.find((kind) => id.startsWith(`${prefixes[kind]}_`)) ?? null;
 }
 
-const defaults: { [K in WorldKind]: () => Omit<World[K][number], "id" | "name"> } = {
+export const colors: Color[] = ["purple", "teal", "pink", "olive", "brown", "slate"];
+
+const defaults: { [K in WorldKind]: (world: World) => Omit<World[K][number], "id" | "name"> } = {
   chapters: () => ({}),
   quests: () => ({}),
   npcs: () => ({}),
@@ -77,13 +82,20 @@ const defaults: { [K in WorldKind]: () => Omit<World[K][number], "id" | "name"> 
   flags: () => ({}),
   rules: () => ({ must: "never", when: newCondition("flag") }),
   wordings: () => ({ cases: [newCase()] }),
+  tags: ({ tags }) => ({ color: leastUsed(tags.map((tag) => tag.color)) }),
 };
+
+/** So that the first few can all be told apart. */
+export function leastUsed(used: Color[]): Color {
+  const times = (color: Color) => used.filter((each) => each === color).length;
+  return colors.toSorted((a, b) => times(a) - times(b))[0]!;
+}
 
 /** Adds something to the world and returns its ID. */
 export function addEntity(project: Project, kind: WorldKind, name: string): string {
   const id = newId(kind);
   const list = project.world[kind] as { id: string; name: string }[];
-  list.push({ id, name, ...defaults[kind]() });
+  list.push({ id, name, ...defaults[kind](project.world) });
   return id;
 }
 

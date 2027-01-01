@@ -54,6 +54,7 @@ fn a_bundle_holds_the_whole_story_and_nothing_private() {
         project.settings.page = PageLook::default();
         for scene in project.scenes.values_mut() {
             scene.notes.clear();
+            scene.tags.clear();
             scene.picture = None;
             scene.music = None;
             for block in &mut scene.blocks {
@@ -509,13 +510,15 @@ fn only_stories_with_wordings_need_the_newest_player() {
 }
 
 #[test]
-fn the_authors_rules_stay_behind() {
+fn the_authors_rules_and_tags_stay_behind() {
     let (_, project) = projects()
         .into_iter()
         .find(|(name, _)| name == "every-feature")
         .unwrap();
-    assert!(!project.world.rules.is_empty());
+    assert!(!project.world.rules.is_empty() && !project.world.tags.is_empty());
     let text = bundle::render(&project);
-    assert!(!text.contains("rules") && !text.contains("rul_"));
+    for private in ["rules", "rul_", "tags", "tag_", "stk_"] {
+        assert!(!text.contains(private), "{private}");
+    }
     assert_eq!(bundle::read(text.as_bytes()).unwrap().world.rules, []);
 }

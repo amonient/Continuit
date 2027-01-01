@@ -363,6 +363,11 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
   await make("Global flags", "flag", world.flags);
   await make("Rules", "rule", world.rules);
   await make("Wordings", "wording", world.wordings);
+  await make("Tags", "tag", world.tags);
+  for (const { name, color } of world.tags) {
+    await go("tags", name);
+    await click(inspector().getByRole("radio", { name: new RegExp(color, "i") }));
+  }
 
   // A new project comes with one scene, which serves as the start.
   const start = scenes[settings.start!]!;
@@ -422,6 +427,7 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     // New scenes join the chapter of the one before.
     await pick(inspector(), "chapter", scene.chapter ? nameOf(scene.chapter) : "None");
     await pick(inspector(), "quest", scene.quest ? nameOf(scene.quest) : "None");
+    for (const tag of scene.tags ?? []) await pick(inspector(), "Add a tag", nameOf(tag));
     if (scene.area) await pick(inspector(), "area", nameOf(scene.area));
     if (scene.presence) await type(inspector().getByLabelText("How NPCs take part"), scene.presence);
     if (scene.open) {

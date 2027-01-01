@@ -8,10 +8,10 @@ small project that uses all of it.
 ```
 my-story/
   continuit.json        name, format version, language, start scene, last day, look of the web page
-  layout.json           where scenes sit on the map
+  layout.json           where scenes sit on the map, and the sticky notes between them
   scenes/scn_*.json     one file per scene
   world/*.json          chapters, quests, npcs, items, factions, stats, areas, flags, rules,
-                        wordings
+                        wordings, tags
   translations/*.json   one file per language
   reader-notes.json     what readers of the web page said
   pictures/*            what the web page shows
@@ -38,6 +38,7 @@ one file. IDs are permanent and unique across the project.
 | `stg_` | quest stage | `out_` | outcome of chance |
 | `not_` | note from a reader | `rul_` | rule |
 | `wrd_` | wording | `cas_` | case of a wording |
+| `tag_` | tag | `stk_` | sticky note |
 
 After the prefix come lowercase letters, digits, `_` or `-`. A scene's ID is its
 file name. To duplicate a scene by hand, give the copy new block, option,
@@ -212,6 +213,17 @@ Words that depend on what happened, for any [text](#text) to show. They change n
   all of them too, and one that begins in the wording has to end there.
 - A wording in another wording is shown as it is written, and is worth a look to the checks.
 
+## Tags and sticky notes
+
+These are for the author. They change nothing in play, and are left out of a
+[story bundle](story-bundle.md).
+
+- A scene's `tags` is a list of IDs from `world/tags.json`, where each has a `name` and a `color`. An
+  ID that is not there is ignored.
+- The sticky notes on the map are the `notes` in `layout.json`. Each has an `id`, `x`, `y`, `width`,
+  `height`, `color` and `text`.
+- A `color` is `purple`, `teal`, `pink`, `olive`, `brown` or `slate`.
+
 ## Rules
 
 What the author wants to be true of the story, whichever way it goes. Rules change nothing in play, and
@@ -254,7 +266,7 @@ the version, then one with the whole project. Any of them can be deleted, and Gi
 
 ## Versions
 
-Version 6 added [rules](#rules) and [wordings](#wordings). Version 5 added [notes from readers](#notes-from-readers), and
+Version 6 added [rules](#rules), [wordings](#wordings), and [tags and sticky notes](#tags-and-sticky-notes). Version 5 added [notes from readers](#notes-from-readers), and
 [`music` and `sound`](#pictures-and-the-web-page). Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
 older versions, and saves them as version 6 at the first change. A star or brace in a story of

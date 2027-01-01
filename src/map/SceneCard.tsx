@@ -4,10 +4,11 @@ import { AlertIcon } from "../alerts/AlertIcon";
 import { isAbout, worst } from "../alerts/alerts";
 import type { Alert, Severity } from "../alerts/model";
 import { useProject } from "../editor/editor";
-import { headHeight, rowHeight } from "../story/arrange";
+import { cardPadding, headHeight, rowHeight, tagsHeight } from "../story/arrange";
 import { describe } from "../story/describe";
 import { exits, type Exit } from "../story/links";
 import { inShort } from "../story/text";
+import { TagChip } from "../tags/Tags";
 import type { SceneNode } from "./graph";
 
 /** A scene on the map, with a port for each way out of it. */
@@ -15,6 +16,7 @@ export const SceneCard = memo(function SceneCard({ data, selected }: NodeProps<S
   const { scene, isStart, note, alerts, isUnproven, isPlaying } = data;
   const mark = worst(alerts);
   const area = useProject((p) => p.world.areas.find((a) => a.id === scene.area)?.name);
+  const tags = useProject((p) => p.world.tags);
   const color = scene.quest ? "bg-quest" : "bg-story";
   const about = [isStart && "Start", scene.open && "Open to walk in", area].filter(Boolean);
   return (
@@ -62,6 +64,17 @@ export const SceneCard = memo(function SceneCard({ data, selected }: NodeProps<S
           mark={worst(alerts?.filter((alert) => isAbout(alert, exit.id)))}
         />
       ))}
+      {scene.tags && scene.tags.length > 0 && (
+        <div
+          className="absolute inset-x-3 flex gap-1 overflow-hidden group-data-far/map:inset-x-1"
+          style={{ bottom: cardPadding, height: tagsHeight - 4 }}
+        >
+          {scene.tags.map((id) => {
+            const tag = tags.find((each) => each.id === id);
+            return tag && <TagChip key={id} tag={tag} />;
+          })}
+        </div>
+      )}
     </div>
   );
 });

@@ -99,6 +99,23 @@ fn moving_a_scene_on_the_map_changes_only_the_layout() {
 }
 
 #[test]
+fn notes_on_the_map_need_no_scenes() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::new("Test");
+    project.layout.notes = vec![StickyNote {
+        id: "stk_a".parse().unwrap(),
+        x: -5,
+        y: 9,
+        width: 240,
+        height: 140,
+        color: Color::Teal,
+        text: String::new(),
+    }];
+    Store::create(dir.path()).save(&project).unwrap();
+    assert_eq!(Store::open(dir.path()).unwrap().1.layout, project.layout);
+}
+
+#[test]
 fn renaming_things_changes_only_their_own_file() {
     let changed = files_changed_by(|project| {
         let vault = "scn_vault".parse().unwrap();

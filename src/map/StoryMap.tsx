@@ -25,8 +25,8 @@ import { AlertIcon } from "../alerts/AlertIcon";
 import { hideWay, keyOf, useAlerts } from "../alerts/alerts";
 import { Icon } from "../components/fields";
 import { editor, useEditor } from "../editor/editor";
-import { arrange, cardHeight, cardWidth, type Position } from "../story/arrange";
-import { addScene, setQuest } from "../story/create";
+import { arrange, cardHeight, cardWidth, carryNotes, type Position } from "../story/arrange";
+import { addScene, leastUsed, newId, setQuest } from "../story/create";
 import { setExit } from "../story/links";
 import { sceneNow, useSimulator } from "../simulator/simulator";
 import type { ViewId } from "../components/MapPane";
@@ -37,16 +37,17 @@ import { drawParts, drawTies, withEndings, type PartNode } from "../lanes/graph"
 import { LaneNames, laneNamesWidth } from "../lanes/LaneNames";
 import { PartCard } from "../lanes/PartCard";
 import { useLanes } from "../lanes/useLanes";
-import type { Project } from "../story/model";
+import type { Project, StickyNote } from "../story/model";
 import { scenesUsing, searchScenes } from "../story/usage";
 import { FindBar } from "./FindBar";
 import { drawLinks, drawScenes, type LinkEdge, type SceneNode } from "./graph";
 import { LinkLine } from "./LinkLine";
 import { Overview, sceneAt } from "./Overview";
 import { SceneCard } from "./SceneCard";
+import { drawNotes, StickyCard, type NoteNode } from "./StickyCard";
 import { drawWalks, glowOf } from "./way";
 
-const nodeTypes = { scene: SceneCard, part: PartCard };
+const nodeTypes = { scene: SceneCard, part: PartCard, note: StickyCard };
 const edgeTypes = { link: LinkLine };
 
 /** Further out than this, scenes only show their names. */
@@ -57,8 +58,11 @@ const overviewZoom = 0.2;
 const readableZoom = 0.3;
 const minZoom = 0.03;
 
-const noNodes: (SceneNode | PartNode)[] = [];
+const noNodes: MapNode[] = [];
+const noNotes: StickyNote[] = [];
 const noEdges: LinkEdge[] = [];
+
+type MapNode = SceneNode | PartNode | NoteNode;
 
 /** Where a view was left, to come back to. */
 export interface Left {
@@ -144,6 +148,14 @@ function Map({ view, effects, left, children }: Props) {
     );
   }, [selectedId]);
 
+  // The lanes put scenes elsewhere, so what is written between them means nothing there.
+  const written = lanes ? noNotes : (project.layout.notes ?? noNotes);
+  const [notes, setNotes] = useState(() => drawNotes(written, []));
+  useEffect(() => setNotes((last) => drawNotes(written, last)), [written]);
+  useEffect(() => {
+    if (selectedId) setNotes((last) => last.map((note) => (note.selected ? { ...note, selected: false } : note)));
+  }, [selectedId]);
+
   const [selectedLink, setSelectedLink] = useState<string | null>(null);
   const [drawn, setDrawn] = useState(() => new globalThis.Map<string, LinkEdge>());
   useEffect(
@@ -151,7 +163,7 @@ function Map({ view, effects, left, children }: Props) {
     [project.scenes, lit, checked, selectedLink],
   );
   const parts = useMemo(() => lanes && drawParts(lanes, lit, litQuest), [lanes, lit, litQuest]);
-  const cards = useMemo(() => (parts ? [...parts, ...nodes] : nodes), [parts, nodes]);
+  const cards = useMemo<MapNode[]>(() => [...(parts ?? []), ...notes, ...nodes], [parts, notes, nodes]);
   const ties = useMemo(
     () => (lanes ? drawTies(lanes, project, lit, litQuest) : []),
     [lanes, project, lit, litQuest],
@@ -165,7 +177,7 @@ function Map({ view, effects, left, children }: Props) {
     return [...links.filter((l) => !isLit(l)), ...links.filter(isLit), ...walks];
   }, [drawn, ties, glow, project.scenes]);
 
-  const flow = useReactFlow<SceneNode | PartNode, LinkEdge>();
+  const flow = useReactFlow<MapNode, LinkEdge>();
   const frame = useRef<HTMLDivElement>(null);
   const [detail, setDetail] = useState<"full" | "names" | "none">(() =>
     detailAt(left.current[view]?.at.zoom ?? 1),
@@ -178,7 +190,7 @@ function Map({ view, effects, left, children }: Props) {
    * Where to look from to see some scenes. The library can only do this for
    * scenes it has drawn, which leaves out those off the screen.
    */
-  function viewOf(ids: string[], min: number, max: number): Viewport {
+  function viewOf(ids: string[], min: number, max: number, notes = noNotes): Viewport {
     const { scenes } = project;
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const id of ids) {
@@ -188,6 +200,12 @@ function Map({ view, effects, left, children }: Props) {
       top = Math.min(top, place.y);
       right = Math.max(right, place.x + cardWidth);
       bottom = Math.max(bottom, place.y + cardHeight(scenes[id]));
+    }
+    for (const { x, y, width, height } of notes) {
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x + width);
+      bottom = Math.max(bottom, y + height);
     }
     return viewOfArea(left, top, right, bottom, min, max);
   }
@@ -212,7 +230,7 @@ function Map({ view, effects, left, children }: Props) {
 
   /** The whole story, with the lanes that nothing is in yet. */
   function viewOfAll(max: number): Viewport {
-    if (!lanes) return viewOf(Object.keys(places), minZoom, max);
+    if (!lanes) return viewOf(Object.keys(places), minZoom, max, written);
     const { top, height } = lanes.lanes.at(-1)!;
     return viewOfArea(0, 0, lanes.width, top + height, minZoom, max);
   }
@@ -303,9 +321,22 @@ function Map({ view, effects, left, children }: Props) {
 
   function onNodesChange(changes: NodeChangeset<SceneNode>) {
     setNodes((last) => changes.applyTo(last));
+    setNotes((last) => (changes as unknown as NodeChangeset<NoteNode>).applyTo(last));
 
+    const isNote = (id: string) => written.some((note) => note.id === id);
     const chosen = changes.getByType("select").filter((change) => change.selected);
-    if (chosen.length === 1) editor.select({ kind: "scenes", id: chosen[0]!.id });
+    if (chosen.length === 1) {
+      const { id } = chosen[0]!;
+      // Everything there is to a note is on the map.
+      if (!isNote(id)) editor.select({ kind: "scenes", id });
+      else if (selectedId) editor.select(null);
+    }
+    const gone = new Set(changes.getByType("remove").map(({ id }) => id));
+    if (gone.size > 0) {
+      editor.edit((p) => {
+        p.layout.notes = p.layout.notes?.filter(({ id }) => !gone.has(id));
+      });
+    }
 
     const moves = changes
       .getByType("position")
@@ -323,7 +354,7 @@ function Map({ view, effects, left, children }: Props) {
       editor.edit(
         (p) => {
           for (const { id, to } of moves) {
-            const place = p.layout.scenes[id];
+            const place = p.layout.scenes[id] ?? p.layout.notes?.find((note) => note.id === id);
             if (!place) continue;
             place.x = Math.round(to.x);
             place.y = Math.round(to.y);
@@ -420,9 +451,28 @@ function Map({ view, effects, left, children }: Props) {
     else create({ x: x - cardWidth / 2, y: y - 29 }, {});
   }
 
+  /** Puts a note in the middle of what is on the screen, ready to be written. */
+  function addNote() {
+    const { left, top, width, height } = frame.current!.getBoundingClientRect();
+    const middle = flow.screenToFlowPosition({ x: left + width / 2, y: top + height / 2 });
+    const size = { width: 240, height: 140 };
+    const at = { x: Math.round(middle.x - size.width / 2), y: Math.round(middle.y - size.height / 2) };
+    // Not exactly on top of another.
+    while (written.some(({ x, y }) => x === at.x && y === at.y)) Object.assign(at, { x: at.x + 24, y: at.y + 24 });
+    const note: StickyNote = { id: newId("stickyNotes"), ...at, ...size, color: written.at(-1)?.color ?? leastUsed([]) };
+    editor.edit((p) => {
+      (p.layout.notes ??= []).push(note);
+    });
+    editor.select(null);
+    editor.startNaming(note.id);
+    if (detail !== "full") void flow.setViewport(viewOf([], 0.8, 0.8, [note]), { duration: glide() });
+  }
+
   function tidy() {
     editor.edit((p) => {
-      p.layout.scenes = Object.fromEntries(arrange(editor.state.project!));
+      const next = arrange(editor.state.project!);
+      if (p.layout.notes) p.layout.notes = carryNotes(editor.state.project!, next);
+      p.layout.scenes = Object.fromEntries(next);
     });
     showStart();
   }
@@ -519,6 +569,7 @@ function Map({ view, effects, left, children }: Props) {
           <Overview
             project={project}
             places={places}
+            notes={written}
             lit={lit}
             checked={checked}
             selected={selectedId}
@@ -551,7 +602,7 @@ function Map({ view, effects, left, children }: Props) {
           <Legend isLanes={lanes !== null} />
         </Panel>
         <Panel position="bottom-right">
-          <Controls onFit={fit} onTidy={lanes ? null : tidy} />
+          <Controls onFit={fit} onTidy={lanes ? null : tidy} onAddNote={lanes ? null : addNote} />
         </Panel>
       </ReactFlow>
     </div>
@@ -658,7 +709,13 @@ function Key({ className, children }: { className: string; children: ReactNode }
   );
 }
 
-function Controls({ onFit, onTidy }: { onFit: () => void; onTidy: (() => void) | null }) {
+interface ControlsProps {
+  onFit: () => void;
+  onTidy: (() => void) | null;
+  onAddNote: (() => void) | null;
+}
+
+function Controls({ onFit, onTidy, onAddNote }: ControlsProps) {
   const flow = useReactFlow();
   const { zoom } = useViewport();
   const button = "grid h-8 place-items-center px-2 font-medium hover:bg-field";
@@ -683,6 +740,11 @@ function Controls({ onFit, onTidy }: { onFit: () => void; onTidy: (() => void) |
       {onTidy && (
         <button type="button" className={button} title="Arrange every scene from left to right" onClick={onTidy}>
           Tidy
+        </button>
+      )}
+      {onAddNote && (
+        <button type="button" className={button} title="Write a note on the map, which only you see" onClick={onAddNote}>
+          Add note
         </button>
       )}
     </div>

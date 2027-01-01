@@ -597,7 +597,9 @@ pub fn without_words(mut project: Project) -> Project {
             | Block::Visit { .. } => {}
         }
     }
+    world.tags.clear();
     for scene in project.scenes.values_mut() {
+        scene.tags.clear();
         scene.picture = None;
         scene.music = None;
     }

@@ -29,6 +29,16 @@
   --color-broken-tint: #fdeff0;
 }
 
+/* What the author sorts by. All can have white text on them. */
+@theme static {
+  --color-tag-purple: #7446b8;
+  --color-tag-teal: #0d7680;
+  --color-tag-pink: #b5367f;
+  --color-tag-olive: #66731f;
+  --color-tag-brown: #7b5540;
+  --color-tag-slate: #556070;
+}
+
 @layer base {
   html,
   body,

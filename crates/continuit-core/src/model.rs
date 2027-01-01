@@ -176,13 +176,41 @@ pub struct Picture {
     pub description: String,
 }
 
-/// Where scenes sit on the map. Kept apart from the scenes themselves so that
+/// Where scenes sit on the map, and what is written between them. Kept apart from the scenes themselves so that
 /// tidying the map never shows up as a change to the story.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Layout {
     #[serde(default)]
     pub scenes: BTreeMap<SceneId, Position>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: Vec<StickyNote>,
+}
+
+/// A note on the map, behind the scenes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StickyNote {
+    pub id: StickyNoteId,
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub color: Color,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub text: String,
+}
+
+/// What the author can tell things apart by. None of them looks like an alert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Color {
+    Purple,
+    Teal,
+    Pink,
+    Olive,
+    Brown,
+    Slate,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -206,6 +234,7 @@ pub struct World {
     pub flags: Vec<Flag>,
     pub rules: Vec<Rule>,
     pub wordings: Vec<Wording>,
+    pub tags: Vec<Tag>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -322,6 +351,18 @@ pub struct Flag {
     pub start: bool,
 }
 
+/// What the author sorts scenes by, such as "needs art". The story does not
+/// depend on it, and players never see it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Tag {
+    pub id: TagId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    pub color: Color,
+}
+
 /// Words that depend on what happened, for texts to show by its ID in braces.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -419,6 +460,8 @@ pub struct Scene {
     pub chapter: Option<ChapterId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<QuestId>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub tags: Vec<TagId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub area: Option<AreaId>,
     /// Lets the player walk into this scene while it is available. `None`
@@ -461,6 +504,7 @@ impl Scene {
             notes: String::new(),
             chapter: None,
             quest: None,
+            tags: Vec::new(),
             area: None,
             open: None,
             repeatable: false,

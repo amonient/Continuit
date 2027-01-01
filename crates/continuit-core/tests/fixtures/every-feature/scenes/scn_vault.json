@@ -1,6 +1,10 @@
 {
   "name": "The vault",
   "quest": "qst_bell",
+  "tags": [
+    "tag_draft",
+    "tag_art"
+  ],
   "area": "are_vault",
   "open": {
     "when": {

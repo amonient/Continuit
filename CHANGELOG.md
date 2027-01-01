@@ -7,6 +7,9 @@
   to where a rule is broken
 - Words that depend on what happened: select a few words in a line, press **Vary**, and say what they
   are instead and when. Use the same words in as many lines as you like
+- Coloured tags for scenes, such as "draft" or "needs art". They show on the map, and choosing one
+  points out its scenes. Tags from Twine come along when you import a story
+- Sticky notes on the map, for plans and reminders
 
 Projects are saved in a newer format, which 1.4.0 cannot open. A game needs the new player for
 Unity or Godot before it can play a story with words that change. Other stories are exported as before.

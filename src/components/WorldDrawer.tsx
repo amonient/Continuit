@@ -4,6 +4,7 @@ import { useAlerts, worst } from "../alerts/alerts";
 import { editor, useEditor, useProject, type Selection } from "../editor/editor";
 import { addEntity, addScene, kindNames, type WorldKind } from "../story/create";
 import { byName } from "../story/uses";
+import { shade } from "../tags/Tags";
 import { AddButton, Icon } from "./fields";
 
 type Kind = WorldKind | "scenes";
@@ -34,6 +35,7 @@ const plainSections: [WorldKind, string][] = [
   ["flags", "Global flags"],
   ["wordings", "Wordings"],
   ["rules", "Rules"],
+  ["tags", "Tags"],
 ];
 
 /** Lists everything in the project. Choosing something opens it for editing. */
@@ -214,6 +216,7 @@ const RowButton = memo(function RowButton(props: Row & { selected: boolean }) {
   const { kind, id, name, indented, selected } = props;
   const isGroup = kind === "chapters" || kind === "quests";
   const mark = useAlerts((s) => worst(s.byId.get(id)));
+  const color = useProject((p) => (kind === "tags" ? p.world.tags.find((tag) => tag.id === id)?.color : undefined));
   return (
     <button
       type="button"
@@ -223,6 +226,7 @@ const RowButton = memo(function RowButton(props: Row & { selected: boolean }) {
       onClick={() => editor.select({ kind, id })}
       className={`flex h-8 w-full items-center gap-1.5 pr-4 text-left -outline-offset-2 hover:bg-field aria-[current=true]:bg-navy aria-[current=true]:text-white ${indented ? "pl-12" : "pl-8"} ${isGroup ? "font-medium" : ""}`}
     >
+      {color && <span className="size-3 shrink-0 rounded-[3px] ring-1 ring-white" style={{ background: shade(color) }} />}
       <span className="min-w-0 flex-1 truncate">{name || "Untitled"}</span>
       {mark && (
         <span className={selected ? "rounded-full bg-white p-0.5" : ""}>

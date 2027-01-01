@@ -18,7 +18,7 @@ export interface Comparison {
   gone: string[];
   changed: string[];
   added: string[];
-  others: ("settings" | "translations" | keyof World)[];
+  others: ("settings" | "translations" | "stickyNotes" | keyof World)[];
 }
 
 /** Makes the story what it was. What readers said since then stays. */

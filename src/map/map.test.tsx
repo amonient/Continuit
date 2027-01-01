@@ -5,6 +5,7 @@ import { editor } from "../editor/editor";
 import { save } from "../editor/session";
 import { blank, desktop, show } from "../test/desktop";
 import { readProject, samples } from "../test/samples";
+import { arrange, carryNotes } from "../story/arrange";
 import { sceneAt } from "./Overview";
 
 const sample = readProject(samples.linear);
@@ -93,6 +94,34 @@ describe("Story map", () => {
     expect(editor.state.project!.layout).not.toEqual(before.layout);
     act(() => editor.undo());
     expect(editor.state.project).toBe(before);
+  });
+
+  it("has notes to write, recolour and delete", async () => {
+    show(linear);
+    await userEvent.click(map().getByRole("button", { name: "Add note" }));
+    const notes = () => editor.state.project!.layout.notes!;
+    expect(document.activeElement).toBe(map().getByLabelText("Note"));
+    await userEvent.type(map().getByLabelText("Note"), "Act one");
+    expect(notes()).toMatchObject([{ text: "Act one", width: 240, color: "purple" }]);
+    // A note is about no scene.
+    expect(editor.state.selection).toBeNull();
+    await userEvent.click(map().getByRole("radio", { name: "Teal" }));
+    expect(notes()[0]!.color).toBe("teal");
+    await userEvent.click(map().getByRole("button", { name: "Delete note" }));
+    expect(notes()).toEqual([]);
+    act(() => editor.undo());
+    expect(map().getByLabelText<HTMLTextAreaElement>("Note").value).toBe("Act one");
+  });
+
+  it("tidies notes along with the scenes they are about", () => {
+    const { x, y } = linear.layout.scenes["scn_dawn"]!;
+    const note = { id: "stk_a", x: x + 10, y: y - 150, width: 200, height: 100, color: "teal" } as const;
+    const project = { ...linear, layout: { ...linear.layout, notes: [note] } };
+    const to = arrange(project);
+    const at = to.get("scn_dawn")!;
+    expect(carryNotes(project, to)).toEqual([{ ...note, x: at.x + 10, y: at.y - 150 }]);
+    expect(carryNotes({ ...project, scenes: {} }, new Map())).toEqual([note]);
+    expect(carryNotes(linear, to)).toBeUndefined();
   });
 
   it("knows which scene is under the mouse from far away", () => {

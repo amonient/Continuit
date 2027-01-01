@@ -1,0 +1,13 @@
+[
+  {
+    "id": "tag_art",
+    "name": "Needs art",
+    "notes": "Ask Jo.",
+    "color": "pink"
+  },
+  {
+    "id": "tag_draft",
+    "name": "Draft",
+    "color": "teal"
+  }
+]

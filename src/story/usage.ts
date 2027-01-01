@@ -2,7 +2,7 @@ import type { Project, Scene } from "./model";
 import { valuesIn } from "./text";
 
 /** What a scene does with something it refers to. */
-export type Role = "checks" | "changes" | "shows" | "speaks" | "set here" | "part of it" | "leads to it";
+export type Role = "checks" | "changes" | "shows" | "speaks" | "set here" | "tagged" | "part of it" | "leads to it";
 
 const known = new WeakMap<Scene, ReadonlyMap<string, ReadonlySet<Role>>>();
 
@@ -30,6 +30,7 @@ const meanings: Record<string, Role> = {
   area: "set here",
   chapter: "part of it",
   quest: "part of it",
+  tags: "tagged",
 };
 
 /** Fields that hold the author's words, which could happen to look like an ID. */

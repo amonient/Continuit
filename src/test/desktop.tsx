@@ -63,7 +63,7 @@ export const blank: Project = {
     stats: [],
     areas: [],
     flags: [],
-    rules: [], wordings: [],
+    rules: [], wordings: [], tags: [],
   },
   scenes: { scn_first: { name: "Opening", blocks: [] } },
   layout: { scenes: {} },

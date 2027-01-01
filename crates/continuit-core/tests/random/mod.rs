@@ -25,6 +25,7 @@ pub fn project(world: Value, scenes: Value) -> Project {
         flags: from(list("flags")),
         rules: from(list("rules")),
         wordings: from(list("wordings")),
+        tags: vec![],
     };
     project.scenes = from(scenes);
     project

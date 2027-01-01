@@ -32,7 +32,7 @@ export interface Wanted {
   part: Part | "all";
 }
 
-const worldKinds: WorldKind[] = ["chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags", "wordings", "rules"];
+const worldKinds: WorldKind[] = ["chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags", "wordings", "rules", "tags"];
 
 /** Every text, in the order the story is read, and then the rest. */
 export function places(project: Project): Place[] {

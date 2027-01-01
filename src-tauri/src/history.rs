@@ -256,6 +256,8 @@ fn compare(then: Project, now: &Project) -> Comparison {
         ("flags", a.flags != b.flags),
         ("rules", a.rules != b.rules),
         ("wordings", a.wordings != b.wordings),
+        ("tags", a.tags != b.tags),
+        ("stickyNotes", then.layout.notes != now.layout.notes),
         ("translations", then.translations != now.translations),
     ];
     let others = others.into_iter().filter(|(_, differs)| *differs);
@@ -372,5 +374,13 @@ mod tests {
         assert_eq!(found.changed, [ids[1].to_string()]);
         assert_eq!(found.added, ["scn_new"]);
         assert_eq!(found.others, ["npcs"]);
+
+        let then = sample();
+        let mut now = then.clone();
+        now.layout.notes = serde_json::from_str(
+            r#"[{"id":"stk_a","x":0,"y":0,"width":9,"height":9,"color":"pink"}]"#,
+        )
+        .unwrap();
+        assert_eq!(compare(then, &now).others, ["stickyNotes"]);
     }
 }

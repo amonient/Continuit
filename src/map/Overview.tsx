@@ -1,8 +1,8 @@
 import { useViewport } from "@xyflow/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { cardHeight, cardWidth, headHeight, rowHeight, type Position } from "../story/arrange";
+import { cardHeight, cardWidth, headHeight, rowHeight, tagsHeight, type Position } from "../story/arrange";
 import { exits } from "../story/links";
-import type { Project } from "../story/model";
+import type { Project, StickyNote } from "../story/model";
 import { worst } from "../alerts/alerts";
 import type { Severity } from "../alerts/model";
 import type { Checked, Lit, Places } from "./graph";
@@ -11,6 +11,7 @@ import type { Glow } from "./way";
 interface Props {
   project: Project;
   places: Places;
+  notes: readonly StickyNote[];
   lit: Lit;
   checked: Checked;
   selected: string | null;
@@ -21,7 +22,7 @@ interface Props {
  * The whole story from far away, as one picture. Thousands of separate scenes
  * would be too slow to move, and too small to read or link anyway.
  */
-export function Overview({ project, places, lit, checked, selected, frame }: Props) {
+export function Overview({ project, places, notes, lit, checked, selected, frame }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useViewport();
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -41,6 +42,8 @@ export function Overview({ project, places, lit, checked, selected, frame }: Pro
     () => sketch(scenes, places, lit, checked.byId),
     [scenes, places, lit, checked.byId],
   );
+  const { tags } = project.world;
+  const marks = useMemo(() => markTags(scenes, places, lit, tags), [scenes, places, lit, tags]);
   const { glow, playing } = checked;
   const wayThere = useMemo(() => glow && sketchWay(scenes, places, glow), [scenes, places, glow]);
 
@@ -58,6 +61,11 @@ export function Overview({ project, places, lit, checked, selected, frame }: Pro
     pen.clearRect(0, 0, element.width, element.height);
     const scale = view.zoom * density;
     pen.setTransform(scale, 0, 0, scale, view.x * density, view.y * density);
+    for (const { x, y, width, height, color: of } of notes) {
+      pen.globalAlpha = 0.25;
+      pen.fillStyle = color(`tag-${of}`);
+      pen.fillRect(x, y, width, height);
+    }
     pen.lineWidth = 1 / view.zoom;
     for (const { kind, dim, links } of picture) {
       pen.globalAlpha = dim ? 0.08 : 0.4;
@@ -68,6 +76,11 @@ export function Overview({ project, places, lit, checked, selected, frame }: Pro
       pen.globalAlpha = dim ? 0.2 : 1;
       pen.fillStyle = color(kind);
       pen.fill(cards);
+    }
+    for (const { color: of, x, y, width, height, dim } of marks) {
+      pen.globalAlpha = dim ? 0.2 : 1;
+      pen.fillStyle = color(`tag-${of}`);
+      pen.fillRect(x, y, width, height);
     }
     if (wayThere && glow) {
       pen.lineCap = "round";
@@ -91,7 +104,7 @@ export function Overview({ project, places, lit, checked, selected, frame }: Pro
       const tall = cardHeight(scenes[id]);
       pen.strokeRect(place.x - gap, place.y - gap, cardWidth + gap * 2, tall + gap * 2);
     }
-  }, [picture, wayThere, glow, playing, view, size, selected, scenes, places]);
+  }, [picture, marks, notes, wayThere, glow, playing, view, size, selected, scenes, places]);
 
   // The picture lets the mouse through, so that the map underneath can be moved.
   useEffect(() => {
@@ -143,6 +156,20 @@ export function sceneAt(
       y >= place.y &&
       y <= place.y + cardHeight(scenes[id]!)
     );
+  });
+}
+
+/** A stripe along the bottom of each scene for its tags, as on the cards. */
+function markTags(scenes: Project["scenes"], places: Places, lit: Lit, tags: Project["world"]["tags"]) {
+  const colors = new Map(tags.map(({ id, color }) => [id, color]));
+  return Object.entries(scenes).flatMap(([id, scene]) => {
+    const place = places[id];
+    const own = (scene.tags ?? []).flatMap((tag) => colors.get(tag) ?? []);
+    if (!place || own.length === 0) return [];
+    const width = cardWidth / own.length;
+    const y = place.y + cardHeight(scene) - tagsHeight;
+    const dim = lit !== null && !lit.has(id);
+    return own.map((color, i) => ({ color, dim, x: place.x + i * width, y, width, height: tagsHeight }));
   });
 }
 

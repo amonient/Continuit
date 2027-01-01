@@ -118,6 +118,9 @@ ids! {
     FlagId = "flg_";
     RuleId = "rul_";
     WordingId = "wrd_";
+    TagId = "tag_";
+    /// On the map, for the author only.
+    StickyNoteId = "stk_";
     /// What a wording says in one situation.
     CaseId = "cas_";
     /// What a reader wrote about the story.

@@ -124,6 +124,11 @@ class Editor {
     this.#set({ ...this.#state, highlight: null });
   }
 
+  /** Something new that is named, or written, where it is. */
+  startNaming(id: string) {
+    this.#set({ ...this.#state, naming: id });
+  }
+
   /** Whether this was just made. Only true the first time it is asked. */
   takeNaming(id: string): boolean {
     if (this.#state.naming !== id) return false;

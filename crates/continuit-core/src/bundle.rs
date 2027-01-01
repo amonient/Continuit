@@ -42,7 +42,7 @@ struct Bundle {
     translations: BTreeMap<Language, BTreeMap<String, String>>,
 }
 
-/// A game has no use for the author's rules, and an older player none for an
+/// A game has no use for the author's rules and tags, and an older player none for an
 /// empty list of wordings.
 fn without_rules<S: serde::Serializer>(world: &World, to: S) -> Result<S::Ok, S::Error> {
     macro_rules! write {
@@ -80,6 +80,7 @@ pub fn render(project: &Project) -> String {
     let scenes = project.scenes.iter().map(|(id, scene)| {
         let mut scene = Scene {
             notes: String::new(),
+            tags: Vec::new(),
             picture: None,
             music: None,
             ..scene.clone()

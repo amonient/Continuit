@@ -116,6 +116,12 @@ fn the_sample_story_plays_from_start_to_ending() {
                 seen.push(format!("{} options {options:?}", story.scene_id(scene)));
                 Action::Pick(options[0])
             }
+            Moment::Chance {
+                scene, outcomes, ..
+            } => {
+                seen.push(format!("{} chance {outcomes}", story.scene_id(scene)));
+                Action::Pick(0)
+            }
             Moment::Ended { scene } => {
                 seen.push(format!("{} ends", story.scene_id(scene)));
                 break;
@@ -132,6 +138,7 @@ fn the_sample_story_plays_from_start_to_ending() {
             "scn_harbour line 2",
             "scn_harbour options [0, 1, 2, 3]",
             "scn_vault line 1",
+            "scn_vault chance 2",
             "scn_end ends",
         ]
     );
@@ -157,6 +164,7 @@ fn the_sample_story_can_also_be_finished_by_exploring() {
     };
     state = go(&story, &state, Action::Enter(scenes[1]));
     state = go(&story, &state, Action::Continue);
+    state = go(&story, &state, Action::Pick(0)); // By chance.
     assert!(matches!(story.moment(&state), Moment::Ended { .. }));
 }
 
@@ -171,6 +179,7 @@ fn random_play_never_breaks_a_limit_and_only_offers_possible_actions() {
             let action = match story.moment(&state) {
                 Moment::Line { .. } => Action::Continue,
                 Moment::Choice { options, .. } => Action::Pick(*random.choice(&options).unwrap()),
+                Moment::Chance { outcomes, .. } => Action::Pick(random.usize(..outcomes)),
                 Moment::Roaming { scenes } => Action::Enter(*random.choice(&scenes).unwrap()),
                 Moment::Ended { .. } => {
                     endings += 1;
@@ -405,6 +414,48 @@ fn every_way_of_getting_stuck_is_named() {
 
     let empty = Story::new(&Project::new("Empty"));
     assert_eq!(empty.moment(&empty.start()), Moment::Stuck(Stuck::NoStart));
+}
+
+#[test]
+fn a_chance_waits_for_an_outcome_and_can_be_passed_over() {
+    let outcome = |id: &str, effects: Value, to: Value| json!({"id": id, "weight": 1, "effects": effects, "to": to});
+    let on = json!([{"type": "setFlag", "flag": "flg_x", "value": true}]);
+    let scenes = json!({"scn_a": {"name": "", "blocks": [
+        {"type": "chance", "id": "blk_first", "outcomes": [
+            outcome("out_on", on, json!("continue")),
+            outcome("out_off", json!([]), json!("continue")),
+            outcome("out_away", json!([]), json!({"scene": "scn_b"}))]},
+        {"type": "chance", "id": "blk_second",
+         "when": {"type": "flag", "flag": "flg_x", "is": true},
+         "outcomes": [outcome("out_only", json!([]), json!("leave"))]},
+        {"type": "chance", "id": "blk_empty", "outcomes": []}]},
+        "scn_b": {"name": "", "next": "ending"}});
+    let story = story(scenes);
+    let start = story.start();
+    let chance = |block, outcomes| Moment::Chance {
+        scene: 0,
+        block,
+        outcomes,
+    };
+    assert_eq!(story.moment(&start), chance(0, 3));
+    assert!(story.act(&start, Action::Pick(3)).is_err());
+    assert!(story.act(&start, Action::Continue).is_err());
+
+    let on = go(&story, &start, Action::Pick(0));
+    assert_eq!(story.moment(&on), chance(1, 1));
+    assert_eq!(
+        value(&story, &on, Subject::Flag("flg_x".parse().unwrap())),
+        1
+    );
+    let left = go(&story, &on, Action::Pick(0));
+    assert_eq!(story.moment(&left), Moment::Stuck(Stuck::NothingOpen));
+
+    // The second only happens with the flag on.
+    let off = go(&story, &start, Action::Pick(1));
+    let empty = Stuck::NoOption { scene: 0, block: 2 };
+    assert_eq!(story.moment(&off), Moment::Stuck(empty));
+    let away = go(&story, &start, Action::Pick(2));
+    assert_eq!(story.moment(&away), Moment::Ended { scene: 1 });
 }
 
 #[test]

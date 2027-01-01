@@ -5,7 +5,8 @@ namespace Continuit
 {
     /// <summary>
     /// What the player is faced with: a <see cref="Line"/>, <see cref="Choice"/>,
-    /// <see cref="Roaming"/>, <see cref="Ended"/> or <see cref="Stuck"/>.
+    /// <see cref="Roaming"/>, <see cref="Ended"/> or <see cref="Stuck"/>. It is a
+    /// <see cref="Chance"/> only in a game that asks for those.
     /// </summary>
     public abstract class Moment
     {
@@ -82,6 +83,37 @@ namespace Continuit
     }
 
     /// <summary>
+    /// Something is up to chance, and the game decides what comes up, such as with dice
+    /// of its own. <see cref="Playthrough.Take"/> goes on. Only a playthrough that was
+    /// begun with <c>asksChance</c> stops here.
+    /// </summary>
+    public sealed class Chance : Moment
+    {
+        internal Chance(StoryScene scene, ChanceStep step) : base(scene)
+        {
+            Id = step.Id;
+            Outcomes = step.Outcomes.ConvertAll(o => new Outcome(o));
+        }
+
+        public string Id { get; }
+        /// <summary>What can come up, in the author's order.</summary>
+        public IReadOnlyList<Outcome> Outcomes { get; }
+    }
+
+    public sealed class Outcome
+    {
+        internal Outcome(OutcomeStep step)
+        {
+            Id = step.Id;
+            Weight = step.Weight;
+        }
+
+        public string Id { get; }
+        /// <summary>The odds, next to those of the other outcomes.</summary>
+        public int Weight { get; }
+    }
+
+    /// <summary>
     /// Free roam: the player can walk into any of these scenes with
     /// <see cref="Playthrough.Enter(StoryScene)"/>.
     /// </summary>
@@ -106,7 +138,7 @@ namespace Continuit
         Undecided,
         /// <summary>A link leads to a scene that does not exist.</summary>
         NoDestination,
-        /// <summary>Every option in a choice is ruled out.</summary>
+        /// <summary>Every option in a choice is ruled out, or a chance has no outcomes.</summary>
         NoOption,
         /// <summary>Free roam, with no scene open.</summary>
         NothingOpen,

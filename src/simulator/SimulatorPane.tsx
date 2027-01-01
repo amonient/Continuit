@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertIcon } from "../alerts/AlertIcon";
-import { explain } from "../alerts/words";
+import { explain, outcomeName } from "../alerts/words";
 import { Button, IconButton, PrimaryButton } from "../components/fields";
 import { Picker } from "../components/Picker";
 import { useOptions } from "../components/references";
 import { Said } from "../components/Writing";
 import { editor, useProject } from "../editor/editor";
-import { describe } from "../story/describe";
+import { roll } from "../story/chance";
+import { describe, describeEffect } from "../story/describe";
 import type { Block, ChoiceBlock, DialogueBlock, Project } from "../story/model";
 import { playerName, type Fill } from "../story/text";
 import type { Fact, Now, PlayEvent, SpeakerProblem, Values } from "./model";
@@ -227,6 +228,12 @@ function EventRow({ event, problem, project }: EventRowProps) {
         <Note>{branch ? `Checked: ${describe(branch.when, project)}` : "Checked: otherwise"}</Note>
       );
     }
+    case "chanced": {
+      const chance = blockOf(project, event);
+      if (chance?.type !== "chance") return null;
+      const outcome = chance.outcomes.find((o) => o.id === event.outcome);
+      return <Note>By chance: {outcome ? outcomeName(outcome, chance.outcomes).toLowerCase() : "an outcome"}</Note>;
+    }
     case "changed":
       return <Facts facts={event.facts} project={project} />;
     case "set":
@@ -328,6 +335,8 @@ function NowPart({ now }: { now: Now }) {
           {stuck && <Stuck {...stuck} />}
         </>
       );
+    case "chance":
+      return <Outcomes now={now} project={project} />;
     case "roaming":
       return <OpenScenes ids={now.scenes} project={project} />;
     case "ended":
@@ -394,6 +403,37 @@ function Options({ now, project }: { now: Now & { type: "choice" | "noOption" };
         })}
       </ul>
     </div>
+  );
+}
+
+/** Players get whatever comes up. An author can also see to it that something does. */
+function Outcomes({ now, project }: { now: Now & { type: "chance" }; project: Project }) {
+  const block = blockOf(project, now);
+  if (block?.type !== "chance") return null;
+  const { outcomes } = block;
+  const take = (outcome: string) => act({ type: "chance", outcome });
+  return (
+    <>
+      <PrimaryButton data-act title="Leaves it to chance, as in the game" onClick={() => take(roll(outcomes)!.id)}>
+        Roll
+      </PrimaryButton>
+      <p className="mt-3 mb-1.5 text-muted">Or see what happens with:</p>
+      <ul aria-label="Outcomes" className="space-y-1.5">
+        {outcomes.map((outcome) => {
+          const { id, effects = [], to } = outcome;
+          const then = effects.map((effect) => describeEffect(effect, project));
+          if (typeof to === "object") then.push(`on to “${project.scenes[to.scene]?.name || "Untitled"}”`);
+          return (
+            <li key={id}>
+              <button type="button" className={big} onClick={() => take(id)}>
+                <span className="font-medium">{outcomeName(outcome, outcomes)}</span>
+                {then.length > 0 && <span className="block text-[15px] text-muted">{then.join(", ")}</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

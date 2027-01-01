@@ -18,7 +18,7 @@ test.each(list.texts)("shows $text like the engine and Unity do", ({ text, runs:
 
 const named = (names: [string, string][]): Project => ({
   ...readProject(samples.linear),
-  settings: { format: 3, name: "", lastDay: 3 },
+  settings: { format: 4, name: "", lastDay: 3 },
   world: {
     chapters: [], quests: [], npcs: [], factions: [], areas: [], flags: [],
     items: names.filter(([id]) => id.startsWith("itm")).map(([id, name]) => ({ id, name, max: 1 })),
@@ -63,7 +63,7 @@ test("a copy of a scene shares no IDs, and is about itself", () => {
       const next = structuredClone(project);
       const copy = duplicateScene(next, id, scene);
       expect(next.scenes[id]).toEqual(project.scenes[id]);
-      const own = /"((?:blk|opt|brn)_[^"]+)"/g;
+      const own = /"((?:blk|opt|brn|out)_[^"]+)"/g;
       const ids = [...JSON.stringify(next.scenes).matchAll(own)].map((m) => m[1]);
       expect(new Set(ids).size).toBe(ids.length);
       const said = JSON.stringify(next.scenes[copy]);

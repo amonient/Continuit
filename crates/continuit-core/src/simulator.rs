@@ -33,6 +33,10 @@ pub enum Move {
     Pick {
         option: OptionId,
     },
+    /// What comes of something that is left to chance.
+    Chance {
+        outcome: OutcomeId,
+    },
     /// Walks into a scene from free roam.
     Enter {
         scene: SceneId,
@@ -156,6 +160,12 @@ pub enum Event {
         block: BlockId,
         branch: Option<BranchId>,
     },
+    /// Chance picked an outcome.
+    Chanced {
+        scene: SceneId,
+        block: BlockId,
+        outcome: OutcomeId,
+    },
     /// The story changed something. Which scenes were played is left out.
     Changed {
         facts: Vec<Fact>,
@@ -189,6 +199,11 @@ pub enum Now {
         /// For the prompt and every option, ruled out or not.
         #[serde(skip_serializing_if = "Values::is_empty")]
         values: Values,
+    },
+    /// One of the outcomes has to be picked, by their odds or by the author.
+    Chance {
+        scene: SceneId,
+        block: BlockId,
     },
     Roaming {
         scenes: Vec<SceneId>,
@@ -294,7 +309,10 @@ pub(crate) fn to_move(project: &Project, story: &Story, state: &State, action: A
                 Block::Choice { options, .. } => Move::Pick {
                     option: options[option].id.clone(),
                 },
-                _ => unreachable!("only choices have options"),
+                Block::Chance { outcomes, .. } => Move::Chance {
+                    outcome: outcomes[option].id.clone(),
+                },
+                _ => unreachable!("nothing else has anything to pick"),
             }
         }
         (Action::Enter(scene), _) => Move::Enter {
@@ -328,6 +346,10 @@ fn now(project: &Project, story: &Story, state: &State) -> Now {
                 values: story.values(texts(block_of(scene, index)), state),
             },
             _ => unreachable!("only choices have options"),
+        },
+        Moment::Chance { scene, block, .. } => Now::Chance {
+            scene: id(scene),
+            block: block_of(scene, block).id().clone(),
         },
         Moment::Roaming { scenes } => Now::Roaming {
             scenes: scenes.into_iter().map(id).collect(),
@@ -419,6 +441,27 @@ impl Log<'_> {
                     block: block.clone(),
                     option: option.clone(),
                     values: self.story.values([prompt, &options[index].text], state),
+                });
+                self.perform(Action::Pick(index), state);
+            }
+            Move::Chance { outcome } => {
+                let Moment::Chance { scene, block, .. } = moment else {
+                    return None;
+                };
+                let id = self.story.scene_id(scene);
+                let Block::Chance {
+                    id: block,
+                    outcomes,
+                    ..
+                } = &self.project.scenes[id].blocks[block]
+                else {
+                    unreachable!("nothing else is left to chance");
+                };
+                let index = outcomes.iter().position(|o| o.id == *outcome)?;
+                self.events.push(Event::Chanced {
+                    scene: id.clone(),
+                    block: block.clone(),
+                    outcome: outcome.clone(),
                 });
                 self.perform(Action::Pick(index), state);
             }

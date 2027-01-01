@@ -1,6 +1,7 @@
 /** What a reader sees and does in an exported page. */
 
 import type { Move, Now, PlayEvent, Values } from "../simulator/model";
+import { roll } from "../story/chance";
 import type { Picture, Scene, World } from "../story/model";
 import { runs, valuesIn } from "../story/text";
 import type { Play } from "./engine";
@@ -49,6 +50,9 @@ function preferred(languages: string[]): string {
   }
   return languages[0]!;
 }
+
+/** How often chance can decide in a row, for stories where it never ends. */
+const mostRolls = 1000;
 
 export function read(story: Bundle, play: Play, look: Look = {}) {
   const [title, back, again, cover, told, now] = ["title", "back", "again", "cover", "told", "now"].map(
@@ -301,12 +305,22 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
 
   // ---- Playing ----
 
+  /** Whether it was the reader who did something, and not chance. */
+  const isReaders = (move: Move) => move.type !== "chance";
+
   function go(next: Move[], isFirst = false) {
     if (isNameless) return askName();
     const isOn = next.length > moves.length;
-    const played = play(next);
+    let played = play(next);
     // The story may be a newer one, in which some of the moves are gone.
     moves = next.slice(0, played.moves);
+    for (let rolls = 0; played.now.type === "chance" && rolls < mostRolls; rolls++) {
+      const chance = block(played.now.scene, played.now.block);
+      const outcome = chance?.type === "chance" && roll(chance.outcomes);
+      if (!outcome) break;
+      moves = [...moves, { type: "chance", outcome: outcome.id }];
+      played = play(moves);
+    }
     const { events, eventsLeftOut } = played;
     const total = eventsLeftOut + events.length;
     // Only what is new is added, so that it is all that a screen reader says.
@@ -321,13 +335,14 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
 
     hasEnded = played.now.type === "ended";
     now.replaceChildren(...ask(played.now));
-    back.hidden = again.hidden = moves.length === 0;
+    const hasActed = moves.some(isReaders);
+    back.hidden = again.hidden = !hasActed;
     keep();
 
     // A choice is never made by pressing Enter once too often.
     const target = now.querySelector<HTMLElement>(".continue") ?? now;
     target.focus({ preventScroll: true });
-    if (isFirst && moves.length === 0) return;
+    if (isFirst && !hasActed) return;
     const isStill = isFirst || matchMedia("(prefers-reduced-motion: reduce)").matches;
     follow(isStill ? "instant" : "smooth");
   }
@@ -356,7 +371,8 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     picker.focus({ preventScroll: true });
   };
   label();
-  back.onclick = () => go(moves.slice(0, -1));
+  // What chance decided since is undone with it, and can turn out otherwise.
+  back.onclick = () => go(moves.slice(0, moves.findLastIndex(isReaders)));
   again.onclick = () => {
     if (hasEnded || confirm(word("sure"))) {
       isNameless = usesName;

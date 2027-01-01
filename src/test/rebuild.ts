@@ -268,6 +268,19 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
           await link(li, "Leads to", branch.to);
         }
         await link(at, "Otherwise", block.otherwise);
+        break;
+      case "chance":
+        for (const [index, outcome] of block.outcomes.entries()) {
+          if (index >= 2) await press(at, "Add outcome");
+          const li = part(at.getByLabelText("Outcomes").children[index] as HTMLElement);
+          await type(li.getByRole("textbox", { name: "Chance" }), outcome.weight);
+          await link(li, "Leads to", outcome.to);
+          await effects(li, outcome.effects ?? []);
+        }
+        if (block.when) {
+          await press(at, "Add a condition for this chance");
+          await condition(underLegend(at, "Only if"), block.when);
+        }
     }
   };
 
@@ -424,6 +437,7 @@ export function withOriginalIds(original: Project, rebuilt: Project): unknown {
       const from = same?.blocks[index];
       if (block.type === "choice" && from?.type === "choice") byPlace(from.options, block.options);
       if (block.type === "check" && from?.type === "check") byPlace(from.branches, block.branches);
+      if (block.type === "chance" && from?.type === "chance") byPlace(from.outcomes, block.outcomes);
     });
   }
   const { settings, world, scenes } = rebuilt;

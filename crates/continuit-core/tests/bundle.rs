@@ -80,11 +80,22 @@ fn a_bundle_has_the_translations_without_what_they_were_made_from() {
     assert_eq!(french.len(), 4);
 }
 
+/// Players from before there was chance can go on with the stories they know.
+#[test]
+fn only_a_story_with_chance_needs_a_newer_player() {
+    for (name, project) in projects() {
+        let bundle: Value = serde_json::from_str(&bundle::render(&project)).unwrap();
+        let version = if name == "every-feature" { 3 } else { 2 };
+        assert_eq!(bundle["continuit"], version, "{name}");
+    }
+}
+
 #[test]
 fn a_bundle_from_a_newer_version_is_not_guessed_at() {
     let text = bundle::render(&Project::new("x"));
     assert!(bundle::read(text.as_bytes()).is_some());
-    let newer = text.replace("\"continuit\": 2", "\"continuit\": 3");
+    let newer = text.replace("\"continuit\": 2", "\"continuit\": 4");
+    assert_ne!(newer, text);
     assert!(bundle::read(newer.as_bytes()).is_none());
 }
 
@@ -176,6 +187,15 @@ fn actions(project: &Project, story: &Story, state: &State) -> Vec<(String, Acti
             let name = |o: usize| (all[o].id.to_string(), Action::Pick(o));
             options.into_iter().map(name).collect()
         }
+        Moment::Chance { scene, block, .. } => {
+            let Block::Chance { outcomes, .. } =
+                &project.scenes[story.scene_id(scene)].blocks[block]
+            else {
+                unreachable!()
+            };
+            let name = |(i, o): (usize, &Outcome)| (o.id.to_string(), Action::Pick(i));
+            outcomes.iter().enumerate().map(name).collect()
+        }
         Moment::Roaming { scenes } => {
             let name = |s: usize| (story.scene_id(s).to_string(), Action::Enter(s));
             scenes.into_iter().map(name).collect()
@@ -195,6 +215,9 @@ fn describe(project: &Project, story: &Story, state: &State) -> String {
         } => {
             format!("choice {} {}", scene(s), block(s, b))
         }
+        Moment::Chance {
+            scene: s, block: b, ..
+        } => format!("chance {} {}", scene(s), block(s, b)),
         Moment::Roaming { .. } => "roaming".into(),
         Moment::Ended { scene: s } => format!("ended {}", scene(s)),
         Moment::Stuck(stuck) => match stuck {
@@ -347,6 +370,15 @@ fn stretched(seed: u64) -> Project {
                         .push(from(effects[rng.usize(..effects.len())].clone()));
                     if rng.u8(..12) == 0 {
                         option.to = Destination::Scene("scn_gone".parse::<SceneId>().unwrap());
+                    }
+                }
+                Block::Chance { when, outcomes, .. } => {
+                    *when = Some(from(conditions[rng.usize(..conditions.len())].clone()));
+                    outcomes[0]
+                        .effects
+                        .push(from(effects[rng.usize(..effects.len())].clone()));
+                    if rng.u8(..12) == 0 {
+                        outcomes.clear();
                     }
                 }
                 Block::Check { branches, .. } => {

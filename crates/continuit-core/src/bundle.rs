@@ -11,7 +11,9 @@ use std::io;
 use std::path::Path;
 
 /// Goes up when a player made for the last version could get a bundle wrong.
-pub const BUNDLE_VERSION: u32 = 2;
+pub const BUNDLE_VERSION: u32 = 3;
+/// What a story without chance needs, so that older players can still play it.
+const WITHOUT_CHANCE: u32 = 2;
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,8 +68,14 @@ pub fn render(project: &Project) -> String {
         let texts = texts.map(|(key, text)| (key.clone(), text.to.clone()));
         (language.clone(), texts.collect())
     });
+    let mut blocks = project.scenes.values().flat_map(|scene| &scene.blocks);
+    let has_chance = blocks.any(|block| matches!(block, Block::Chance { .. }));
     let bundle = Bundle {
-        continuit: BUNDLE_VERSION,
+        continuit: if has_chance {
+            BUNDLE_VERSION
+        } else {
+            WITHOUT_CHANCE
+        },
         name: project.settings.name.clone(),
         start: project.settings.start.clone(),
         last_day: project.settings.last_day,

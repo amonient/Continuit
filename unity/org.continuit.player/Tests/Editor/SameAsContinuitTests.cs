@@ -57,7 +57,7 @@ namespace Continuit.Tests
             var variables = ((List<object>)walk["variables"]).Cast<string>().ToList();
             var states = walk.Objects("states").ToList();
             var reached = new Playthrough[states.Count];
-            reached[0] = new Playthrough(story);
+            reached[0] = new Playthrough(story, asksChance: true);
             Check(reached[0], 0);
             for (var i = 0; i < states.Count; i++)
             {
@@ -68,7 +68,7 @@ namespace Continuit.Tests
                 {
                     // Every move is made after saving and loading, so a save that
                     // leaves something out cannot go unnoticed.
-                    var play = Playthrough.Load(story, reached[i].Save());
+                    var play = Playthrough.Load(story, reached[i].Save(), asksChance: true);
                     Check(play, i);
                     Act(play, (string)move[0]);
                     moves++;
@@ -98,6 +98,7 @@ namespace Continuit.Tests
             {
                 case Line _: return new[] { "continue" };
                 case Choice choice: return choice.Options.Select(o => o.Id);
+                case Chance chance: return chance.Outcomes.Select(o => o.Id);
                 case Roaming roaming: return roaming.Scenes.Select(s => s.Id);
                 default: return new string[0];
             }
@@ -107,6 +108,7 @@ namespace Continuit.Tests
         {
             if (play.Now is Line) play.Continue();
             else if (play.Now is Choice) play.Pick(action);
+            else if (play.Now is Chance) play.Take(action);
             else play.Enter(action);
         }
 
@@ -129,6 +131,7 @@ namespace Continuit.Tests
             {
                 case Line line: return $"line {line.Scene.Id} {line.Id}";
                 case Choice choice: return $"choice {choice.Scene.Id} {choice.Id}";
+                case Chance chance: return $"chance {chance.Scene.Id} {chance.Id}";
                 case Roaming _: return "roaming";
                 case Ended ended: return $"ended {ended.Scene.Id}";
                 default:

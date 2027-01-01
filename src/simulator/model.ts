@@ -14,6 +14,7 @@ export type Move =
   | { type: "continue" }
   | { type: "skip" }
   | { type: "pick"; option: string }
+  | { type: "chance"; outcome: string }
   | { type: "enter"; scene: string }
   | { type: "jump"; scene: string }
   | { type: "set"; fact: Fact };
@@ -55,6 +56,7 @@ export type PlayEvent =
   | { type: "line"; scene: string; block: string; problem: SpeakerProblem | null; values?: Values }
   | { type: "picked"; scene: string; block: string; option: string; values?: Values }
   | { type: "checked"; scene: string; block: string; branch: string | null }
+  | { type: "chanced"; scene: string; block: string; outcome: string }
   | { type: "changed"; facts: Fact[] }
   | { type: "set"; facts: Fact[] }
   | { type: "jumped" };
@@ -62,6 +64,7 @@ export type PlayEvent =
 export type Now =
   | { type: "line"; scene: string; block: string; problem: SpeakerProblem | null }
   | { type: "choice"; scene: string; block: string; options: string[]; values?: Values }
+  | { type: "chance"; scene: string; block: string }
   | { type: "roaming"; scenes: string[] }
   | { type: "ended"; scene: string }
   | { type: "noStart" }

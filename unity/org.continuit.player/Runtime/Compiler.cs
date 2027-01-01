@@ -164,6 +164,20 @@ namespace Continuit
         public Go Otherwise;
     }
 
+    internal sealed class ChanceStep : Step
+    {
+        public Condition When;
+        public readonly List<OutcomeStep> Outcomes = new List<OutcomeStep>();
+    }
+
+    internal sealed class OutcomeStep
+    {
+        public string Id;
+        public int Weight;
+        public List<Change> Changes;
+        public Go To;
+    }
+
     internal sealed class SceneSteps
     {
         public StoryScene Scene;
@@ -392,6 +406,17 @@ namespace Continuit
                     foreach (var branch in json.Objects("branches"))
                         check.Branches.Add((ReadCondition(branch.Object("when")), ReadGo(branch, "to")));
                     return check;
+                case "chance":
+                    var chance = new ChanceStep { When = ReadOptionalCondition(json, "when") };
+                    foreach (var outcome in json.Objects("outcomes"))
+                        chance.Outcomes.Add(new OutcomeStep
+                        {
+                            Id = outcome.Text("id"),
+                            Weight = Math.Max(1, outcome.Number("weight")),
+                            Changes = ReadEffects(outcome),
+                            To = ReadGo(outcome, "to"),
+                        });
+                    return chance;
                 default:
                     throw Unknown("block", json.Text("type"));
             }

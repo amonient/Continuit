@@ -1,8 +1,9 @@
 /** Puts alerts into words. */
 
+import { share } from "../story/chance";
 import { kindNames, kindOf } from "../story/create";
 import { describe } from "../story/describe";
-import type { Block, Branch, ChoiceOption, Project } from "../story/model";
+import type { Block, Branch, ChoiceOption, Outcome, Project } from "../story/model";
 import { inShort } from "../story/text";
 import type { After, Alert, RouteStep, Spot } from "./model";
 
@@ -10,6 +11,7 @@ interface Found {
   block?: Block;
   option?: ChoiceOption;
   branch?: Branch;
+  outcome?: Outcome;
 }
 
 function find(project: Project, { kind, id, block: blockId, part }: Spot): Found {
@@ -19,17 +21,24 @@ function find(project: Project, { kind, id, block: blockId, part }: Spot): Found
     block,
     option: block?.type === "choice" ? block.options.find((o) => o.id === part) : undefined,
     branch: block?.type === "check" ? block.branches.find((b) => b.id === part) : undefined,
+    outcome: block?.type === "chance" ? block.outcomes.find((o) => o.id === part) : undefined,
   };
 }
 
 const quote = (text: string | undefined, otherwise = "Untitled") => `“${text || otherwise}”`;
 const sceneName = (project: Project, id: string) => quote(project.scenes[id]?.name);
 
-/** What the option or branch is called, to start a sentence with. */
-function partName(project: Project, { option, branch }: Found): string | null {
+/** What the option, branch or outcome is called, to start a sentence with. */
+function partName(project: Project, { block, option, branch, outcome }: Found): string | null {
   if (option) return quote(inShort(option.text, project.world), "Untitled option");
   if (branch) return `“If ${describe(branch.when, project)}”`;
+  if (outcome && block?.type === "chance") return outcomeName(outcome, block.outcomes);
   return null;
+}
+
+/** Outcomes have no words of their own, so it is which one and how likely. */
+export function outcomeName(outcome: Outcome, outcomes: Outcome[]): string {
+  return `Outcome ${outcomes.indexOf(outcome) + 1} (${share(outcome, outcomes)})`;
 }
 
 /** What is wrong, in a sentence. The place it is about is named elsewhere. */
@@ -38,7 +47,7 @@ export function explain({ place, problem }: Alert, project: Project): string {
   const part = partName(project, found);
   switch (problem.type) {
     case "missing": {
-      const to = (found.option ?? found.branch)?.to;
+      const to = (found.option ?? found.branch ?? found.outcome)?.to;
       if (typeof to === "object" && to.scene === problem.id) {
         return `${part} leads to a scene that is not in the project any more.`;
       }
@@ -56,6 +65,7 @@ export function explain({ place, problem }: Alert, project: Project): string {
       if (part) return `${part} does not lead anywhere yet.`;
       if (found.block?.type === "choice") return "This choice has no options yet.";
       if (found.block?.type === "check") return "“Otherwise” does not lead anywhere yet.";
+      if (found.block?.type === "chance") return "This chance has no outcomes yet.";
       if (place.kind === "project") return "No start scene is chosen yet.";
       return "What follows the last block is not decided yet.";
     case "neverSet":
@@ -75,6 +85,7 @@ export function explain({ place, problem }: Alert, project: Project): string {
     case "unknownValue":
       return `“{${problem.name}}” is not an item, stat or faction, so players see it just as it is written.`;
     case "softLock":
+      if (found.outcome) return `When ${part!.toLowerCase()} comes up, no ending can be reached.`;
       return part
         ? `After picking ${part}, no ending can be reached.`
         : "After walking in here, no ending can be reached.";
@@ -98,7 +109,8 @@ export function explain({ place, problem }: Alert, project: Project): string {
       if (found.option) return `No route offers ${part}${yet}.`;
       if (found.branch) return `No route takes the branch ${part}${yet}.`;
       if (found.block) {
-        const what = found.block.type === "trigger" ? "trigger" : "line";
+        const { type } = found.block;
+        const what = type === "trigger" || type === "chance" ? type : "line";
         return `No route gets to this ${what}${yet}.`;
       }
       return place.kind === "quests"
@@ -124,7 +136,10 @@ export function explainStep(steps: RouteStep[], index: number, project: Project)
       return `Start in ${sceneName(project, step.scene)}`;
     case "pick": {
       const spot = { kind: "scenes", id: step.scene, block: step.block, part: step.option } as const;
-      return `Pick ${partName(project, find(project, spot)) ?? "an option"}`;
+      const found = find(project, spot);
+      const name = partName(project, found);
+      if (found.outcome) return `By chance: ${name!.toLowerCase()}`;
+      return `Pick ${name ?? "an option"}`;
     }
     case "enter":
       return `Walk into ${sceneName(project, step.scene)}`;
@@ -158,6 +173,6 @@ export function stillThere({ kind, id, block, part }: Spot, project: Project): b
   if (kind !== "scenes") return project.world[kind].some((entity) => entity.id === id);
   if (!project.scenes[id]) return false;
   const found = find(project, { kind, id, block, part });
-  return (!block || !!found.block) && (!part || !!found.option || !!found.branch);
+  return (!block || !!found.block) && (!part || !!found.option || !!found.branch || !!found.outcome);
 }
 

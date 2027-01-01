@@ -61,6 +61,19 @@ if (play.Now is Roaming roaming)
         if (scene.Area?.Id == "are_harbour") play.Enter(scene);
 ```
 
+## Chance
+
+What the author left to chance is rolled by the player, and your game does not notice. To show dice
+or a card instead, ask for it:
+
+```csharp
+var play = new Playthrough(story, asksChance: true);
+```
+
+`play.Now` can then also be a `Chance`, with its `Outcomes`. Each has a `Weight`, which says how
+likely it is next to the others. Say which came up with `play.Take(outcome.Id)`. Give
+`asksChance: true` to `Playthrough.Load` too, as it is not in the save.
+
 ## Values and styles in text
 
 `Text` and `Prompt` have the values filled in, such as how many coins there are, and no

@@ -97,7 +97,7 @@ pub fn random_story(seed: u64) -> Project {
         let blocks: Vec<_> = (0..rng.usize(0..4))
             .map(|b| {
                 let id = format!("blk_{index}_{b}");
-                match rng.u8(..4) {
+                match rng.u8(..5) {
                     0 => {
                         let mut line = json!({"type": "dialogue", "id": id, "text": "",
                             "speaker": {"npc": "npc_m"}});
@@ -129,6 +129,20 @@ pub fn random_story(seed: u64) -> Project {
                             })
                             .collect();
                         json!({"type": "choice", "id": id, "options": options})
+                    }
+                    3 => {
+                        let outcomes: Vec<_> = (0..rng.usize(1..4))
+                            .map(|o| {
+                                json!({"id": format!("out_{index}_{b}_{o}"),
+                                    "weight": rng.u8(1..100), "effects": effects(rng),
+                                    "to": to(rng, true)})
+                            })
+                            .collect();
+                        let mut chance = json!({"type": "chance", "id": id, "outcomes": outcomes});
+                        if rng.bool() {
+                            chance["when"] = condition(rng, scenes, 1);
+                        }
+                        chance
                     }
                     _ => {
                         let branches: Vec<_> = (0..rng.usize(1..3))

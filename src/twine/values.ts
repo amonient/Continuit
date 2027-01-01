@@ -7,8 +7,7 @@ import { addEntity } from "../story/create";
 import type { Condition, Effect, Project } from "../story/model";
 import type { Compare, Expression } from "./expression";
 import type { Node } from "./nodes";
-
-type Literal = string | number | boolean;
+import { isRandom, oddsOf, randomParts, withValue, type Literal, type Odds } from "./random";
 
 type Kind =
   | { type: "flag"; id: string }
@@ -22,6 +21,8 @@ type Kind =
 export interface Change {
   when?: Condition;
   effects: Effect[];
+  /** What happens instead is up to chance. */
+  outcomes?: { weight: number; effects: Effect[] }[];
 }
 
 /** How to find the scenes that passages became. */
@@ -29,6 +30,8 @@ export interface Places {
   scene: (passage: string) => string | undefined;
   /** The scene being made, or nothing when "this passage" is several scenes. */
   own?: string;
+  /** Lets chance decide, and gives the condition that this turned out to be so. */
+  roll?: (odds: Odds) => Condition;
 }
 
 /** What `reads` gives for whether the player was here before. */
@@ -37,6 +40,8 @@ export const visits = "(visits)";
 /** More words than this are texts, and not something to keep track of. */
 const mostWords = 24;
 const furthest = 1_000_000;
+/** More outcomes than this are too many to look through in a scene. */
+const mostOutcomes = 20;
 
 export class Values {
   #project: Project;
@@ -62,7 +67,8 @@ export class Values {
     for (const [name, uses] of seen) this.#add(name, uses, starts.get(name));
   }
 
-  #add(name: string, uses: Uses, start: Expression | undefined) {
+  #add(name: string, seen: Uses, start: Expression | undefined) {
+    const uses = { ...seen, set: seen.set.flatMap((value) => this.#eachOf(value)) };
     const { world } = this.#project;
     const own = (of: Expression) => of.type === "variable" && of.name === name;
     const types = new Set<string>();
@@ -124,6 +130,34 @@ export class Values {
       }
       this.#kinds.set(name, { type: "word", flags });
     }
+  }
+
+  /** Everything that it can turn out to be, as far as that matters for limits. */
+  #eachOf(value: Expression): Expression[] {
+    const found = this.#chanceIn(value);
+    if (!found) return isRandom(value) ? [] : [value];
+    const { part, odds } = found;
+    let all = [...odds.keys()];
+    const numbers = all.filter((one) => typeof one === "number");
+    if (part !== value && numbers.length === all.length) {
+      // It is one change, so only the largest step each way counts.
+      const [least, most] = [Math.min(...numbers), Math.max(...numbers)];
+      all = least < 0 && most > 0 ? [least, most] : [most > 0 ? most : least];
+    }
+    return all.map((one) => withValue(value, part, one));
+  }
+
+  /** The one part of a value that is up to chance. */
+  #chanceIn(value: Expression): { part: Expression; odds: Odds } | undefined {
+    const literal = (of: Expression) => this.literal(of);
+    const [part, ...more] = randomParts(value, literal);
+    const odds = part && more.length === 0 ? oddsOf(part, literal) : undefined;
+    return odds && odds.size <= mostOutcomes ? { part: part!, odds } : undefined;
+  }
+
+  /** How likely each value is, for something that depends only on chance. */
+  odds(of: Expression): Odds | undefined {
+    return oddsOf(of, (one) => this.literal(one));
   }
 
   #numbers(uses: Uses): Literal[] {
@@ -209,6 +243,14 @@ export class Values {
 
   /** The same condition, or null when there is none. */
   condition(of: Expression, places: Places): Condition | boolean | null {
+    const odds = this.odds(of);
+    if (odds) {
+      const [yes, no] = [true, false].map((is) =>
+        [...odds].reduce((all, [value, often]) => (Boolean(value) === is ? all + often : all), 0),
+      );
+      if (!yes || !no) return Boolean(yes);
+      return places.roll?.(new Map([[true, yes], [false, no]])) ?? null;
+    }
     switch (of.type) {
       case "boolean":
         return of.value;
@@ -324,6 +366,15 @@ export class Values {
   change(name: string, value: Expression, places: Places): Change[] | null {
     const kind = this.#kinds.get(name);
     if (!kind) return null;
+    const chance = this.#chanceIn(value);
+    if (chance) {
+      const { part, odds } = chance;
+      const outcomes = [...odds].flatMap(([one, weight]) => {
+        const changes = this.change(name, withValue(value, part, one), places);
+        return changes?.length === 1 && !changes[0]!.when ? [{ weight, effects: changes[0]!.effects }] : [];
+      });
+      if (outcomes.length === odds.size) return [{ effects: [], outcomes }];
+    }
     const literal = this.literal(value);
     if (kind.type === "stat") {
       const { id: stat, min, max } = kind;
@@ -482,8 +533,8 @@ function each(of: Expression, see: (of: Expression) => void) {
   if ("left" in of) {
     each(of.left, see);
     each(of.right, see);
-  } else if (of.type === "not" || of.type === "limit") each(of.of, see);
-  else if (of.type === "list") of.of.forEach((one) => each(one, see));
+  } else if (of.type === "not" || of.type === "limit" || of.type === "whole") each(of.of, see);
+  else if (of.type === "list" || of.type === "random") of.of.forEach((one) => each(one, see));
 }
 
 export function eachNode(nodes: Node[], see: (node: Node) => void) {

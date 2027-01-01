@@ -2,7 +2,7 @@ import type { Compare, Condition, Effect, Project, Scene } from "./model";
 
 /** Something that can help a condition come true. */
 export type Cause =
-  /** `exit` is set when it takes picking that option. */
+  /** `exit` is set when it takes picking that option, or that outcome coming up. */
   | { type: "scene"; scene: string; exit?: string }
   /** A quest running out of time. */
   | { type: "expiry"; quest: string };
@@ -22,8 +22,8 @@ function changesIn(scene: Scene): Change[] {
   if (!found) {
     found = scene.blocks.flatMap((block): Change[] => {
       if (block.type === "trigger") return block.effects.map((effect) => ({ effect }));
-      if (block.type !== "choice") return [];
-      return block.options.flatMap(({ id, effects = [] }) =>
+      const ways = block.type === "choice" ? block.options : block.type === "chance" ? block.outcomes : [];
+      return ways.flatMap(({ id, effects = [] }) =>
         effects.map((effect) => ({ effect, exit: id })),
       );
     });

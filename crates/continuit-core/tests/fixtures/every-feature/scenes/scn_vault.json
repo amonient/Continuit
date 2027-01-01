@@ -95,6 +95,33 @@
       "id": "blk_7",
       "speaker": "player",
       "text": "Mara, can you hear me?"
+    },
+    {
+      "type": "chance",
+      "id": "blk_8",
+      "when": {
+        "type": "flag",
+        "flag": "flg_met_mara",
+        "is": true
+      },
+      "outcomes": [
+        {
+          "id": "out_a",
+          "weight": 30,
+          "effects": [
+            {
+              "type": "setFlag",
+              "flag": "flg_met_mara",
+              "value": false
+            }
+          ],
+          "to": "continue"
+        },
+        {
+          "id": "out_b",
+          "weight": 70
+        }
+      ]
     }
   ],
   "next": {

@@ -12,11 +12,13 @@ import { newId } from "../story/create";
 import { exits } from "../story/links";
 import type { Block, Condition, Destination, Effect, Project, Scene } from "../story/model";
 import { Chapbook, Snowman } from "./chapbook";
+import type { Expression } from "./expression";
 import type { TwinePassage, TwineStory } from "./file";
 import { Harlowe } from "./harlowe";
 import type { Branch, Node, Target, Why } from "./nodes";
 import type { Passage } from "./passage";
 import { isSame, linesOf, written, type Guard, type Held, type Piece } from "./prose";
+import { isRandom, simplest, type Odds } from "./random";
 import { quietly, SugarCube } from "./sugarcube";
 import { all, eachNode, opposite, reads, short, Values, visits, type Places } from "./values";
 
@@ -74,6 +76,8 @@ type Step =
   | { type: "break" }
   | { type: "guard"; guard: Guard; held: Held; code: string }
   | { type: "change"; held: Held; name: string; when?: Condition; effects: Effect[] }
+  /** With `name`, it changes that variable. */
+  | { type: "chance"; held: Held; name?: string; outcomes: { weight: number; effects?: Effect[]; to?: Destination }[] }
   | { type: "goto"; held: Held; to: Destination | "ending" }
   | { type: "way"; way: Way };
 
@@ -90,7 +94,7 @@ class Import {
   constructor(story: TwineStory, name: string) {
     this.#story = story;
     this.#project = {
-      settings: { format: 3, name },
+      settings: { format: 4, name },
       world: { chapters: [], quests: [], npcs: [], items: [], factions: [], stats: [], areas: [], flags: [] },
       scenes: {},
       layout: { scenes: {} },
@@ -128,9 +132,11 @@ class Import {
       eachNode(nodes, (node) => {
         if (node.type === "include") included.add(node.passage);
         if ((node.type !== "link" && node.type !== "goto") || typeof node.to !== "object") return;
-        linked.add(node.to.passage);
-        const known = this.#leadIn.get(node.to.passage) ?? new Set();
-        this.#leadIn.set(node.to.passage, known.add(from));
+        for (const to of "oneOf" in node.to ? node.to.oneOf : [node.to.passage]) {
+          linked.add(to);
+          const known = this.#leadIn.get(to) ?? new Set();
+          this.#leadIn.set(to, known.add(from));
+        }
       });
     }
     const { start } = this.#story;
@@ -151,7 +157,7 @@ class Import {
     for (const node of first) {
       if (node.type === "lost") this.#lose(undefined, node.why, node.code);
       if (node.type === "if") this.#lose(undefined, "special", node.branches.map((b) => b.when?.code).join(", "));
-      if (node.type === "set" && !this.#isStart(node)) this.#lose(undefined, "change", node.code);
+      if (node.type === "set" && !this.#isStart(node)) this.#lose(undefined, whyOf(node.value), node.code);
     }
 
     for (const { name, tags } of scenes) {
@@ -231,6 +237,9 @@ class Import {
   }
 }
 
+/** With more texts than this to pick from, a scene gets hard to follow. */
+const mostTexts = 6;
+
 /** Twine's passages are 100 wide, and scenes 240. */
 const spread = 2.8;
 
@@ -253,13 +262,18 @@ export const whyNames: Record<Why, string> = {
   special: "Shown around every passage",
 };
 
+/** Why a change to this could not be made. */
+function whyOf(value: Expression): Why {
+  return isRandom(value) ? "random" : "change";
+}
+
 /** Splits off what a passage sets to plain values before it uses them. */
 function beginning(nodes: Node[], known: Set<string>): [Extract<Node, { type: "set" }>[], Node[]] {
   const begins: Extract<Node, { type: "set" }>[] = [];
   const rest: Node[] = [];
   const used = new Set(known);
   for (const node of nodes) {
-    const isPlain = node.type === "set" && reads(node.value).size === 0;
+    const isPlain = node.type === "set" && reads(node.value).size === 0 && !isRandom(node.value);
     if (isPlain && !used.has(node.name)) begins.push(node);
     else rest.push(node);
     eachNode([node], (one) => {
@@ -399,6 +413,23 @@ class SceneMaker {
         this.#trigger(step.held, step.effects, step.when);
         return;
       }
+      case "chance": {
+        const matters = this.#paragraph.some(
+          (piece) => (piece.isValue && step.name) || piece.held.some(({ guard }) => step.name && guard.reads.has(step.name)),
+        );
+        const goes = step.outcomes.some(({ to }) => to !== undefined);
+        if (matters || goes) this.#flush();
+        const when = conditionOf(step.held);
+        const outcomes = step.outcomes.map(({ weight, effects = [], to = "continue" }) => ({
+          id: newId("outcomes"),
+          weight,
+          ...(effects.length > 0 && { effects }),
+          to,
+        }));
+        this.#add({ type: "chance", id: newId("blocks"), ...(when && { when }), outcomes });
+        if (goes && !when) this.#isOver = true;
+        return;
+      }
       case "goto":
         this.#flush();
         this.#leave(step.held, step.to);
@@ -505,9 +536,9 @@ class SceneMaker {
       } else if (step.type === "piece") need(step.piece.held);
       else if (step.type === "goto") need(step.held);
       else if (step.type === "way") ways.push(step.way);
-      else if (step.type === "change") {
+      else if (step.type === "change" || step.type === "chance") {
         need(step.held);
-        change(step.name);
+        if (step.name) change(step.name);
       }
     }
     settle();
@@ -700,20 +731,28 @@ class Steps {
         return;
       case "value": {
         const shown = values.shown(node.of);
+        const odds = shown ? undefined : values.odds(node.of);
+        if (odds && odds.size <= mostTexts) {
+          this.#vary(odds, held, node.code);
+          return;
+        }
         if (shown && "id" in shown) this.#piece(held, `{${shown.id}}`, { isValue: true });
         else if (shown) this.#piece(held, shown.text);
         else {
           // The code stays in the text, so that no sentence has a hole in it.
-          this.#lose("value", node.code);
+          this.#lose(isRandom(node.of) ? "random" : "value", node.code);
           this.#piece(held, node.code);
         }
         return;
       }
       case "set": {
-        const changes = values.isConstant(node.name) ? [] : values.change(node.name, node.value, this.#places);
-        if (!changes) this.#lose("change", node.code);
-        for (const { when, effects } of changes ?? []) {
-          this.#steps.push({ type: "change", held, name: node.name, when, effects });
+        const changes = values.isConstant(node.name)
+          ? []
+          : this.#rolling(held, node.code, (places) => values.change(node.name, node.value, places));
+        if (!changes) this.#lose(whyOf(node.value), node.code);
+        for (const { when, effects, outcomes } of changes ?? []) {
+          if (outcomes) this.#steps.push({ type: "chance", held, name: node.name, outcomes });
+          else this.#steps.push({ type: "change", held, name: node.name, when, effects });
         }
         return;
       }
@@ -721,6 +760,16 @@ class Steps {
         this.#if(node.branches, held);
         return;
       case "goto":
+        if (typeof node.to === "object" && "oneOf" in node.to) {
+          const ways: Odds = new Map();
+          for (const to of node.to.oneOf) ways.set(to, (ways.get(to) ?? 0) + 1);
+          const outcomes = [...simplest(ways)].map(([passage, weight]) => ({
+            weight,
+            to: this.#to({ passage: String(passage) }, node.code),
+          }));
+          this.#steps.push({ type: "chance", held, outcomes });
+          return;
+        }
         this.#steps.push({
           type: "goto",
           held,
@@ -750,6 +799,50 @@ class Steps {
     }
   }
 
+  /**
+   * Works something out that chance can have a part in. Each roll becomes a
+   * step of its own with a flag for how it went, but only if it all works out.
+   */
+  #rolling<T>(held: Held, code: string, work: (places: Places) => T | null): T | null {
+    const { values, project } = this.#in;
+    const { flags } = project.world;
+    const count = flags.length;
+    const isClear = work({ ...this.#places, roll: () => ({ type: "flag", flag: "", is: true }) }) !== null;
+    // That was only a try, which leaves nothing behind.
+    flags.length = count;
+    if (!isClear) return null;
+    return work({
+      ...this.#places,
+      roll: (odds) => {
+        const flag = values.helper(short(`${this.#name}: ${code}`));
+        const outcomes = [...odds].map(([value, weight]): { weight: number; effects: Effect[] } => ({
+          weight,
+          effects: [{ type: "setFlag", flag, value: value === true }],
+        }));
+        this.#steps.push({ type: "chance", held, outcomes });
+        return { type: "flag", flag, is: true };
+      },
+    });
+  }
+
+  /** Shows one of several texts, which takes a flag for each but the last. */
+  #vary(odds: Odds, held: Held, code: string) {
+    const texts = [...odds.keys()].map(String);
+    const flags = texts.slice(0, -1).map((text) => this.#in.values.helper(short(`${this.#name}: ${text || code}`)));
+    const outcomes = [...odds.values()].map((weight, index) => ({
+      weight,
+      effects: flags.map((flag, other): Effect => ({ type: "setFlag", flag, value: other === index })),
+    }));
+    if (flags.length > 0) this.#steps.push({ type: "chance", held, outcomes });
+    let left = held;
+    texts.forEach((text, index) => {
+      const flag = flags[index];
+      const guard: Guard | undefined = flag ? { when: { type: "flag", flag, is: true }, reads: new Set() } : undefined;
+      if (text) this.#piece(guard ? [...left, { guard, is: true }] : left, text);
+      if (guard) left = [...left, { guard, is: false }];
+    });
+  }
+
   #if(branches: Branch[], held: Held) {
     let left = held;
     for (const { when, body } of branches) {
@@ -757,7 +850,8 @@ class Steps {
         this.#all(body, left);
         return;
       }
-      let found = when.of ? this.#in.values.condition(when.of, this.#places) : null;
+      const { of, code } = when;
+      let found = of ? this.#rolling(left, code, (places) => this.#in.values.condition(of, places)) : null;
       const isClear = found !== null;
       if (found === null) {
         this.#in.lose("condition", when.code);
@@ -780,7 +874,7 @@ class Steps {
     if (to === "back") {
       const scene = this.#in.back();
       if (scene) return { scene };
-    } else if (typeof to === "object") {
+    } else if (typeof to === "object" && "passage" in to) {
       const scene = this.#in.sceneOf(to.passage);
       if (scene) return { scene };
       this.#in.lose("missing", code);
@@ -803,7 +897,7 @@ class Steps {
       if (!shown) this.#in.lose("value", node.code);
       return [{ ...plain, text: shown ? shown.text : node.code }];
     });
-    const name = written(words).replace(/\s*\n\s*/g, " ") || (typeof to === "object" ? to.passage : "");
+    const name = written(words).replace(/\s*\n\s*/g, " ") || (typeof to === "object" && "passage" in to ? to.passage : "");
     for (const word of words) this.#piece(held, word.text, { isLink: true, isValue: word.isValue });
 
     const add = (more: Pick<Way, "to" | "effects" | "reveals">) =>
@@ -824,14 +918,16 @@ class Steps {
 
     if (goes) {
       const effects: Effect[] = [];
-      let isPlain = true;
+      // What is up to chance is only decided after the click.
+      let isPlain = !(typeof goes === "object" && "oneOf" in goes);
       const said: [Why, string][] = [];
       for (const node of inside) {
         if (node.type === "lost" || node.type === "input") said.push([node.type === "lost" ? node.why : "input", node.code]);
         if (node.type === "if" || (node.type === "goto" && node !== end)) isPlain = false;
         if (node.type !== "set" || values.isConstant(node.name)) continue;
         const changes = values.change(node.name, node.value, this.#places);
-        if (!changes) said.push(["change", node.code]);
+        if (isRandom(node.value)) isPlain = false;
+        else if (!changes) said.push(["change", node.code]);
         else if (changes.some((change) => change.when)) isPlain = false;
         else effects.push(...changes.flatMap((change) => change.effects));
       }

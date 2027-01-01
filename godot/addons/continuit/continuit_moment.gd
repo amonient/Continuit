@@ -15,6 +15,10 @@ enum Kind {
 	## The story cannot go on. Continuit's checks find these before a player does, unless
 	## the game changes the story's state in a way they do not know.
 	STUCK,
+	## Something is up to chance, and the game decides what comes up.
+	## [method ContinuitPlaythrough.take] goes on. Only a playthrough that asks for chance
+	## stops here.
+	CHANCE,
 }
 
 enum Speaker { NARRATOR, PLAYER, NPC }
@@ -36,7 +40,7 @@ enum Reason {
 	UNDECIDED,
 	## A link leads to a scene that does not exist.
 	NO_DESTINATION,
-	## Every option in a choice is ruled out.
+	## Every option in a choice is ruled out, or a chance has no outcomes.
 	NO_OPTION,
 	## Free roam, with no scene open.
 	NOTHING_OPEN,
@@ -55,11 +59,19 @@ class Option:
 	var rich_text := ""
 
 
+## Something that can come up by chance.
+class Outcome:
+	extends RefCounted
+	var id := ""
+	## The odds, next to those of the other outcomes.
+	var weight := 1
+
+
 var kind := Kind.STUCK
 ## [code]null[/code] in free roam, and when there is no scene to start in.
 var scene: ContinuitEntry
 
-## Of a line or choice. Stays the same for good, so use it for voice lines.
+## Of a line, choice or chance. Stays the same for good, so use it for voice lines.
 var id := ""
 ## What is said, or what the player is asked, with values and the player's name in it.
 ## A choice without a question has none.
@@ -79,6 +91,9 @@ var presence := Presence.HERE
 var options: Array[Option] = []
 ## Options whose condition does not hold, for games that show them greyed out.
 var ruled_out: Array[Option] = []
+
+## Of chance: what can come up, in the author's order.
+var outcomes: Array[Outcome] = []
 
 ## Of free roam: where the player can go.
 var scenes: Array[ContinuitEntry] = []

@@ -50,7 +50,7 @@ func _run() -> void:
 				_same(true, false, "it stopped early")
 			tests += 1
 	print("%d tests, %d checks, %d failed." % [tests, _checked, _faults])
-	quit(1 if _faults or tests < 9 else 0)
+	quit(1 if _faults or tests < 11 else 0)
 
 
 func _same(found: Variant, expected: Variant, what := "") -> void:
@@ -85,6 +85,51 @@ func test_shows_all_there_is_to_a_line() -> void:
 	line = play.now
 	_same([line.speaker, line.npc, line.emotion, line.presence],
 			[ContinuitMoment.Speaker.PLAYER, null, "", ContinuitMoment.Presence.FLASHBACK])
+
+
+## Goes around until the rope is gone, which three in four times takes longer.
+const DICE := """
+	{"id": "scn_a", "name": "Quay", "next": {"scene": "scn_a"}, "blocks": [
+		{"type": "chance", "id": "blk_1", "when": {"type": "item", "item": "itm_rope", "compare": ">=", "value": 1},
+		 "outcomes": [
+			{"id": "out_lost", "weight": 1, "to": "continue",
+			 "effects": [{"type": "takeItem", "item": "itm_rope", "count": 1}]},
+			{"id": "out_kept", "weight": 3, "to": "continue"}]},
+		{"type": "dialogue", "id": "blk_2", "speaker": "narrator", "text": "{itm_rope}"}]}"""
+
+
+func test_rolls_by_the_odds() -> void:
+	var story := ContinuitStory.parse(bundle(DICE))
+	var lost := 0
+	for i in 4000:
+		lost += int(ContinuitPlaythrough.new(story).now.text == "0")
+	_same(lost > 800 and lost < 1200, true, "%d of 4000" % lost)
+
+
+func test_leaves_chance_to_a_game_that_asks() -> void:
+	var story := ContinuitStory.parse(bundle(DICE))
+	var play := ContinuitPlaythrough.new(story, true)
+	_same(play.now.kind, ContinuitMoment.Kind.CHANCE)
+	_same(play.now.outcomes.map(func(o: ContinuitMoment.Outcome) -> Array: return [o.id, o.weight]),
+			[["out_lost", 1], ["out_kept", 3]])
+	play.take("out_gone")
+	play.go_on()
+	_errors(["\"out_gone\" cannot come up now.", "There is no line to go on from."])
+
+	# It still asks after a copy, and a save can go on in a game that does not.
+	var save := play.save()
+	_same(ContinuitPlaythrough.from_save(story, save).now.kind, ContinuitMoment.Kind.LINE)
+	_same(ContinuitPlaythrough.from_save(story, save, true).now.kind, ContinuitMoment.Kind.CHANCE)
+	play = play.copy()
+	play.take("out_kept")
+	_same(play.now.text, "1")
+	play.go_on()
+	play.take("out_lost")
+	play.go_on()
+	_same(play.now.text, "0")
+
+	var empty := begin(bundle("{\"id\": \"scn_a\", \"blocks\": [{\"type\": \"chance\", \"id\": \"blk_1\", \"outcomes\": []}]}"))
+	_same([empty.now.kind, empty.now.reason], [ContinuitMoment.Kind.STUCK, ContinuitMoment.Reason.NO_OPTION])
 
 
 func test_puts_values_and_the_name_in_what_is_said() -> void:
@@ -259,7 +304,7 @@ func test_refuses_what_is_not_a_story_or_save() -> void:
 		_same(ContinuitStory.parse(text), null, text)
 		_same(_watch.take().size(), 1, text)
 	_same(ContinuitStory.read(null), null)
-	_same(ContinuitStory.parse("{\"continuit\": 3}"), null)
+	_same(ContinuitStory.parse("{\"continuit\": 4}"), null)
 	_same(ContinuitStory.parse(bundle(SCENES.replace("choice", "minigame"))), null)
 	_errors(["This is not a story exported from Continuit.",
 			"This story was exported by a newer version of Continuit. Update the Continuit player in this project to play it.",

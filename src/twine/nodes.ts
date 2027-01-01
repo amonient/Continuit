@@ -31,7 +31,8 @@ export interface Test {
   code: string;
 }
 
-export type Target = { passage: string } | "back" | "restart" | "unclear";
+/** Where something leads. One that is listed twice comes up twice as often. */
+export type Target = { passage: string } | { oneOf: string[] } | "back" | "restart" | "unclear";
 
 /** Why something is not the same as it was in Twine. */
 export type Why =

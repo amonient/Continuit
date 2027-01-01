@@ -121,7 +121,7 @@ export class Harlowe extends Passage {
       return this.text(1);
     }
     const whole = () => this.src.slice(start, this.at);
-    const says = (why: "code" | "input" | "media" | "random" | "reveal" | "change"): Node => ({
+    const says = (why: "code" | "input" | "media" | "reveal" | "change"): Node => ({
       type: "lost",
       why,
       code: whole(),
@@ -132,7 +132,7 @@ export class Harlowe extends Passage {
     if (name === "print") return this.value(inside, whole());
     if (name === "display") {
       const to = this.target(inside);
-      return typeof to === "object" ? [{ type: "include", ...to }] : [says("code")];
+      return typeof to === "object" && "passage" in to ? [{ type: "include", ...to }] : [says("code")];
     }
     if (name === "goto") return [{ type: "goto", to: this.target(inside), code: whole() }];
     if (name === "redirect") return [{ type: "goto", to: this.target(inside), code: whole() }];
@@ -142,7 +142,7 @@ export class Harlowe extends Passage {
     const given = split(inside, ",");
     const words = (code: string | undefined): Node[] => {
       const found = this.target(code ?? "");
-      return typeof found === "object" ? this.inner(found.passage) : this.value(code ?? "''", whole());
+      return typeof found === "object" && "passage" in found ? this.inner(found.passage) : this.value(code ?? "''", whole());
     };
     if (name === "linkgoto") {
       return [{ type: "link", text: words(given[0]), to: this.target(given[1] ?? given[0] ?? ""), then: [], code: whole() }];
@@ -162,7 +162,7 @@ export class Harlowe extends Passage {
       const bound = inside.match(/(?:2bind|bind)\s+\$([\w]+)/);
       return bound ? [{ type: "input", name: bound[1]!, code: whole() }] : [says("input")];
     }
-    if (name === "either" || name === "random") return [says("random")];
+    if (name === "either" || name === "random") return this.value(whole());
 
     // The rest changes what is attached to it. Several can be joined with "+".
     let when = name === "if" || name === "unless" || name === "elseif" ? inside : undefined;

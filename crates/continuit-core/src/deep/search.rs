@@ -35,7 +35,10 @@ impl Items {
                 items.places.push((scene, block));
                 firsts.push(items.count);
                 items.count += 1 + match step {
-                    Step::Choice(choices) => choices.len(),
+                    Step::Choice(choices)
+                    | Step::Chance {
+                        outcomes: choices, ..
+                    } => choices.len(),
                     Step::Check { branches, .. } => branches.len(),
                     _ => 0,
                 };
@@ -49,7 +52,7 @@ impl Items {
         self.blocks[scene][block]
     }
 
-    /// An option or branch.
+    /// An option, branch or outcome.
     pub fn part(&self, scene: usize, block: usize, part: usize) -> usize {
         self.blocks[scene][block] + 1 + part
     }
@@ -111,6 +114,7 @@ pub(super) struct Prospects {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum DoomedBy {
+    /// Or an outcome.
     Option {
         scene: usize,
         block: usize,
@@ -132,7 +136,7 @@ const NO_MOVE: u32 = u32::MAX;
 struct Edge {
     from: u32,
     to: u32,
-    /// The option or scene, or [`NO_MOVE`] for carrying on after a line.
+    /// The option, outcome or scene, or [`NO_MOVE`] for carrying on after a line.
     action: u32,
 }
 
@@ -213,7 +217,10 @@ impl<'a> Search<'a> {
         let decisions = self.decisions[from as usize];
         match state.at {
             At::Block { scene, block } => match &story.scenes[scene].steps[block] {
-                Step::Choice(choices) => {
+                Step::Choice(choices)
+                | Step::Chance {
+                    outcomes: choices, ..
+                } => {
                     for (option, choice) in choices.iter().enumerate() {
                         if holds_or_none(&choice.when, &state) {
                             met.items.insert(self.items.part(scene, block, option));
@@ -409,7 +416,10 @@ impl<'a> Search<'a> {
         match self.place(state) {
             At::Stuck(Stuck::Undecided { .. }) => true,
             At::Block { scene, block } => {
-                matches!(&self.story.scenes[scene].steps[block], Step::Choice(c) if c.is_empty())
+                matches!(
+                    &self.story.scenes[scene].steps[block],
+                    Step::Choice(c) | Step::Chance { outcomes: c, .. } if c.is_empty()
+                )
             }
             _ => false,
         }

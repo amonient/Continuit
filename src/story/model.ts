@@ -131,7 +131,7 @@ export type Next = "unset" | "leave" | "ending" | { scene: string };
 export type Destination = "unset" | "continue" | "leave" | { scene: string };
 export type Speaker = "narrator" | "player" | { npc: string };
 
-export type Block = DialogueBlock | ChoiceBlock | TriggerBlock | CheckBlock;
+export type Block = DialogueBlock | ChoiceBlock | TriggerBlock | CheckBlock | ChanceBlock;
 
 export interface DialogueBlock {
   type: "dialogue";
@@ -175,6 +175,22 @@ export interface CheckBlock {
 export interface Branch {
   id: string;
   when: Condition;
+  to?: Destination;
+}
+
+/** Something that happens by itself, as likely as it is written. */
+export interface ChanceBlock {
+  type: "chance";
+  id: string;
+  when?: Condition;
+  outcomes: Outcome[];
+}
+
+export interface Outcome {
+  id: string;
+  /** The odds, next to those of the other outcomes. At least 1. */
+  weight: number;
+  effects?: Effect[];
   to?: Destination;
 }
 

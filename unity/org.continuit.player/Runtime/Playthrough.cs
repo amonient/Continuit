@@ -15,17 +15,26 @@ namespace Continuit
         /// </summary>
         const int AutomaticLimit = 10000;
 
+        static readonly Random Dice = new Random();
+
         enum Place { Block, Roaming, Ended, Stuck }
 
         readonly int[] values;
+        readonly bool asksChance;
         Place place;
         int scene = -1, block;
         StuckReason reason;
         string playerName;
 
         /// <summary>Begins a new game.</summary>
-        public Playthrough(Story story)
+        /// <param name="asksChance">
+        /// Leaves what is up to chance to the game: <see cref="Now"/> is then a
+        /// <see cref="Chance"/>, and <see cref="Take"/> goes on. Without it, the player
+        /// rolls by itself and never stops for that.
+        /// </param>
+        public Playthrough(Story story, bool asksChance = false)
         {
+            this.asksChance = asksChance;
             Story = story ?? throw new ArgumentNullException(nameof(story));
             values = new int[story.Variables.Count];
             for (var i = 0; i < values.Length; i++) values[i] = story.Variables[i].Start;
@@ -43,6 +52,7 @@ namespace Continuit
         {
             Story = other.Story;
             values = (int[])other.values.Clone();
+            asksChance = other.asksChance;
             place = other.place;
             scene = other.scene;
             block = other.block;
@@ -118,6 +128,37 @@ namespace Continuit
             throw new InvalidOperationException($"\"{optionId}\" is not an option now.");
         }
 
+        /// <summary>Goes on from a <see cref="Chance"/> with the outcome that came up.</summary>
+        public void Take(string outcomeId)
+        {
+            var outcome = Now is Chance
+                ? ((ChanceStep)Story.Steps[scene].Steps[block]).Outcomes.Find(o => o.Id == outcomeId)
+                : null;
+            if (outcome == null) throw new InvalidOperationException($"\"{outcomeId}\" cannot come up now.");
+            Take(outcome);
+            Proceed();
+        }
+
+        void Take(OutcomeStep outcome)
+        {
+            Apply(outcome.Changes);
+            Follow(outcome.To);
+        }
+
+        static OutcomeStep Roll(List<OutcomeStep> outcomes)
+        {
+            long all = 0;
+            foreach (var outcome in outcomes) all += outcome.Weight;
+            double left;
+            lock (Dice) left = Dice.NextDouble() * all;
+            foreach (var outcome in outcomes)
+            {
+                left -= outcome.Weight;
+                if (left < 0) return outcome;
+            }
+            return outcomes[outcomes.Count - 1];
+        }
+
         public void Enter(StoryScene scene) => Enter(scene?.Id);
 
         /// <summary>Walks into a scene from free roam.</summary>
@@ -149,6 +190,10 @@ namespace Continuit
             {
                 case Place.Block:
                     if (Story.Steps[scene].Steps[block] is LineStep line) return new Line(at, line, Shown);
+                    if (Story.Steps[scene].Steps[block] is ChanceStep chance)
+                        return chance.Outcomes.Count == 0
+                            ? (Moment)new Stuck(at, StuckReason.NoOption)
+                            : new Chance(at, chance);
                     var step = (ChoiceStep)Story.Steps[scene].Steps[block];
                     var options = new List<Option>();
                     var ruledOut = new List<Option>();
@@ -196,6 +241,11 @@ namespace Continuit
                     case CheckStep check:
                         var branch = check.Branches.FindIndex(b => b.When.Holds(values));
                         Follow(branch < 0 ? check.Otherwise : check.Branches[branch].To);
+                        break;
+                    case ChanceStep chance:
+                        if (!Condition.HoldsOrNone(chance.When, values)) block++;
+                        else if (asksChance || chance.Outcomes.Count == 0) return;
+                        else Take(Roll(chance.Outcomes));
                         break;
                 }
             }

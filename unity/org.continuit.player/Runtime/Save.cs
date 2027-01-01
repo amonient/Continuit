@@ -49,14 +49,15 @@ namespace Continuit
         /// it starts as in a new game. If the place the player was at is gone, they
         /// are put at the start of that scene, or in free roam without it.
         /// </summary>
+        /// <param name="asksChance">As when beginning a new game. It is not in the save.</param>
         /// <exception cref="FormatException">The text is not a save.</exception>
-        public static Playthrough Load(Story story, string save)
+        public static Playthrough Load(Story story, string save, bool asksChance = false)
         {
             var json = Json.Read(save) as JsonObject;
             var saved = json?.Object("values");
             if (saved == null || json.Number("continuitSave") != 1)
                 throw new FormatException("This is not a save that this player can read.");
-            var loaded = new Playthrough(story);
+            var loaded = new Playthrough(story, asksChance);
             loaded.Restore(json, saved);
             return loaded;
         }
@@ -93,9 +94,10 @@ namespace Continuit
             {
                 var id = json.Text("block");
                 var steps = Story.Steps[scene].Steps;
-                var index = steps.FindIndex(s => s.Id == id && (s is LineStep || s is ChoiceStep));
+                var index = steps.FindIndex(s => s.Id == id && (s is LineStep || s is ChoiceStep || s is ChanceStep));
                 GoTo(scene, Math.Max(0, index));
-                if (index < 0) Run();
+                // A game that asks for chance can save there, and may not ask any more.
+                if (index < 0 || steps[index] is ChanceStep) Run();
             }
             Now = Look();
         }

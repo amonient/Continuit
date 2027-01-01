@@ -123,6 +123,7 @@ fn can_finish(story: &Story, state: &State) -> bool {
             Moment::Stuck(_) => vec![],
             Moment::Line { .. } => vec![Action::Continue],
             Moment::Choice { options, .. } => options.into_iter().map(Action::Pick).collect(),
+            Moment::Chance { outcomes, .. } => (0..outcomes).map(Action::Pick).collect(),
             Moment::Roaming { scenes } => scenes.into_iter().map(Action::Enter).collect(),
         };
         for action in actions {
@@ -149,7 +150,8 @@ fn block_id(block: &Block) -> &str {
     let (Block::Dialogue { id, .. }
     | Block::Choice { id, .. }
     | Block::Trigger { id, .. }
-    | Block::Check { id, .. }) = block;
+    | Block::Check { id, .. }
+    | Block::Chance { id, .. }) = block;
     id.as_str()
 }
 
@@ -184,6 +186,16 @@ fn play_everything(project: &Project, story: &Story) -> Option<Playthroughs> {
                 };
                 let action = |&i: &usize| (Action::Pick(i), options[i].id.to_string());
                 offered.iter().map(action).collect()
+            }
+            Moment::Chance {
+                scene: s, block, ..
+            } => {
+                let Block::Chance { outcomes, .. } = &scene(project, story, *s).blocks[*block]
+                else {
+                    unreachable!()
+                };
+                let action = |(i, o): (usize, &Outcome)| (Action::Pick(i), o.id.to_string());
+                outcomes.iter().enumerate().map(action).collect()
             }
             Moment::Roaming { scenes } => {
                 let action = |&s: &usize| (Action::Enter(s), story.scene_id(s).to_string());
@@ -299,7 +311,11 @@ fn is_undecided(project: &Project, story: &Story, moment: &Moment) -> bool {
         Moment::Stuck(Stuck::Undecided { .. }) => true,
         Moment::Stuck(Stuck::NoOption { scene: s, block }) => {
             let block = &scene(project, story, *s).blocks[*block];
-            matches!(block, Block::Choice { options, .. } if options.is_empty())
+            match block {
+                Block::Choice { options, .. } => options.is_empty(),
+                Block::Chance { outcomes, .. } => outcomes.is_empty(),
+                _ => false,
+            }
         }
         _ => false,
     }
@@ -366,7 +382,10 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
     let mut stopped_in = BTreeSet::new();
     for moment in &all.moments {
         match moment {
-            Moment::Line { scene: s, block } => {
+            Moment::Line { scene: s, block }
+            | Moment::Chance {
+                scene: s, block, ..
+            } => {
                 stopped_in.insert(*s);
                 lines_and_options.insert(block_id(&scene(project, story, *s).blocks[*block]));
             }
@@ -392,7 +411,9 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
         for (position, block) in scene.blocks.iter().enumerate() {
             let here = (id.clone(), position);
             match block {
-                Block::Dialogue { id, .. } if !lines_and_options.contains(id.as_str()) => {
+                Block::Dialogue { id, .. } | Block::Chance { id, .. }
+                    if !lines_and_options.contains(id.as_str()) =>
+                {
                     found.insert(format!("unreachable {id}{mark}"), None);
                 }
                 Block::Choice { options, .. } => {

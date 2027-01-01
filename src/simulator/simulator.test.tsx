@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Alert } from "../alerts/model";
 import { editor } from "../editor/editor";
 import { desktop, show } from "../test/desktop";
@@ -86,6 +86,32 @@ describe("The simulator", () => {
         moves: [{ type: "pick", option: "opt_lie" }],
       }),
     );
+  });
+
+  it("rolls for what is up to chance, or does what the author wants to see", async () => {
+    const project = structuredClone(linear);
+    project.scenes["scn_carriage"]!.blocks.push({
+      type: "chance",
+      id: "blk_dark",
+      outcomes: [
+        { id: "out_lit", weight: 30, to: { scene: "scn_guard" } },
+        { id: "out_dark", weight: 70, effects: [{ type: "setFlag", flag: "flg_honest", value: false }] },
+      ],
+    });
+    const at = { scene: "scn_carriage", block: "blk_dark" };
+    const asked = stayAt({
+      events: [{ type: "chanced", ...at, outcome: "out_lit" }],
+      now: { type: "chance", ...at },
+    });
+    show(project);
+    await click(screen.getByRole("button", { name: "Play" }));
+    expect(await pane().findByText("By chance: outcome 1 (30%)")).toBeTruthy();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.9);
+    await click(pane().getByRole("button", { name: "Roll" }));
+    await waitFor(() => expect(asked.at(-1)!.moves).toEqual([{ type: "chance", outcome: "out_dark" }]));
+    random.mockRestore();
+    await click(pane().getByRole("button", { name: /^Outcome 1 \(30%\)/ }));
+    await waitFor(() => expect(asked.at(-1)!.moves[1]).toEqual({ type: "chance", outcome: "out_lit" }));
   });
 
   it("changes the state before the scene begins, and later as a move", async () => {

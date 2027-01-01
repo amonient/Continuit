@@ -125,9 +125,10 @@ the links and simple values do.
 | Variable with one of a few words | A flag for each word |
 | List, such as what the player carries | An item or flag for each thing in it |
 | Text or link inside an `if` | The same, under **When** |
+| `random`, `either` and the like | A **Chance** block, with a flag or stat for what came up when something depends on it |
 | Passage without a way on | Ending |
 
-After the import, Continuit lists what did not carry over, such as chance, pictures, scripts and
+After the import, Continuit lists what did not carry over, such as pictures, scripts and
 questions the player types an answer to. The list is also in the notes of each scene, so you can
 do one after the other. In the story itself:
 
@@ -154,6 +155,7 @@ A scene is a list of blocks, played from top to bottom:
 | **Choice** | The player picks an option |
 | **Trigger** | Changes something, such as giving an item, without the player seeing it |
 | **Check** | Goes one way or another by what has happened, without asking |
+| **Chance** | Leaves it to luck which of several things happens |
 
 **After the last block** says what comes next: another scene, free roam or the
 end. In **free roam** the player decides where to go. They can walk into any scene
@@ -171,6 +173,19 @@ Conditions decide everything about order. They look the same wherever they are.
 | After any two of three | Choose the condition **At least** and add all three |
 | A mission that helps but is not needed | Put the condition on a line or option in the scene, not on the scene |
 | Only for a while | Press **Close for good when…** and say when. To use days, turn on the **Day counter** in the project settings |
+
+### Leave something to chance
+
+Add a **Chance** block when luck decides, such as whether the guard notices the player. Give each
+outcome how likely it is, where it leads and what it changes. Players do not see the block: one of
+the outcomes simply happens.
+
+- The numbers are percentages when they add up to 100. Otherwise they are shares, so that 1, 1
+  and 1 are a third each, and the percentage is shown next to them.
+- To tell later how it went, let an outcome turn on a flag.
+- The checks try every outcome, however unlikely. An ending that only bad luck can rule out is
+  still one that some player will not get to.
+- On a web page, going **Back** and on again can turn out differently.
 
 ### Values and styles in text
 

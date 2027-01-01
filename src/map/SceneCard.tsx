@@ -97,6 +97,8 @@ function ExitRow({ exit, color, mark }: { exit: Exit; color: string; mark: Sever
         return `If ${describe(from.when, project)}`;
       case "otherwise":
         return "Otherwise";
+      case "outcome":
+        return `${from.share} chance`;
       case "next":
         return "Then";
     }

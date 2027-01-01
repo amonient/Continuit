@@ -75,6 +75,7 @@ pub enum Place {
     Block(SceneId, BlockId),
     Option(SceneId, BlockId, OptionId),
     Branch(SceneId, BlockId, BranchId),
+    Outcome(SceneId, BlockId, OutcomeId),
 }
 
 impl Place {
@@ -93,6 +94,7 @@ impl Place {
             Self::Block(_, id) => id.as_str(),
             Self::Option(_, _, id) => id.as_str(),
             Self::Branch(_, _, id) => id.as_str(),
+            Self::Outcome(_, _, id) => id.as_str(),
         }
     }
 }
@@ -167,6 +169,12 @@ pub(crate) enum Step {
     Check {
         branches: Vec<(Cond, Go)>,
         otherwise: Go,
+    },
+    /// Like a choice, but nobody gets to pick.
+    Chance {
+        when: Option<Cond>,
+        /// How likely each is makes no difference to what can happen.
+        outcomes: Vec<Choice>,
     },
 }
 
@@ -456,7 +464,8 @@ impl<'a> Compiler<'a> {
         let (Block::Dialogue { id, .. }
         | Block::Choice { id, .. }
         | Block::Trigger { id, .. }
-        | Block::Check { id, .. }) = block;
+        | Block::Check { id, .. }
+        | Block::Chance { id, .. }) = block;
         let here = Place::Block(scene_id.clone(), id.clone());
         self.place = here.clone();
 
@@ -516,6 +525,20 @@ impl<'a> Compiler<'a> {
                     self.place = here;
                     self.destination(otherwise)
                 },
+            },
+            Block::Chance { when, outcomes, .. } => Step::Chance {
+                when: self.optional_condition(when),
+                outcomes: outcomes
+                    .iter()
+                    .map(|o| {
+                        self.place = Place::Outcome(scene_id.clone(), id.clone(), o.id.clone());
+                        Choice {
+                            when: None,
+                            changes: self.effects(&o.effects),
+                            to: self.destination(&o.to),
+                        }
+                    })
+                    .collect(),
             },
         }
     }

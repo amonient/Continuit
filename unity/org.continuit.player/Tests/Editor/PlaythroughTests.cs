@@ -75,6 +75,49 @@ namespace Continuit.Tests
             Assert.That((choice.Prompt, choice.RichPrompt, choice.Options[0].Text), Is.EqualTo(("0", "<i>0</i>", "0")));
         }
 
+        /// <summary>Goes around until the rope is gone, which three in four times takes longer.</summary>
+        const string Dice = @"
+            {""id"": ""scn_a"", ""name"": ""Quay"", ""next"": {""scene"": ""scn_a""}, ""blocks"": [
+                {""type"": ""chance"", ""id"": ""blk_1"", ""when"": {""type"": ""item"", ""item"": ""itm_rope"", ""compare"": "">="", ""value"": 1},
+                 ""outcomes"": [
+                    {""id"": ""out_lost"", ""weight"": 1, ""to"": ""continue"",
+                     ""effects"": [{""type"": ""takeItem"", ""item"": ""itm_rope"", ""count"": 1}]},
+                    {""id"": ""out_kept"", ""weight"": 3, ""to"": ""continue""}]},
+                {""type"": ""dialogue"", ""id"": ""blk_2"", ""speaker"": ""narrator"", ""text"": ""{itm_rope}""}]}";
+
+        [Test]
+        public void RollsByTheOdds()
+        {
+            var story = Story.Parse(Bundle(Dice));
+            var lost = Enumerable.Range(0, 4000).Count(_ => ((Line)new Playthrough(story).Now).Text == "0");
+            Assert.That(lost, Is.InRange(800, 1200));
+        }
+
+        [Test]
+        public void LeavesChanceToAGameThatAsks()
+        {
+            var story = Story.Parse(Bundle(Dice));
+            var play = new Playthrough(story, asksChance: true);
+            var chance = (Chance)play.Now;
+            Assert.That(chance.Outcomes.Select(o => (o.Id, o.Weight)), Is.EqualTo(new[] { ("out_lost", 1), ("out_kept", 3) }));
+            Assert.Throws<InvalidOperationException>(() => play.Take("out_gone"));
+            Assert.Throws<InvalidOperationException>(() => play.Continue());
+
+            // It still asks after a copy, and a save can go on in a game that does not.
+            var save = play.Save();
+            Assert.That(Playthrough.Load(story, save).Now, Is.InstanceOf<Line>());
+            play = play.Copy();
+            play.Take("out_kept");
+            Assert.That(((Line)play.Now).Text, Is.EqualTo("1"));
+            play.Continue();
+            play.Take("out_lost");
+            play.Continue();
+            Assert.That(((Line)play.Now).Text, Is.EqualTo("0"));
+
+            var empty = Story.Parse(Bundle(@"{""id"": ""scn_a"", ""blocks"": [{""type"": ""chance"", ""id"": ""blk_1"", ""outcomes"": []}]}"));
+            Assert.That(((Stuck)new Playthrough(empty).Now).Reason, Is.EqualTo(StuckReason.NoOption));
+        }
+
         [Test]
         public void TellsWhichOptionsAreRuledOut()
         {
@@ -221,7 +264,7 @@ namespace Continuit.Tests
         {
             foreach (var text in new[] { "", "{}", "[1", "{\"continuit\": 1.5}", "{\"continuit\": 1} x", "{\"format\": 1}" })
                 Assert.Throws<FormatException>(() => Story.Parse(text), text);
-            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 3}")).Message,
+            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 4}")).Message,
                 Does.Contain("newer version"));
             Assert.That(Assert.Throws<FormatException>(() => Story.Parse(Bundle(Scenes.Replace("choice", "minigame")))).Message,
                 Is.EqualTo("This player does not know the block \"minigame\"."));

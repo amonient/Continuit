@@ -219,3 +219,59 @@ fn a_link_that_play_never_gets_to_excuses_nothing() {
         assert!(routes.alerts.iter().all(|a| a.severity == Severity::Broken));
     }
 }
+
+#[test]
+fn every_outcome_of_a_chance_is_tried() {
+    let outcome = |id: &str, to: Value| json!({"id": id, "weight": 1, "to": to});
+    let project = scenes(json!({
+        "scn_a": {"name": "", "blocks": [{"type": "chance", "id": "blk_c", "outcomes": [
+            {"id": "out_likely", "weight": 999_999, "to": {"scene": "scn_end"}},
+            outcome("out_rare", json!("leave"))]}]},
+        "scn_end": {"name": "", "next": "ending"}
+    }));
+    let (instant, routes) = all(&project);
+    assert_eq!(instant, []);
+    let [alert] = &routes.alerts[..] else {
+        panic!("{:?}", routes.alerts);
+    };
+    assert_eq!(alert.problem, Problem::SoftLock);
+    assert_eq!(alert.place.part.as_deref(), Some("out_rare"));
+    assert_eq!(
+        serde_json::to_value(route(&project, &routes, &Problem::SoftLock)).unwrap(),
+        json!({"after": {"type": "nothingOpen"}, "steps": [
+            {"type": "start", "scene": "scn_a"},
+            {"type": "pick", "scene": "scn_a", "block": "blk_c", "option": "out_rare"},
+            {"type": "out", "scene": "scn_a", "exit": "out_rare", "to": null}]})
+    );
+    let replay = routes.replay(&project, &Story::new(&project), 0).unwrap();
+    assert_eq!(
+        serde_json::to_value(replay.moves).unwrap(),
+        json!([{"type": "chance", "outcome": "out_rare"}])
+    );
+
+    // What is not decided is said once for each, and nothing here can be reached.
+    let project = scenes(json!({
+        "scn_a": {"name": "", "next": "ending", "blocks": [
+            {"type": "chance", "id": "blk_c", "outcomes": [{"id": "out_open", "weight": 1}],
+             "when": {"type": "scenePlayed", "scene": "scn_a", "is": true}},
+            {"type": "chance", "id": "blk_never", "outcomes": [],
+             "when": {"type": "any", "of": []}}]}
+    }));
+    let (instant, routes) = all(&project);
+    let found = |alerts: &[Alert]| -> Vec<_> {
+        let place = |a: &Alert| (a.place.block.clone().unwrap(), a.problem.clone());
+        alerts.iter().map(place).collect()
+    };
+    assert_eq!(
+        found(&instant),
+        [
+            ("blk_c".into(), Problem::Unfinished),
+            ("blk_never".into(), Problem::Unfinished),
+            ("blk_never".into(), Problem::Contradiction),
+        ]
+    );
+    assert_eq!(
+        found(&routes.alerts),
+        [("blk_c".into(), Problem::Unreachable { unfinished: false })]
+    );
+}

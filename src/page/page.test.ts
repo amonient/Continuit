@@ -223,6 +223,55 @@ test("every look can be read", () => {
   expect(coloursOf({ theme: "forest" }, false)).toEqual(themes.forest);
 });
 
+/** The ferry, with a storm that is up to chance before the choice. */
+const stormy = () =>
+  lamp(({ jetty }) => {
+    jetty.blocks.splice(1, 0, {
+      type: "chance",
+      id: "blk_storm",
+      outcomes: [
+        { id: "out_storm", weight: 1, to: { scene: "scn_dawn" } },
+        { id: "out_calm", weight: 3, to: "continue" },
+      ],
+    });
+  });
+
+test("rolls by itself, and again after going back", async () => {
+  const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+  await open(stormy());
+  press("Continue");
+  expect(buttons().map((b) => b.textContent)).toEqual(["Swim"]);
+
+  // Opening it again changes nothing that was decided.
+  random.mockReturnValue(0);
+  await open(stormy());
+  expect(buttons().map((b) => b.textContent)).toEqual(["Swim"]);
+  id("back").click();
+  expect(said()).toEqual(["<b>Dark</b> water."]);
+  expect(id("back").hidden).toBe(true);
+  press("Continue");
+  expect(said()).toContain("You made it.");
+});
+
+test("chance at the very start is nothing to go back from", async () => {
+  await open(
+    lamp(({ jetty }) => {
+      jetty.blocks = [{ type: "chance", id: "blk_s", outcomes: [{ id: "out_s", weight: 1, to: "continue" }] }, ...jetty.blocks];
+    }),
+  );
+  expect(said()).toEqual(["<b>Dark</b> water."]);
+  expect(id("back").hidden).toBe(true);
+});
+
+test("chance that never lets go ends in a gap", async () => {
+  await open(
+    lamp(({ jetty }) => {
+      jetty.blocks = [{ type: "chance", id: "blk_s", outcomes: [{ id: "out_s", weight: 1, to: { scene: "scn_jetty" } }] }];
+    }),
+  );
+  expect(id("now").textContent).toContain("a gap in the story");
+});
+
 test("a gap in the story is not blamed on the reader", async () => {
   await open(lamp(({ dawn }) => (dawn.next = "unset")));
   for (const name of ["Continue", "Swim", "Continue", "Continue"]) press(name);

@@ -20,6 +20,7 @@ or never reach what you wrote.
 
 - **Any kind of game**: scenes one after another, side quests in any order, free roam,
   and quests that run out of time.
+- **Chance**: give the guard a 30% chance to notice the player. The checks try every outcome.
 - **Honest checks**: every fault comes with the steps that lead to it. When a story has
   too many routes to try them all, it says so.
 - **A simulator** to play any scene in any situation.

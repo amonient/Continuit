@@ -11,6 +11,8 @@ export function copyBlocks(blocks: Block[]): Block[] {
         return { ...block, id, options: block.options.map((o) => ({ ...o, id: newId("options") })) };
       case "check":
         return { ...block, id, branches: block.branches.map((b) => ({ ...b, id: newId("branches") })) };
+      case "chance":
+        return { ...block, id, outcomes: block.outcomes.map((o) => ({ ...o, id: newId("outcomes") })) };
       default:
         return { ...block, id };
     }

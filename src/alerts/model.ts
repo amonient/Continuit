@@ -33,7 +33,7 @@ export interface Spot {
   /** The scene, when it is about something in one. */
   id: string;
   block?: string;
-  /** An option or branch in the block. */
+  /** An option, branch or outcome in the block. */
   part?: string;
 }
 

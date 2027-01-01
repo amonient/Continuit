@@ -4,6 +4,11 @@
 
 - Export a story to Godot, with a player for your game and a sample scene
 - Find and replace in the whole story, with a look at each change first
+- Chance: a block for what luck decides, with odds for each outcome. The checks try them all, and
+  stories from Twine keep their `random` and `either`
+
+Projects are saved in a newer format, which 1.2.0 cannot open. Games need the new player package
+for stories with chance in them. Other stories still play in the older one.
 
 ## 1.2.0
 

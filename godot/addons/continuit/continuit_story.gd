@@ -7,7 +7,7 @@ extends RefCounted
 ## The version of this player.
 const VERSION := "1.2.0"
 ## The version of the exported file that this player reads.
-const BUNDLE_VERSION := 2
+const BUNDLE_VERSION := 3
 
 enum NpcStatus { ALIVE, DEAD, MISSING }
 enum QuestStatus { NOT_STARTED, ACTIVE, COMPLETED, FAILED }
@@ -71,7 +71,7 @@ enum _Of {
 	## Set once the "until" of a quest or scene has held.
 	EXPIRED,
 }
-enum _Does { LINE, CHOICE, TRIGGER, CHECK }
+enum _Does { LINE, CHOICE, TRIGGER, CHECK, CHANCE }
 
 # Where a link leads, when that is not the position of a scene.
 const _UNDECIDED := -1
@@ -178,6 +178,13 @@ class _Branch:
 	var to: int
 
 
+class _Outcome:
+	var id: String
+	var weight: int
+	var changes: Array[_Change] = []
+	var to: int
+
+
 ## A block. Which of these it has depends on what it does.
 class _Step:
 	var does: _Does
@@ -192,6 +199,7 @@ class _Step:
 	var changes: Array[_Change] = []
 	var branches: Array[_Branch] = []
 	var otherwise: int
+	var outcomes: Array[_Outcome] = []
 
 
 ## When a quest can be begun. Variables are -1 when there is none.
@@ -551,6 +559,16 @@ func _read_block(json: Dictionary, presence: int) -> _Step:
 				branch.when = _read_condition(each, "when")
 				branch.to = _read_link(each, "to")
 				step.branches.append(branch)
+		"chance":
+			step.does = _Does.CHANCE
+			step.when = _optional_condition(json, "when")
+			for each in _objects(json, "outcomes"):
+				var outcome := _Outcome.new()
+				outcome.id = _text(each, "id")
+				outcome.weight = maxi(1, _number(each, "weight"))
+				outcome.changes = _read_effects(each)
+				outcome.to = _read_link(each, "to")
+				step.outcomes.append(outcome)
 		_:
 			_unknown("block", type)
 	return step

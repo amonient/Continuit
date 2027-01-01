@@ -48,11 +48,14 @@ var _scene := -1
 var _block := 0
 var _reason := ContinuitMoment.Reason.NO_START
 var _player_name := ""
+var _asks_chance := false
 
 
-## Begins a new game.
-func _init(of_story: ContinuitStory) -> void:
+## Begins a new game. What is up to chance is rolled by itself. With [param asks_chance]
+## it is left to the game: [member now] then stops there, and [method take] goes on.
+func _init(of_story: ContinuitStory, asks_chance := false) -> void:
 	story = of_story
+	_asks_chance = asks_chance
 	for variable in story._variables:
 		_values.append(variable.start)
 	_expire()
@@ -66,7 +69,7 @@ func _init(of_story: ContinuitStory) -> void:
 
 ## A playthrough that goes on separately from here, such as for stepping back.
 func copy() -> ContinuitPlaythrough:
-	var other := ContinuitPlaythrough.new(story)
+	var other := ContinuitPlaythrough.new(story, _asks_chance)
 	other._values = _values.duplicate()
 	other._place = _place
 	other._scene = _scene
@@ -96,6 +99,17 @@ func pick(option_id: String) -> void:
 				_proceed()
 				return
 	push_error("\"%s\" is not an option now." % option_id)
+
+
+## Goes on from chance with the one of its [member ContinuitMoment.outcomes] that came up.
+func take(outcome_id: String) -> void:
+	if now.kind == ContinuitMoment.Kind.CHANCE:
+		for outcome in story._scenes[_scene].steps[_block].outcomes:
+			if outcome.id == outcome_id:
+				_take(outcome)
+				_proceed()
+				return
+	push_error("\"%s\" cannot come up now." % outcome_id)
 
 
 ## Walks into one of the [member ContinuitMoment.scenes] from free roam.
@@ -271,13 +285,14 @@ func save() -> String:
 ## Goes on from a save. When the story has changed since, anything new in it starts as in
 ## a new game. If the place the player was at is gone, they are put at the start of that
 ## scene, or in free roam without it. Gives [code]null[/code] when it is not a save.
-static func from_save(of_story: ContinuitStory, text: String) -> ContinuitPlaythrough:
+## Whether the game is asked for chance is not in the save.
+static func from_save(of_story: ContinuitStory, text: String, asks_chance := false) -> ContinuitPlaythrough:
 	var json := JSON.new()
 	var saved: Variant = json.data if json.parse(text) == OK else null
 	if not saved is Dictionary or saved.get("continuitSave") != 1 or not saved.get("values") is Dictionary:
 		push_error("This is not a save that this player can read.")
 		return null
-	var play := ContinuitPlaythrough.new(of_story)
+	var play := ContinuitPlaythrough.new(of_story, asks_chance)
 	play._restore(saved)
 	return play
 
@@ -315,7 +330,8 @@ func _restore(saved: Dictionary) -> void:
 		while index >= 0 and not (steps[index].id == saved.get("block") and _stops(steps[index])):
 			index -= 1
 		_go_to(_scene, maxi(0, index))
-		if index < 0:
+		# A game that asks for chance can save there, and may not ask any more.
+		if index < 0 or steps[index].does == ContinuitStory._Does.CHANCE:
 			_run()
 	now = _look()
 
@@ -346,9 +362,9 @@ func _holds(condition: ContinuitStory._Condition) -> bool:
 	return condition == null or condition.holds(_values)
 
 
-## Whether a block waits for the player.
+## Whether a block can wait for the player or the game.
 static func _stops(step: ContinuitStory._Step) -> bool:
-	return step.does == ContinuitStory._Does.LINE or step.does == ContinuitStory._Does.CHOICE
+	return step.does in [ContinuitStory._Does.LINE, ContinuitStory._Does.CHOICE, ContinuitStory._Does.CHANCE]
 
 
 func _look() -> ContinuitMoment:
@@ -369,6 +385,14 @@ func _look() -> ContinuitMoment:
 				moment.emotion = step.emotion
 				moment.presence = step.presence
 				return moment
+			if step.does == ContinuitStory._Does.CHANCE:
+				moment.kind = ContinuitMoment.Kind.CHANCE
+				for each in step.outcomes:
+					var outcome := ContinuitMoment.Outcome.new()
+					outcome.id = each.id
+					outcome.weight = each.weight
+					moment.outcomes.append(outcome)
+				return moment if step.outcomes else _stuck(ContinuitMoment.Reason.NO_OPTION, moment.scene)
 			moment.kind = ContinuitMoment.Kind.CHOICE
 			for each in step.options:
 				var option := ContinuitMoment.Option.new()
@@ -429,8 +453,33 @@ func _run() -> void:
 						to = branch.to
 						break
 				_follow(to)
+			ContinuitStory._Does.CHANCE:
+				if not _holds(step.when):
+					_block += 1
+				elif _asks_chance or step.outcomes.is_empty():
+					return
+				else:
+					_take(_roll(step.outcomes))
 	if _place == _At.BLOCK:
 		_get_stuck(ContinuitMoment.Reason.LOOP, _scene)
+
+
+func _take(outcome: ContinuitStory._Outcome) -> void:
+	_apply(outcome.changes)
+	_follow(outcome.to)
+
+
+static func _roll(outcomes: Array[ContinuitStory._Outcome]) -> ContinuitStory._Outcome:
+	var all := 0
+	for outcome in outcomes:
+		all += outcome.weight
+	# randf() has too few digits for long odds.
+	var left := randi() / 4294967296.0 * all
+	for outcome in outcomes:
+		left -= outcome.weight
+		if left < 0:
+			return outcome
+	return outcomes[-1]
 
 
 ## Follows a link out of a block, or out of the end of a scene.

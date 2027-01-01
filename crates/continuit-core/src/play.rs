@@ -43,6 +43,14 @@ pub enum Moment {
         block: usize,
         options: Vec<usize>,
     },
+    /// Something is left to chance. Whoever plays the story decides which of
+    /// the outcomes it is, with [`Action::Pick`].
+    Chance {
+        scene: usize,
+        block: usize,
+        /// How many there are.
+        outcomes: usize,
+    },
     /// The scenes the player can walk into, waiting for [`Action::Enter`].
     Roaming {
         scenes: Vec<usize>,
@@ -63,7 +71,8 @@ pub enum Stuck {
     Undecided { scene: usize, block: Option<usize> },
     /// A link leads to a missing scene. `block` is as above.
     NoDestination { scene: usize, block: Option<usize> },
-    /// Every option in a choice is ruled out by its condition.
+    /// Every option in a choice is ruled out by its condition, or there is
+    /// none. Also for a chance without outcomes.
     NoOption { scene: usize, block: usize },
     /// Free roam, with no scene open.
     NothingOpen,
@@ -74,7 +83,7 @@ pub enum Stuck {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Action {
     Continue,
-    /// An option's position in its block.
+    /// An option's or outcome's position in its block.
     Pick(usize),
     /// A scene's position in the project.
     Enter(usize),
@@ -84,7 +93,8 @@ pub enum Action {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Passed {
     Scene(usize),
-    /// A line was shown, or a trigger's effects happened.
+    /// A line was shown, a trigger's effects happened, or something is left to
+    /// chance.
     Step {
         scene: usize,
         block: usize,
@@ -106,7 +116,7 @@ pub(crate) enum Passed {
 /// A way out of a scene.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Exit {
-    /// An option or branch.
+    /// An option, branch or outcome.
     Part { block: usize, part: usize },
     /// What a check does when no branch holds.
     Otherwise { block: usize },
@@ -187,6 +197,14 @@ impl Story {
                         }
                     }
                 }
+                Step::Chance { outcomes, .. } if outcomes.is_empty() => {
+                    Moment::Stuck(Stuck::NoOption { scene, block })
+                }
+                Step::Chance { outcomes, .. } => Moment::Chance {
+                    scene,
+                    block,
+                    outcomes: outcomes.len(),
+                },
                 _ => Moment::Line { scene, block },
             },
             At::Roaming => {
@@ -210,6 +228,7 @@ impl Story {
         let possible = match (self.moment(state), action) {
             (Moment::Line { .. }, Action::Continue) => true,
             (Moment::Choice { options, .. }, Action::Pick(option)) => options.contains(&option),
+            (Moment::Chance { outcomes, .. }, Action::Pick(outcome)) => outcome < outcomes,
             (Moment::Roaming { scenes }, Action::Enter(scene)) => scenes.contains(&scene),
             _ => false,
         };
@@ -236,8 +255,12 @@ impl Story {
                 };
             }
             (At::Block { scene, block }, Action::Pick(option)) => {
-                let Step::Choice(choices) = &self.scenes[scene].steps[block] else {
-                    unreachable!("only choices have options");
+                let (Step::Choice(choices)
+                | Step::Chance {
+                    outcomes: choices, ..
+                }) = &self.scenes[scene].steps[block]
+                else {
+                    unreachable!("nothing else has anything to pick");
                 };
                 self.apply(&choices[option].changes, state);
                 let exit = Exit::Part {
@@ -290,12 +313,14 @@ impl Story {
             };
             let on = Exit::Otherwise { block };
             let (to, exit) = match step {
-                Step::Line { when, .. } if holds_or_none(when, state) => {
+                Step::Line { when, .. } | Step::Chance { when, .. }
+                    if holds_or_none(when, state) =>
+                {
                     passed(Passed::Step { scene, block }, state);
                     return;
                 }
                 Step::Choice(_) => return,
-                Step::Line { .. } => (Go::Continue, on),
+                Step::Line { .. } | Step::Chance { .. } => (Go::Continue, on),
                 Step::Trigger { when, changes } => {
                     if holds_or_none(when, state) {
                         passed(Passed::Step { scene, block }, state);

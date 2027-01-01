@@ -56,7 +56,7 @@ function story(blocks: Block[], change: Partial<Project> = {}): Project {
     stats: [{ id: "stt_luck", name: "Luck", min: 0, start: 0, max: 9 }],
   };
   return {
-    settings: { format: 3, name: "Mill" },
+    settings: { format: 4, name: "Mill" },
     world,
     scenes: { scn_a: { name: "Yard", blocks } },
     layout: { scenes: {} },

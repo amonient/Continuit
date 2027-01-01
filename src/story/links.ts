@@ -1,14 +1,16 @@
+import { share } from "./chance";
 import type { Block, Condition, Destination, Next, Project, Scene } from "./model";
 
 /** One of the ways out of a scene. */
 export interface Exit {
-  /** The option or branch, `<check block>:otherwise`, or "next". */
+  /** The option, branch or outcome, `<check block>:otherwise`, or "next". */
   id: string;
   /** What leads here. "next" is what follows the last block. */
   from:
     | { type: "option"; text: string }
     | { type: "branch"; when: Condition }
     | { type: "otherwise" }
+    | { type: "outcome"; share: string }
     | { type: "next" };
   to: Destination | Next;
 }
@@ -36,6 +38,11 @@ function list(scene: Scene): Exit[] {
       }
       const { id, otherwise = "unset" } = block;
       found.push({ id: `${id}:otherwise`, from: { type: "otherwise" }, to: otherwise });
+    } else if (block.type === "chance") {
+      for (const outcome of block.outcomes) {
+        const { id, to = "unset" } = outcome;
+        found.push({ id, from: { type: "outcome", share: share(outcome, block.outcomes) }, to });
+      }
     }
   }
   const { next = "unset" } = scene;
@@ -50,6 +57,7 @@ function list(scene: Scene): Exit[] {
 export function reachesEnd(blocks: Block[]): boolean {
   return blocks.every((block) => {
     if (block.type === "choice") return block.options.some((o) => o.to === "continue");
+    if (block.type === "chance") return !!block.when || block.outcomes.some((o) => o.to === "continue");
     if (block.type !== "check") return true;
     return [block.otherwise, ...block.branches.map((b) => b.to)].includes("continue");
   });
@@ -66,6 +74,8 @@ export function setExit(project: Project, sceneId: string, exitId: string, to: "
     } else if (block.type === "check") {
       for (const branch of block.branches) if (branch.id === exitId) branch.to = to;
       if (`${block.id}:otherwise` === exitId) block.otherwise = to;
+    } else if (block.type === "chance") {
+      for (const outcome of block.outcomes) if (outcome.id === exitId) outcome.to = to;
     }
   }
 }

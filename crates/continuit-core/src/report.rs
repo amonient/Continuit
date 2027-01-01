@@ -82,7 +82,7 @@ pub struct Spot {
     pub id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub block: Option<String>,
-    /// An option or branch in the block.
+    /// An option, branch or outcome in the block.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub part: Option<String>,
 }
@@ -104,6 +104,9 @@ impl From<&Place> for Spot {
                 ("scenes", Some(scene), Some(block), Some(part.to_string()))
             }
             Place::Branch(scene, block, part) => {
+                ("scenes", Some(scene), Some(block), Some(part.to_string()))
+            }
+            Place::Outcome(scene, block, part) => {
                 ("scenes", Some(scene), Some(block), Some(part.to_string()))
             }
         };
@@ -252,7 +255,7 @@ pub struct Route {
 pub enum RouteStep {
     /// A new game begins in this scene.
     Start { scene: String },
-    /// The player picks an option.
+    /// The player picks an option, or chance picks an outcome.
     Pick {
         scene: String,
         block: String,
@@ -260,7 +263,7 @@ pub enum RouteStep {
     },
     /// The player walks into a scene from free roam.
     Enter { scene: String },
-    /// Play leaves a scene. `exit` is the option or branch,
+    /// Play leaves a scene. `exit` is the option, branch or outcome,
     /// `<check block>:otherwise`, or `next`. `to` is `None` for free roam, or
     /// when the link leads nowhere.
     Out {
@@ -397,6 +400,7 @@ fn after(story: &Story, state: State) -> (After, Vec<(State, Action)>) {
             Moment::Ended { .. } => vec![],
             Moment::Line { .. } => vec![Action::Continue],
             Moment::Choice { options, .. } => options.into_iter().map(Action::Pick).collect(),
+            Moment::Chance { outcomes, .. } => (0..outcomes).map(Action::Pick).collect(),
             Moment::Roaming { scenes } => scenes.into_iter().map(Action::Enter).collect(),
         };
         for action in actions {
@@ -420,12 +424,13 @@ fn exit_id(project: &Project, scene: &SceneId, exit: Exit) -> String {
     }
 }
 
-/// The ID of an option or branch.
+/// The ID of an option, branch or outcome.
 fn part_id(block: &Block, part: usize) -> String {
     match block {
         Block::Choice { options, .. } => options[part].id.to_string(),
         Block::Check { branches, .. } => branches[part].id.to_string(),
-        _ => unreachable!("only choices and checks have parts"),
+        Block::Chance { outcomes, .. } => outcomes[part].id.to_string(),
+        _ => unreachable!("nothing else has parts"),
     }
 }
 
@@ -477,7 +482,7 @@ pub fn without_words(mut project: Project) -> Project {
                     option.text = only_shown(&option.text);
                 }
             }
-            Block::Trigger { .. } | Block::Check { .. } => {}
+            Block::Trigger { .. } | Block::Check { .. } | Block::Chance { .. } => {}
         }
     }
     for scene in project.scenes.values_mut() {

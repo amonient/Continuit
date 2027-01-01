@@ -447,6 +447,10 @@ fn reject_repeated_ids(project: &Project) -> Result<(), StoreError> {
                     check(&file, id.as_str());
                     branches.iter().for_each(|b| check(&file, b.id.as_str()));
                 }
+                Block::Chance { id, outcomes, .. } => {
+                    check(&file, id.as_str());
+                    outcomes.iter().for_each(|o| check(&file, o.id.as_str()));
+                }
             }
         }
     }

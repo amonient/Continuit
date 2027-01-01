@@ -105,6 +105,8 @@ ids! {
     OptionId = "opt_";
     /// One route in a check block.
     BranchId = "brn_";
+    /// One way that a chance block can go.
+    OutcomeId = "out_";
     ChapterId = "chp_";
     QuestId = "qst_";
     StageId = "stg_";

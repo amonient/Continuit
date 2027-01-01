@@ -7,9 +7,10 @@
 use crate::id::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 
 /// The format version this build reads and writes.
-pub const FORMAT_VERSION: u32 = 3;
+pub const FORMAT_VERSION: u32 = 4;
 
 /// The whole project in one piece is how the app and its interface exchange it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -416,6 +417,13 @@ pub enum Block {
         #[serde(default, skip_serializing_if = "is_default")]
         otherwise: Destination,
     },
+    /// One of the outcomes happens, which nobody gets to pick.
+    Chance {
+        id: BlockId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        when: Option<Condition>,
+        outcomes: Vec<Outcome>,
+    },
 }
 
 impl Block {
@@ -423,7 +431,8 @@ impl Block {
         let (Self::Dialogue { id, .. }
         | Self::Choice { id, .. }
         | Self::Trigger { id, .. }
-        | Self::Check { id, .. }) = self;
+        | Self::Check { id, .. }
+        | Self::Chance { id, .. }) = self;
         id
     }
 }
@@ -455,6 +464,19 @@ pub struct ChoiceOption {
 pub struct Branch {
     pub id: BranchId,
     pub when: Condition,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub to: Destination,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Outcome {
+    pub id: OutcomeId,
+    /// How likely this is, next to the other outcomes. Never 0, so that every
+    /// outcome the checks look at can happen.
+    pub weight: NonZeroU32,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub effects: Vec<Effect>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub to: Destination,
 }

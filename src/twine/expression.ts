@@ -3,6 +3,8 @@
  * story format has its own words for much the same things.
  */
 
+import { isRandom } from "./random";
+
 export type Compare = "==" | "!=" | "<" | "<=" | ">" | ">=";
 
 export type Expression =
@@ -20,6 +22,12 @@ export type Expression =
   | { type: "math"; sign: "+" | "-" | "*" | "/" | "%"; left: Expression; right: Expression }
   /** A number that goes no lower or higher than this. */
   | { type: "limit"; of: Expression; min?: number; max?: number }
+  /** One of these, each as likely as the others. */
+  | { type: "random"; of: Expression[] }
+  /** Any number from 0 up to 1, as "Math.random()" gives. */
+  | { type: "fraction" }
+  /** A number without what is behind the point. Only chance needs it. */
+  | { type: "whole"; how: "floor" | "ceil" | "round"; of: Expression }
   /** How often the player was in a passage, or in this one. */
   | { type: "visits"; passage?: string };
 
@@ -142,7 +150,28 @@ const comparisons: Record<string, Compare> = {
   gte: ">=",
 };
 
-const randomWords = ["random", "either", "shuffled", "randomfloat", "math.random"];
+const randomWords = ["random", "either", "shuffled", "randomfloat"];
+/** More numbers than this to pick from are not worth listing. */
+const mostNumbers = 1000;
+
+/** What the usual functions for chance give. */
+function picked(name: string, given: Expression[]): Expression {
+  if (name === "either") {
+    const of = given.flatMap((one) => (one.type === "list" ? one.of : [one]));
+    if (of.length > 0) return { type: "random", of };
+  }
+  const numbers = given.map((one) => (one.type === "number" ? one.value : NaN));
+  const [a, b = 0] = numbers;
+  if (a === undefined || numbers.length > 2 || numbers.some(Number.isNaN)) throw new Unclear(true);
+  const [from, to] = [Math.min(a, b), Math.max(a, b)];
+  if (name === "randomfloat") {
+    const size: Expression = { type: "math", sign: "*", left: { type: "fraction" }, right: { type: "number", value: to - from } };
+    return { type: "math", sign: "+", left: size, right: { type: "number", value: from } };
+  }
+  const count = to - from + 1;
+  if (name !== "random" || !Number.isInteger(from) || !Number.isInteger(to) || count > mostNumbers) throw new Unclear(true);
+  return { type: "random", of: Array.from({ length: count }, (_, index) => ({ type: "number", value: from + index })) };
+}
 
 const limits = ["min", "max", "clamp"];
 
@@ -393,7 +422,10 @@ class Parser {
       return token as Expression;
     }
     if (this.take("(")) return this.#call();
-    if (this.take("[")) return { type: "list", of: this.#list("]") };
+    if (this.take("[")) {
+      const of = this.#list("]");
+      return this.take(".", "random", "(", ")") ? picked("either", of) : { type: "list", of };
+    }
     if (this.take("{")) return this.#object();
     if (token.type === "word") {
       const found = this.#word(token.value);
@@ -447,11 +479,29 @@ class Parser {
     }
     if (word === "Math" && this.#peek(1) === "." && this.#peek(3) === "(") {
       const name = this.#peek(2)!;
-      if (name === "random") throw new Unclear(true);
       this.#at += 4;
-      return limited(name, this.#list(")"));
+      const inside = this.#list(")");
+      if (name === "random" && inside.length === 0) return { type: "fraction" };
+      if (name === "floor" || name === "ceil" || name === "round") {
+        if (inside.length !== 1 || !isRandom(inside[0]!)) throw new Unclear();
+        return { type: "whole", how: name, of: inside[0]! };
+      }
+      return limited(name, inside);
     }
-    if (randomWords.includes(lower)) throw new Unclear(true);
+    if (randomWords.includes(lower)) {
+      // Chapbook has "random.d6" and the like.
+      const kind = this.#dialect === "plain" && this.take(word, ".") ? this.#peek() : undefined;
+      if (kind) {
+        this.#at++;
+        if (kind === "fraction") return { type: "fraction" };
+        if (kind === "coinFlip") return picked("either", [true, false].map((value) => ({ type: "boolean", value })));
+        const sides = Number(kind.match(/^d([1-9]\d*)$/)?.[1]);
+        if (sides) return picked("random", [1, sides].map((value) => ({ type: "number", value })));
+      }
+      if (this.#peek(1) !== "(") throw new Unclear(true);
+      this.#at += 2;
+      return picked(lower, this.#list(")"));
+    }
     if (this.#dialect === "sugarcube" || this.#peek(1) === "(") throw new Unclear();
     return undefined;
   }
@@ -468,7 +518,7 @@ class Parser {
     }
     this.#at += 2;
     const name = word.toLowerCase().replaceAll("-", "").replaceAll("_", "");
-    if (randomWords.includes(name)) throw new Unclear(true);
+    if (randomWords.includes(name)) return picked(name, this.#list(")"));
     const known = ["a", "array", "ds", "dataset", "dm", "datamap", "history", "visited", "num", "number"];
     if (!known.includes(name) && !limits.includes(name)) throw new Unclear();
     const inside = this.#list(")");

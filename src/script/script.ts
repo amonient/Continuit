@@ -1,6 +1,7 @@
 /** The words of a story in reading order, for people instead of a game. */
 
 import { arrange } from "../story/arrange";
+import { share } from "../story/chance";
 import { describe, describeEffect } from "../story/describe";
 import type { Block, Destination, Next, Project, Scene, Speaker } from "../story/model";
 
@@ -118,6 +119,17 @@ function rowsOf(block: Block, project: Project): Row[] {
         })),
         { type: "aside", text: "Otherwise", to: placeOf(block.otherwise, project) },
       ];
+    case "chance": {
+      const start = block.when ? `If ${only(block.when)}: ` : "";
+      return block.outcomes.map((outcome) => {
+        const then = effects(outcome.effects);
+        return {
+          type: "aside",
+          text: `${start}${share(outcome, block.outcomes)} chance${then && `: ${then}`}`,
+          to: placeOf(outcome.to, project),
+        };
+      });
+    }
   }
 }
 

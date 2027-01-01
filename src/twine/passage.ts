@@ -141,7 +141,10 @@ export abstract class Passage {
   protected target(code: string): Target {
     try {
       const found = readExpression(code, this.dialect);
-      return found.type === "string" ? { passage: found.value } : "unclear";
+      if (found.type === "string") return { passage: found.value };
+      if (found.type !== "random") return "unclear";
+      const oneOf = found.of.flatMap((one) => (one.type === "string" ? [one.value] : []));
+      return oneOf.length === found.of.length ? { oneOf } : "unclear";
     } catch (error) {
       if (!(error instanceof Unclear)) throw error;
       return "unclear";
@@ -170,7 +173,8 @@ export abstract class Passage {
     // Another website is not a part of the story.
     if (/^(?:https?:|mailto:|www\.)/i.test(to)) return [...text, { type: "lost", why: "target", code }];
     const isCode = /^[$_]\w/.test(to) && this.dialect !== "plain";
-    return [{ type: "link", text, to: isCode ? "unclear" : { passage: to }, then, code }];
+    const isPicked = this.dialect === "sugarcube" && /^either\s*\(/.test(to);
+    return [{ type: "link", text, to: isPicked ? this.target(to) : isCode ? "unclear" : { passage: to }, then, code }];
   }
 
   /** Reads something that is written inside something else. */

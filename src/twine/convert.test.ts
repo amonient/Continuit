@@ -159,13 +159,13 @@ describe("Values", () => {
 
   it("lists what it cannot do, and leaves the rest of the change alone", () => {
     const lines = sugarcube(
-      ":: Start\n<<set $a to 1, $b to random(1, 6), $c to $a + $d>>You have $b, and <<= $a * 2>>.<<if $a gt $d>>More.<</if>>\n[[Start]]",
+      ":: Start\n<<set $a to 1, $b to random(1, 100), $c to $a + $d>>You have $b, and <<= $a * 2>>.<<if $a gt $d>>More.<</if>>\n[[Start]]",
     );
     expect(lines).toContain("! a - 10, a + 1");
     expect(lines).toContain('"You have $b, and $a \\* 2."');
     expect(lines).toContain('"More." if $a gt $d');
     expect(lines.filter((line) => line.startsWith("left"))).toEqual([
-      "left: random, $b to random(1, 6)",
+      "left: random, $b to random(1, 100)",
       "left: change, $c to $a + $d",
       "left: value, $b",
       "left: value, $a * 2",
@@ -224,13 +224,13 @@ describe("Conditions", () => {
   });
 
   it("leaves a flag in place of a condition it cannot read", () => {
-    expect(harlowe(":: Start\n(if: (random: 1,2) is 1)[Heads.](else:)[Tails.]")).toEqual([
-      "flag (random: 1,2) is 1",
+    expect(harlowe(":: Start\n(if: (random: 1,$x) is 1)[Heads.](else:)[Tails.]")).toEqual([
+      "flag (random: 1,$x) is 1",
       "# Start (start)",
-      '"Heads." if (random: 1,2) is 1',
-      '"Tails." if not (random: 1,2) is 1',
+      '"Heads." if (random: 1,$x) is 1',
+      '"Tails." if not (random: 1,$x) is 1',
       "-> ending",
-      "left: condition, (random: 1,2) is 1",
+      "left: condition, (random: 1,$x) is 1",
     ]);
   });
 
@@ -242,6 +242,75 @@ describe("Conditions", () => {
     });
     expect(harlowe(":: Start\n(if: $n is > 2 and < 5)[Yes.]")[2]).toBe('"Yes." if (n > 2 and n < 5)');
     expect(chapbook(":: Start\n[if n > 2 || !(n !== 1)]\nYes.")[2]).toBe('"Yes." if (n > 2 or n == 1)');
+  });
+});
+
+describe("Chance", () => {
+  it("rolls for a condition, and remembers how it went", () => {
+    expect(harlowe(":: Start\n(if: (random: 1,10) <= 3)[Heads.](else:)[Tails.]")).toEqual([
+      "flag Start: (random: 1,10) <= 3",
+      "# Start (start)",
+      "% chance",
+      "% 30 -> continue (Start: (random: 1,10) <= 3 = true)",
+      "% 70 -> continue (Start: (random: 1,10) <= 3 = false)",
+      '"Heads." if Start: (random: 1,10) <= 3',
+      '"Tails." if not Start: (random: 1,10) <= 3',
+      "-> ending",
+    ]);
+    // The rest of a condition stays as it is.
+    expect(sugarcube(":: Start\n<<if $key and Math.random() < 0.5>>Yes.<</if>>").at(-2)).toBe(
+      '"Yes." if (key and Start: $key and Math.random() < 0.5)',
+    );
+  });
+
+  it("sets a value to whatever comes up", () => {
+    expect(sugarcube(":: Hall\n<<if $hp > 2>><<set $hp -= random(1, 2)>><</if>>[[Hall]]")).toEqual([
+      "stat hp -2 to 10, from 0",
+      "# Hall",
+      "% chance if hp > 2",
+      "% 50 -> continue (hp - 1)",
+      "% 50 -> continue (hp - 2)",
+      "* Hall -> Hall",
+    ]);
+    expect(sugarcube(':: Hall\n<<set $who to either("Ann", "Bo")>><<if $who is "Bo">>Hi.<</if>>\n[[Hall]]').slice(3, 7)).toEqual([
+      "% chance",
+      "% 50 -> continue (who: Bo = false, who: Ann = true)",
+      "% 50 -> continue (who: Ann = false, who: Bo = true)",
+      '"Hi." if who: Bo',
+    ]);
+  });
+
+  it("goes to one of several passages", () => {
+    const more = "\n\n:: A\nHi\n\n:: B\nHo";
+    expect(harlowe(`:: Start\nRun! (goto: (either: "A","A","A","B"))${more}`).slice(0, 5)).toEqual([
+      "# Start (start)",
+      '"Run!"',
+      "% chance",
+      "% 75 -> A",
+      "% 25 -> B",
+    ]);
+    // After a click, it is decided in a scene in between.
+    const lines = sugarcube(`:: Start\n[[Run|either("A", "B")]]${more}`);
+    expect(lines.slice(0, 2)).toEqual(["# Start (start)", "* Run -> Start: Run"]);
+    const at = lines.indexOf("# Start: Run");
+    expect(lines.slice(at, at + 4)).toEqual(["# Start: Run", "% chance", "% 50 -> A", "% 50 -> B"]);
+  });
+
+  it("writes a sentence once for each text that can come up", () => {
+    expect(harlowe(':: Start\nIt is (either: "hot","cold","wet").')).toEqual([
+      "flag Start: hot",
+      "flag Start: cold",
+      "# Start (start)",
+      "% chance",
+      "% 1 -> continue (Start: hot = true, Start: cold = false)",
+      "% 1 -> continue (Start: hot = false, Start: cold = true)",
+      "% 1 -> continue (Start: hot = false, Start: cold = false)",
+      '"It is hot." if Start: hot',
+      '"It is cold." if (not Start: hot and Start: cold)',
+      '"It is wet." if (not Start: hot and not Start: cold)',
+      "-> ending",
+    ]);
+    expect(sugarcube(":: Start\nYou see <<= random(1, 50)>> birds.")).toContain("left: random, random(1, 50)");
   });
 });
 

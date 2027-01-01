@@ -60,6 +60,19 @@ if play.now.kind == ContinuitMoment.Kind.ROAMING:
 
 Everything is described in Godot's own help too. Press F1 and search for `Continuit`.
 
+## Chance
+
+What the author left to chance is rolled by the player, and your game does not notice. To show dice
+or a card instead, ask for it:
+
+```gdscript
+var play := ContinuitPlaythrough.new(story, true)
+```
+
+`play.now.kind` can then also be `CHANCE`, with its `outcomes`. Each has a `weight`, which says how
+likely it is next to the others. Say which came up with `play.take(outcome.id)`. Give `true` to
+`ContinuitPlaythrough.from_save` as well, as it is not in the save.
+
 ## Values and styles in text
 
 `text` has the values filled in, such as how many coins there are, and no styles. For

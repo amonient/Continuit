@@ -340,7 +340,13 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
                     facts.reads.extend(speaker.area.map(|(var, _)| var));
                 }
             }
-            Step::Choice(choices) => {
+            Step::Choice(choices)
+            | Step::Chance {
+                outcomes: choices, ..
+            } => {
+                if let Step::Chance { when, .. } = step {
+                    read(&mut facts.steers, when);
+                }
                 for choice in choices {
                     read(&mut facts.steers, &choice.when);
                     write(&choice.changes);

@@ -309,7 +309,7 @@ fn a_project_that_would_not_reopen_is_never_written() {
 #[test]
 fn an_older_project_becomes_a_new_one_when_it_is_saved() {
     let dir = copy();
-    edit(&dir, "continuit.json", "\"format\": 3", "\"format\": 1");
+    edit(&dir, "continuit.json", "\"format\": 4", "\"format\": 1");
     let before = snapshot(dir.path());
     let (mut store, project) = Store::open(dir.path()).unwrap();
     assert_eq!(snapshot(dir.path()), before, "opening must change nothing");
@@ -323,12 +323,12 @@ fn newer_and_missing_projects_are_told_apart() {
     edit(
         &dir,
         "continuit.json",
-        "\"format\": 3",
-        "\"format\": 4, \"future\": true",
+        "\"format\": 4",
+        "\"format\": 5, \"future\": true",
     );
     assert!(matches!(
         Store::open(dir.path()),
-        Err(StoreError::NewerFormat { found: 4 })
+        Err(StoreError::NewerFormat { found: 5 })
     ));
     let empty = tempfile::tempdir().unwrap();
     assert!(matches!(

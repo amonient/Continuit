@@ -124,7 +124,7 @@ export class SugarCube extends Passage {
     if (name === "goto") return [{ type: "goto", to: this.#to(given), code }];
     if (name === "include" || name === "display") {
       const to = this.#to(given);
-      return typeof to === "object" ? [{ type: "include", ...to }] : [{ type: "lost", why: "code", code }];
+      return typeof to === "object" && "passage" in to ? [{ type: "include", ...to }] : [{ type: "lost", why: "code", code }];
     }
     if (name === "back" || name === "return") {
       const text = given.match(/^["']([^"']*)["']/)?.[1] ?? (name === "back" ? "Back" : "Return");
@@ -244,6 +244,7 @@ export class SugarCube extends Passage {
       const [node] = this.inner(link[0]);
       return node?.type === "link" && node.to ? node.to : "unclear";
     }
+    if (/^either\s*\(/.test(given)) return this.target(given);
     const first = given.match(/^(?:"[^"]*"|'[^']*'|\S+)/)?.[0] ?? "";
     // Without quotes it is still the name of a passage.
     if (/^[^\s"'$_(]+$/.test(first) && !/[.(]/.test(first)) return { passage: first };

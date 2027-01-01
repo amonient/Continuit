@@ -62,7 +62,7 @@ func _compare(walk: Dictionary, name: String, total: PackedInt64Array) -> void:
 	var states: Array = walk["states"]
 	var reached: Array[ContinuitPlaythrough] = []
 	reached.resize(states.size())
-	reached[0] = ContinuitPlaythrough.new(story)
+	reached[0] = ContinuitPlaythrough.new(story, true)
 	_check(reached[0], walk, 0, name)
 	for i in states.size():
 		total[1] += 1
@@ -74,11 +74,12 @@ func _compare(walk: Dictionary, name: String, total: PackedInt64Array) -> void:
 		for move: Array in next:
 			# Every move is made after saving and loading, so a save that leaves
 			# something out cannot go unnoticed.
-			var play := ContinuitPlaythrough.from_save(story, saved)
+			var play := ContinuitPlaythrough.from_save(story, saved, true)
 			_check(play, walk, i, name)
 			match play.now.kind:
 				ContinuitMoment.Kind.LINE: play.go_on()
 				ContinuitMoment.Kind.CHOICE: play.pick(move[0])
+				ContinuitMoment.Kind.CHANCE: play.take(move[0])
 				_: play.enter(move[0])
 			total[2] += 1
 			if move[1] == null:
@@ -107,6 +108,7 @@ static func _actions(now: ContinuitMoment) -> Array:
 	match now.kind:
 		ContinuitMoment.Kind.LINE: return ["continue"]
 		ContinuitMoment.Kind.CHOICE: return now.options.map(func(option: ContinuitMoment.Option) -> String: return option.id)
+		ContinuitMoment.Kind.CHANCE: return now.outcomes.map(func(outcome: ContinuitMoment.Outcome) -> String: return outcome.id)
 	return Array(now.scenes.map(func(scene: ContinuitEntry) -> String: return scene.id))
 
 
@@ -125,6 +127,7 @@ static func _describe(now: ContinuitMoment) -> String:
 	match now.kind:
 		ContinuitMoment.Kind.LINE: return "line %s %s" % [now.scene.id, now.id]
 		ContinuitMoment.Kind.CHOICE: return "choice %s %s" % [now.scene.id, now.id]
+		ContinuitMoment.Kind.CHANCE: return "chance %s %s" % [now.scene.id, now.id]
 		ContinuitMoment.Kind.ROAMING: return "roaming"
 		ContinuitMoment.Kind.ENDED: return "ended " + now.scene.id
 	var reason: String = ContinuitMoment.Reason.find_key(now.reason).to_camel_case()

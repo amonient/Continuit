@@ -10,7 +10,7 @@ mod slice;
 
 pub use endings::{Effect, QuestEffect, quest_effects};
 
-use crate::checks::possible;
+use crate::checks::{can_be_skipped, possible};
 use crate::model::*;
 use crate::play::{Action, SpeakerProblem};
 use crate::story::*;
@@ -67,7 +67,7 @@ pub enum FindingKind {
     SoftLock,
     /// A line is spoken by someone who cannot be there to say it.
     GhostSpeaker(SpeakerProblem),
-    /// No route gets to this scene, line, option, branch or trigger, or
+    /// No route gets to this scene, line, option, branch, trigger or chance, or
     /// completes this quest. The contents of an unreachable scene are not
     /// listed.
     Unreachable,
@@ -317,7 +317,8 @@ impl Checker<'_> {
                 let parts = match step {
                     Step::Choice(choices) => choices.len(),
                     Step::Check { branches, .. } => branches.len(),
-                    Step::Line { .. } | Step::Trigger { .. } => {
+                    // Where there is a chance, each of its outcomes can happen.
+                    Step::Line { .. } | Step::Trigger { .. } | Step::Chance { .. } => {
                         if !self.met.items.contains(self.items.block(scene, block)) {
                             unmet(self.block(scene, block), settled);
                         }
@@ -383,7 +384,10 @@ impl Checker<'_> {
             .filter(move |(_, scene)| {
                 scene.steps.iter().any(|step| match step {
                     Step::Trigger { changes, .. } => completes(changes),
-                    Step::Choice(choices) => choices.iter().any(|c| completes(&c.changes)),
+                    Step::Choice(choices)
+                    | Step::Chance {
+                        outcomes: choices, ..
+                    } => choices.iter().any(|c| completes(&c.changes)),
                     _ => false,
                 })
             })
@@ -403,7 +407,7 @@ impl Checker<'_> {
         Place::Block(self.story.scene_id(scene).clone(), id.clone())
     }
 
-    /// An option or branch.
+    /// An option, branch or outcome.
     fn part(&self, scene: usize, block: usize, part: usize) -> Place {
         let scene_id = self.story.scene_id(scene).clone();
         match self.source(scene, block) {
@@ -413,7 +417,10 @@ impl Checker<'_> {
             Block::Check { id, branches, .. } => {
                 Place::Branch(scene_id, id.clone(), branches[part].id.clone())
             }
-            _ => unreachable!("only choices and checks have parts"),
+            Block::Chance { id, outcomes, .. } => {
+                Place::Outcome(scene_id, id.clone(), outcomes[part].id.clone())
+            }
+            _ => unreachable!("nothing else has parts"),
         }
     }
 }
@@ -439,6 +446,11 @@ fn has_undecided(story: &Story) -> bool {
                 reaches_end &=
                     needed && goes_on(otherwise) || branches.iter().any(|(_, to)| goes_on(to));
                 needed && is(otherwise) || branches.iter().any(|(_, to)| is(to))
+            }
+            Step::Chance { when, outcomes } => {
+                reaches_end &=
+                    can_be_skipped(when, story) || outcomes.iter().any(|o| goes_on(&o.to));
+                outcomes.is_empty() || outcomes.iter().any(|o| is(&o.to))
             }
             Step::Line { .. } | Step::Trigger { .. } => false,
         });

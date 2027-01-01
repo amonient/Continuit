@@ -57,6 +57,7 @@ test("the document reads like a script", () => {
   expect(text[0]).toBe("The Drowned Bell");
   expect(text).toContain("Mara (wary)  Only if not (Met Mara on)");
   expect(text).toContain("Do not ring it, {player}. {Rope} ropes, {Divers' guild} friends, day {day}.");
+  expect(text.find((line) => line?.includes("30% chance"))).toMatch(/^If Met Mara on: 30% chance: .*Met Mara.*goes on/);
   expect(text.join("\n")).not.toContain("Hub for the first chapter");
   const { text: raw } = documentParts(every).find((part) => part.name === "word/document.xml")!;
   expect(raw).toContain('<w:rPr><w:i/></w:rPr><w:t xml:space="preserve">not</w:t>');

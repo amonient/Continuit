@@ -1,4 +1,4 @@
-# Story bundle, version 2
+# Story bundle, version 3
 
 "Export" writes a story to one JSON file, for a game to play. This page is for
 anyone who writes a player for it. There are some already, for
@@ -30,7 +30,7 @@ UTF-8, with or without a byte-order mark.
 
 | Field | Holds |
 | --- | --- |
-| `continuit` | The version of this format. It also marks the file as a bundle |
+| `continuit` | The version of this format, or 2 for a story [without chance](#versions). It also marks the file as a bundle |
 | `start` | The scene a new game begins in. Left out when there is none |
 | `lastDay` | The last day of the day counter. Left out in a story without days |
 | `playerName` | What `{player}` shows until the player has a name. Left out when the author gave none |
@@ -92,10 +92,13 @@ as well:
   area or quest that is missing.
 - **Empty groups.** An empty `all` holds, and an empty `any` does not. `atLeast`
   with a `count` of 0 holds.
+- **Chance.** Roll when play gets there, not before, and do it evenly: with weights 30 and 70, the
+  first comes up in 30 of 100 rolls. The weights together can be more than 2,147,483,647. Games may
+  want to show dice of their own, so let them take over the roll if they ask for it.
 - **Playing a scene.** A scene that gets stuck on a link was not left, so it does
   not count as played.
-- **Circles.** Passing over a block and following the link after the last block
-  each count as one of the 10,000 steps that can go by without the player.
+- **Circles.** Passing over a block, rolling for chance and following the link after the last
+  block each count as one of the 10,000 steps that can go by without the player.
 
 ## Versions
 
@@ -104,8 +107,10 @@ wrong. Refuse a higher version than you know. Ignore fields you do not know, but
 refuse a block, condition or effect that you do not know: leaving it out would
 change the story without a word.
 
-Version 2 added values and styles in text, and `playerName`. `language` and `translations` came
-later, and a player that does not know them plays the story as it was written.
+Version 3 added the `chance` block. A story without one is still written as version 2, so that older
+players can go on with it. Version 2 added values and styles in text, and `playerName`. `language`
+and `translations` came later, and a player that does not know them plays the story as it was
+written.
 
 ## Testing a player
 
@@ -129,14 +134,14 @@ This writes the samples, all their planted faults and 3,000 random stories. Set
 
 Each of the `states` has:
 
-- `now`: what the player is faced with, such as `line scn_a blk_1`, `roaming` or
-  `stuck noOption scn_a`
+- `now`: what the player is faced with, such as `line scn_a blk_1`, `chance scn_a blk_2`,
+  `roaming` or `stuck noOption scn_a`
 - `values`: everything the story remembers, with `false` as 0 and `true` as 1.
   Statuses count from 0 in the order of the story format. Areas and stages are
   places in their lists, and -1 is nowhere.
 - `says`: what the player reads, with its values filled in and without the styles
-- `next`: each thing the player can do, in order, and the place in `states` that
-  it leads to. The place is `null` when it is not in the list.
+- `next`: each thing the player can do, or that can come up by chance, in order, and
+  the place in `states` that it leads to. The place is `null` when it is not in the list.
 
 [`SameAsContinuitTests.cs`](../unity/org.continuit.player/Tests/Editor/SameAsContinuitTests.cs)
 and [`walks.gd`](../godot/tests/walks.gd) show how to use them.

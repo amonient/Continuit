@@ -10,14 +10,19 @@ They are implemented in
 
 1. A new game opens with the start scene.
 2. Blocks run from top to bottom. Play stops for the player at a line of
-   dialogue, a choice, free roam or an ending. Triggers and checks run by
-   themselves, and lines whose `when` does not hold are skipped.
+   dialogue, a choice, free roam or an ending. Triggers, checks and
+   chance run by themselves, and lines whose `when` does not hold are skipped.
 3. A choice shows only the options whose `when` holds. The picked option's
    effects happen before its link is followed.
 4. A check takes the first branch whose `when` holds, or else `otherwise`.
-5. In free roam, the player picks from the scenes that are open.
+5. Chance takes one of its outcomes, each as often as its `weight` says. Its effects happen before
+   its link is followed. A chance whose `when` does not hold is skipped.
+6. In free roam, the player picks from the scenes that are open.
 
 A scene counts as played once the player leaves it, by any route.
+
+For the checks, chance is like a choice that nobody makes: every outcome is tried, however rare.
+In the simulator the author can roll, or say what comes up.
 
 ## Which scenes are open
 
@@ -41,7 +46,7 @@ closed, already played or in a locked area.
 ## Time running out
 
 - `until` closes a scene or quest for good, even if it stops holding later.
-- It is looked at after each trigger block, picked option or finished scene, not
+- It is looked at after each trigger block, picked option, outcome or finished scene, not
   between the effects inside one. Completing a quest and moving to the day it
   expires in the same trigger counts as finishing in time.
 - An active quest that expires becomes failed. One that never started stays not
@@ -61,7 +66,7 @@ A playthrough is stuck when:
 
 - the start scene is not set
 - a link is undecided, or leads to a missing scene
-- every option in a choice is ruled out
+- every option in a choice is ruled out, or a chance has no outcomes
 - nothing is open in free roam
 - scenes link in a circle that never stops for the player (after 10,000 blocks)
 

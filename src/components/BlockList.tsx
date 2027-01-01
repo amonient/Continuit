@@ -4,14 +4,16 @@ import type { Marks } from "../alerts/alerts";
 import type { Severity } from "../alerts/model";
 import { copy, useCopied } from "../editor/clipboard";
 import { copyBlocks } from "../story/copy";
-import { newBlock, newBranch, newOption } from "../story/create";
-import type { Block, CheckBlock, ChoiceBlock, DialogueBlock, Presence } from "../story/model";
+import { arePercentages, share } from "../story/chance";
+import { newBlock, newBranch, newOption, newOutcome } from "../story/create";
+import type { Block, ChanceBlock, CheckBlock, ChoiceBlock, DialogueBlock, Presence } from "../story/model";
 import { ConditionField, OptionalCondition } from "./ConditionEditor";
 import { EffectList } from "./EffectList";
 import {
   AddButton,
   Icon,
   IconButton,
+  NumberInput,
   Select,
   TextInput,
   Titled,
@@ -25,6 +27,7 @@ const blockNames: Record<Block["type"], string> = {
   choice: "Choice",
   trigger: "Trigger",
   check: "Check",
+  chance: "Chance",
 };
 
 const borders: Record<Severity, string> = {
@@ -39,7 +42,7 @@ export function moved<T>(list: T[], from: number, to: number): T[] {
 
 interface Props {
   value: Block[];
-  /** Which blocks, options and branches have alerts. */
+  /** Which blocks, options, branches and outcomes have alerts. */
   marks: Marks;
   onChange: Change<Block[]>;
 }
@@ -243,6 +246,8 @@ function Body({ block, marks, onChange }: BodyProps<Block>) {
       );
     case "check":
       return <Check block={block} marks={marks} onChange={onChange} />;
+    case "chance":
+      return <Chance block={block} marks={marks} onChange={onChange} />;
   }
 }
 
@@ -409,6 +414,68 @@ function Check({ block, marks, onChange }: BodyProps<CheckBlock>) {
   );
 }
 
+function Chance({ block, marks, onChange }: BodyProps<ChanceBlock>) {
+  const { outcomes } = block;
+  const areParts = !arePercentages(outcomes);
+  return (
+    <>
+      <p className="text-muted">One of these comes up by itself. The player does not choose.</p>
+      <ol className="space-y-3" aria-label="Outcomes">
+        {outcomes.map((outcome, index) => {
+          const change: Change<typeof outcome> = (next, merge) =>
+            onChange({ ...block, outcomes: outcomes.with(index, next) }, merge);
+          return (
+            <li key={outcome.id} className="border-t border-line pt-2.5">
+              <PartHeader
+                name={`Outcome ${index + 1}`}
+                mark={marks.get(outcome.id)}
+                index={index}
+                list={outcomes}
+                onChange={(outcomes) => onChange({ ...block, outcomes })}
+              />
+              <div className="space-y-2">
+                <label className="flex items-center gap-2">
+                  <span className="text-muted">Chance</span>
+                  <NumberInput
+                    label="Chance"
+                    className="w-20"
+                    min={1}
+                    value={outcome.weight}
+                    onChange={(weight, merge) => change({ ...outcome, weight }, merge)}
+                  />
+                  {/* Any numbers will do, so what they come to is next to them. */}
+                  <span>{areParts ? `= ${share(outcome, outcomes)}` : "%"}</span>
+                </label>
+                <LeadsTo>
+                  <DestinationPicker
+                    label="Leads to"
+                    value={outcome.to}
+                    onChange={(to, merge) => change({ ...outcome, to }, merge)}
+                  />
+                </LeadsTo>
+                {outcome.effects?.length ? <p className="mb-1 font-medium">When it comes up</p> : null}
+                <EffectList
+                  value={outcome.effects ?? []}
+                  onChange={(effects, merge) => change({ ...outcome, effects }, merge)}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <AddButton onClick={() => onChange({ ...block, outcomes: [...outcomes, newOutcome(outcomes.at(-1)?.weight)] })}>
+        Add outcome
+      </AddButton>
+      <OptionalCondition
+        label="Only if"
+        add="Add a condition for this chance"
+        value={block.when}
+        onChange={(when, merge) => onChange({ ...block, when }, merge)}
+      />
+    </>
+  );
+}
+
 function LeadsTo({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
@@ -426,7 +493,7 @@ interface PartHeaderProps<T> {
   onChange: (list: T[]) => void;
 }
 
-/** The title of an option or branch, with ways to move and remove it. */
+/** The title of an option, branch or outcome, with ways to move and remove it. */
 export function PartHeader<T>({ name, mark, index, list, onChange }: PartHeaderProps<T>) {
   return (
     <div className="mb-1 flex items-center">

@@ -16,6 +16,7 @@ const prefixes = {
   blocks: "blk",
   options: "opt",
   branches: "brn",
+  outcomes: "out",
 } as const;
 
 export type IdKind = keyof typeof prefixes;
@@ -112,6 +113,8 @@ export function newBlock(type: Block["type"]): Block {
       return { type, id, effects: [newEffect("setFlag")] };
     case "check":
       return { type, id, branches: [newBranch()] };
+    case "chance":
+      return { type, id, outcomes: [newOutcome(), newOutcome()] };
   }
 }
 
@@ -121,6 +124,10 @@ export function newOption() {
 
 export function newBranch() {
   return { id: newId("branches"), when: newCondition("flag") };
+}
+
+export function newOutcome(weight = 50) {
+  return { id: newId("outcomes"), weight };
 }
 
 export function newCondition(type: Condition["type"]): Condition {

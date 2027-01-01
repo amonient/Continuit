@@ -46,7 +46,7 @@ describe("Projects", () => {
     await choose("Not a story");
     expect((await screen.findByRole("alert")).textContent).toContain("There is no Twine story in mill.twee.");
 
-    await choose(":: StoryTitle\nThe Mill\n\n:: Start\nA mill. [[Go in->Hall]]\n\n:: Hall\nIt is dark.(random: 1,2)");
+    await choose(":: StoryTitle\nThe Mill\n\n:: Start\nA mill. [[Go in->Hall]]\n\n:: Hall\nIt is dark.(random: 1,100)");
     expect(await screen.findByDisplayValue("The Mill")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Import" }));
@@ -58,7 +58,7 @@ describe("Projects", () => {
     await userEvent.click(report.getByRole("button", { name: "Hall" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(inspector().getByDisplayValue("Hall")).toBeTruthy();
-    expect(inspector().getByDisplayValue(/Chance: \(random: 1,2\)/)).toBeTruthy();
+    expect(inspector().getByDisplayValue(/Chance: \(random: 1,100\)/)).toBeTruthy();
   });
 
   it("says so when the story engine does not answer", async () => {

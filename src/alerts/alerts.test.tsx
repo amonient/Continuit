@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { editor } from "../editor/editor";
 import { desktop, show } from "../test/desktop";
 import { readProject, samples } from "../test/samples";
-import type { Alert, Problem, Route, Spot } from "./model";
-import { explain, explainAfter } from "./words";
+import type { Alert, Problem, Route, RouteStep, Spot } from "./model";
+import { explain, explainAfter, explainStep } from "./words";
 
 const linear = readProject(samples.linear);
 
@@ -147,6 +147,14 @@ describe("Alerts", () => {
     expect(say(guard, { type: "unreachable", unfinished: true })).toBe(
       "No route gets to this scene yet.",
     );
+    const every = readProject(samples["every feature"]);
+    const dark = scene("scn_vault", "blk_8", "out_b");
+    const sayOf = (place: Spot, problem: Problem) => explain(alert(place, problem), every);
+    expect(sayOf(dark, { type: "unfinished" })).toBe("Outcome 2 (70%) does not lead anywhere yet.");
+    expect(sayOf(dark, { type: "softLock" })).toBe("When outcome 2 (70%) comes up, no ending can be reached.");
+    expect(sayOf({ ...dark, part: undefined }, { type: "unreachable", unfinished: false })).toBe("No route gets to this chance.");
+    const pick: RouteStep = { type: "pick", scene: "scn_vault", block: "blk_8", option: "out_a" };
+    expect(explainStep([pick], 0, every)).toBe("By chance: outcome 1 (30%)");
     expect(explainAfter({ type: "goesOn" }, linear)).toContain("never to an ending");
     // Something deleted a moment ago must not break the list.
     expect(say(scene("scn_x", "blk_x", "opt_x"), { type: "softLock" })).toBeTruthy();

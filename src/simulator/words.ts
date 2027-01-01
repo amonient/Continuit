@@ -78,11 +78,16 @@ export function sayStuck(now: Now, project: Project): { what: string; help: stri
         what: `A link in ${scene} leads to a scene that is gone.`,
         help: "Edit the scene to say where it leads.",
       };
-    case "noOption":
+    case "noOption": {
+      const block = project.scenes[now.scene]?.blocks.find((b) => b.id === now.block);
+      if (block?.type === "chance") {
+        return { what: `A chance in ${scene} has no outcomes yet.`, help: "Edit the scene to add some." };
+      }
       return {
         what: "The player is stuck: every option is ruled out.",
         help: "Change the story's state on the left to see what would open one.",
       };
+    }
     case "nothingOpen":
       return {
         what: "The player is stuck in free roam: no scene is open.",

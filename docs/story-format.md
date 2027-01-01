@@ -1,4 +1,4 @@
-# Story format, version 3
+# Story format, version 4
 
 A project is a folder of JSON files. The exact definition is
 [`model.rs`](../crates/continuit-core/src/model.rs), and
@@ -31,11 +31,11 @@ one file. IDs are permanent and unique across the project.
 | `brn_` | check branch | `stt_` | stat |
 | `chp_` | chapter | `are_` | area |
 | `qst_` | quest | `flg_` | flag |
-| `stg_` | quest stage | | |
+| `stg_` | quest stage | `out_` | outcome of chance |
 
 After the prefix come lowercase letters, digits, `_` or `-`. A scene's ID is its
-file name. To duplicate a scene by hand, give the copy new block, option and
-branch IDs too. Translations and voice lines attach to block and option IDs.
+file name. To duplicate a scene by hand, give the copy new block, option,
+branch and outcome IDs too. Translations and voice lines attach to block and option IDs.
 
 ## Scenes
 
@@ -71,9 +71,13 @@ expires if unfinished.
 | `choice` | `prompt` and `options`, each with `text`, `when`, `effects` and `to` |
 | `trigger` | `effects`, and an optional `when` |
 | `check` | `branches`, tried in order, each with `when` and `to`; then `otherwise` |
+| `chance` | `outcomes`, each with `weight`, `effects` and `to`; and an optional `when` |
 
 `to` and `otherwise` are `{ "scene": "scn_x" }`, `"continue"` (the next block) or
 `"leave"`. Leaving them out means not decided yet.
+
+`weight` is a whole number from 1. An outcome comes up as often as its `weight` is a part of all of
+them together, so 30 and 70 mean the same as 3 and 7.
 
 ## Text
 
@@ -171,7 +175,7 @@ job.
 
 ## Versions
 
-Version 3 added [translations](#translations) and `language`. Version 2 added everything under
+Version 4 added [`chance`](#blocks). Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
-older versions, and saves them as version 3 at the first change. A star or brace in a story of
+older versions, and saves them as version 4 at the first change. A star or brace in a story of
 version 1 now means what it does here.

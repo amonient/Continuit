@@ -33,4 +33,10 @@ export const noteWords = {
   close: "Close",
 };
 
-export type PageWord = keyof typeof pageWords | keyof typeof noteWords;
+/** Only there when the story has something to hear. */
+export const soundWords = {
+  soundOff: "Turn sound off",
+  soundOn: "Turn sound on",
+};
+
+export type PageWord = keyof typeof pageWords | keyof typeof noteWords | keyof typeof soundWords;

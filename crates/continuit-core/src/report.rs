@@ -473,8 +473,14 @@ pub fn without_words(mut project: Project) -> Project {
     }
     for block in project.scenes.values_mut().flat_map(|s| &mut s.blocks) {
         match block {
-            Block::Dialogue { emotion, text, .. } => {
+            Block::Dialogue {
+                emotion,
+                text,
+                sound,
+                ..
+            } => {
                 emotion.clear();
+                *sound = None;
                 *text = only_shown(text);
             }
             Block::Choice {
@@ -493,6 +499,7 @@ pub fn without_words(mut project: Project) -> Project {
     }
     for scene in project.scenes.values_mut() {
         scene.picture = None;
+        scene.music = None;
     }
     project.settings.name.clear();
     project.settings.player_name = None;

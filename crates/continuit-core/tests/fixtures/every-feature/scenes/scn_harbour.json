@@ -8,6 +8,9 @@
   "picture": {
     "file": "harbour.webp"
   },
+  "music": {
+    "file": "gulls.mp3"
+  },
   "blocks": [
     {
       "type": "dialogue",
@@ -39,7 +42,8 @@
         "npc": "npc_keeper"
       },
       "text": "Do *not* ring it, {player}. {itm_rope} ropes, {fac_divers} friends, day {day}.",
-      "presence": "flashback"
+      "presence": "flashback",
+      "sound": "keeper.ogg"
     },
     {
       "type": "trigger",

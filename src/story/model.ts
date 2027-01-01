@@ -144,9 +144,13 @@ export interface Scene {
   repeatable?: boolean;
   presence?: Presence;
   picture?: Picture;
+  music?: Music;
   blocks: Block[];
   next?: Next;
 }
+
+/** What the web page plays. A scene without any goes on with what was playing. */
+export type Music = "silence" | { file: string };
 
 /** "return" goes back to the scene that visits this one, or else to free roam. */
 export type Next = "unset" | "leave" | "return" | "ending" | { scene: string };
@@ -163,6 +167,8 @@ export interface DialogueBlock {
   text: string;
   when?: Condition;
   presence?: Presence;
+  /** A file that the web page plays once. */
+  sound?: string;
 }
 
 export interface ChoiceBlock {

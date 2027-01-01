@@ -52,6 +52,16 @@ export function addPicture(path: string, name: string, picture: string): Promise
   return invoke("add_picture", new TextEncoder().encode(JSON.stringify({ path, name, picture })));
 }
 
+/** Copies a sound, in base64, into the project. Gives its name there. */
+export function addSound(path: string, name: string, sound: string): Promise<string> {
+  return invoke("add_sound", new TextEncoder().encode(JSON.stringify({ path, name, sound })));
+}
+
+/** Reads a sound as a data URL. Gives `null` when it is gone. */
+export function readSound(path: string, file: string): Promise<string | null> {
+  return invoke("read_sound", { path, file });
+}
+
 /** Reads a picture as a data URL. Gives `null` when it is gone. */
 export function readPicture(path: string, file: string): Promise<string | null> {
   return invoke("read_picture", { path, file });

@@ -64,6 +64,11 @@ impl Failure {
             files: Vec::new(),
         }
     }
+
+    #[cfg(test)]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 impl From<StoreError> for Failure {
@@ -191,8 +196,8 @@ fn make_page(request: &ExportPage) -> Result<(), Failure> {
         ));
     }
     check_place(path, to, page::is_page)?;
-    let pictures = pictures::all(path, project)?;
-    let text = page::render(empty, project, &pictures).ok_or_else(|| {
+    let files = pictures::all(path, project)?;
+    let text = page::render(empty, project, &files).ok_or_else(|| {
         Failure::new("Part of Continuit is missing. Install it again to fix this.")
     })?;
     page::write(to, &text).map_err(|error| cannot_write(to, &error))

@@ -1,12 +1,18 @@
 /** How an exported page looks. The app uses this for its preview too. */
 
-import type { Lettering, PageLook, Picture, Theme } from "../story/model";
+import type { Lettering, Music, PageLook, Picture, Theme } from "../story/model";
 
 /** What the page gets to know about its look. */
 export interface Look extends PageLook {
   scenes?: Record<string, Picture>;
   /** Data URLs, by file. */
   pictures?: Record<string, string>;
+  /** What each scene sounds like from its beginning. */
+  music?: Record<string, Music>;
+  /** What is played with each line, by the line's ID. */
+  lines?: Record<string, string>;
+  /** Data URLs, by file. */
+  sounds?: Record<string, string>;
 }
 
 export interface Colours {

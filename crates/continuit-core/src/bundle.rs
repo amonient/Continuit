@@ -56,13 +56,22 @@ pub fn render(project: &Project) -> String {
         };
     }
     drop_notes!(chapters, quests, npcs, items, factions, stats, areas, flags);
-    let scenes = project.scenes.iter().map(|(id, scene)| BundledScene {
-        id: id.clone(),
-        scene: Scene {
+    let scenes = project.scenes.iter().map(|(id, scene)| {
+        let mut scene = Scene {
             notes: String::new(),
             picture: None,
+            music: None,
             ..scene.clone()
-        },
+        };
+        for block in &mut scene.blocks {
+            if let Block::Dialogue { sound, .. } = block {
+                *sound = None;
+            }
+        }
+        BundledScene {
+            id: id.clone(),
+            scene,
+        }
     });
     let translations = project.translations.iter().map(|(language, translation)| {
         let texts = translation.texts.iter();

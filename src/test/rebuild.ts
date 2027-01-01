@@ -53,6 +53,18 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     if (toggle.checked !== on) await click(toggle);
   };
 
+  /** Gives a sound to a button's hidden field, and waits until it is there. */
+  const sound = async (at: Part, title: string, file: string) => {
+    const input = at.getByLabelText<HTMLInputElement>(`${title}: file`);
+    Object.defineProperty(input, "files", { value: [new File([file], file)], configurable: true });
+    fireEvent.change(input);
+    for (let tries = 0; !at.queryByText(file); tries++) {
+      if (tries === 100) throw new Error(`${file} was never added`);
+      await new Promise((done) => setTimeout(done, 5));
+      await settle();
+    }
+  };
+
   const picture = async (title: string, { file, description }: Picture) => {
     const input = inspector().getByLabelText<HTMLInputElement>(`${title}: file`);
     const source = new File([file], file, { type: "image/png" });
@@ -230,6 +242,7 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
         await type(at.getByLabelText("Line"), block.text);
         if (block.emotion) await type(at.getByLabelText("Emotion"), block.emotion);
         if (block.presence) await type(at.getByLabelText("How they take part"), block.presence);
+        if (block.sound) await sound(at, "Sound", block.sound);
         if (block.when) {
           await press(at, "Add a condition for this line");
           await condition(underLegend(at, "Only if"), block.when);
@@ -415,6 +428,8 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
       await availability(scene.open);
     }
     if (scene.picture) await picture("Picture", scene.picture);
+    if (scene.music === "silence") await type(inspector().getByLabelText("Music"), "silence");
+    else if (scene.music) await sound(inspector(), "Music", scene.music.file);
     for (const each of scene.blocks) await block(each);
     await link(inspector(), "After the last block", scene.next);
   }

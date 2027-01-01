@@ -28,6 +28,7 @@ import {
   type Change,
 } from "./fields";
 import { PageLookEditor, PictureField } from "./PageLook";
+import { MusicField } from "./SoundFields";
 import { EntityPicker, NextPicker } from "./references";
 import { ReplacePanel } from "./Replace";
 import { Versions, VersionsSection } from "../versions/Versions";
@@ -302,6 +303,14 @@ function SceneEditor({ id }: { id: string }) {
               },
               { merge },
             )
+          }
+        />
+        <MusicField
+          value={scene.music}
+          onChange={(music) =>
+            editor.edit((p) => {
+              if (p.scenes[id]) p.scenes[id].music = music;
+            })
           }
         />
         <Notes value={scene.notes} onChange={(notes, merge) => change({ ...scene, notes }, merge)} />

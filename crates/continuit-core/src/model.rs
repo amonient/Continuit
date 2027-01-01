@@ -359,11 +359,23 @@ pub struct Scene {
     /// Shown when the scene begins.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture: Option<Picture>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub music: Option<Music>,
     #[serde(default)]
     pub blocks: Vec<Block>,
     /// What happens after the last block.
     #[serde(default, skip_serializing_if = "is_default")]
     pub next: Next,
+}
+
+/// What plays from the beginning of a scene, over and over, on the web page.
+/// A scene without any goes on with what was playing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Music {
+    Silence,
+    /// In the project's `sounds` folder.
+    File(SoundFile),
 }
 
 impl Scene {
@@ -378,6 +390,7 @@ impl Scene {
             repeatable: false,
             presence: Presence::Here,
             picture: None,
+            music: None,
             blocks: Vec::new(),
             next: Next::Unset,
         }
@@ -448,6 +461,10 @@ pub enum Block {
         /// Overrides the scene's presence for this line.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         presence: Option<Presence>,
+        /// Played once on the web page, such as the line itself. In the
+        /// project's `sounds` folder.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sound: Option<SoundFile>,
     },
     Choice {
         id: BlockId,

@@ -335,6 +335,19 @@ the internet, and nothing they do is sent anywhere.
 cover. In a scene, **Picture** under **Details** is shown when that scene begins. Describe
 each picture, so that players who cannot see it know what it shows.
 
+A page can also be heard:
+
+- **Music** under a scene's **Details** plays over and over from that scene on, until another
+  scene has music of its own or **Silence**. After a visit, what played before comes back.
+- **Add a sound for the web page** on a line plays a file once when the line is shown, such as
+  a door, or an actor who reads it. Music gets quieter until it is over.
+- MP3, M4A, OGG and WAV files up to 20 MB work. MP3 is the safest choice: some versions of
+  Safari cannot play OGG. All of them become part of the page, so long or many files make one
+  that is hard to send.
+- Use only music that you are allowed to share.
+- Readers press **Begin** first, as browsers keep a page silent until then. They can turn the
+  sound off, and the page remembers that.
+
 - **It is meant for computers.** Phones often show a file like this without running it. To
   play on a phone, the file has to be on a website. It also works there as it is.
 - Some mail services do not let `.html` files through. Put it in a zip, or share it another
@@ -480,7 +493,8 @@ in the files is kept as a version too.
 
 A project is an ordinary folder. Copy it to make a backup, or keep it in Git to work
 with others: every scene is a small text file of its own. Pictures are copied into its
-`pictures` folder, and stay there when you stop using them. You can delete those yourself.
+`pictures` folder and sounds into `sounds`, and stay there when you stop using them. You can
+delete those yourself.
 Earlier versions are in its `history` folder, which you can also delete. They are no replacement for a
 copy on another disk.
 

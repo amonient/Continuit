@@ -50,11 +50,17 @@ fn a_bundle_holds_the_whole_story_and_nothing_private() {
             .quests
             .iter_mut()
             .for_each(|q| q.notes.clear());
-        // A game has pictures of its own.
+        // A game has pictures and sounds of its own.
         project.settings.page = PageLook::default();
         for scene in project.scenes.values_mut() {
             scene.notes.clear();
             scene.picture = None;
+            scene.music = None;
+            for block in &mut scene.blocks {
+                if let Block::Dialogue { sound, .. } = block {
+                    *sound = None;
+                }
+            }
         }
         for npc in &mut project.world.npcs {
             npc.notes.clear();

@@ -264,6 +264,7 @@ mod tests {
                 emotion: String::new(),
                 when: None,
                 presence: None,
+                sound: None,
                 text: text.into(),
             }];
         };

@@ -14,6 +14,7 @@ my-story/
   translations/*.json   one file per language
   reader-notes.json     what readers of the web page said
   pictures/*            what the web page shows
+  sounds/*              what the web page plays
   history/*             earlier versions. Not part of the story
 ```
 
@@ -109,6 +110,10 @@ A scene can have a `picture`: `{ "file": "harbour.webp", "description": "Boats a
 The file is in the `pictures` folder, and is a PNG, JPEG, WebP or GIF. Only the web page
 shows pictures.
 
+A scene can also have `music`: `{ "file": "rain.mp3" }`, or `"silence"`. Without it, what was
+playing goes on. A line can have a `sound`: `"bell.ogg"`. Those files are in the `sounds`
+folder, and are MP3, M4A, OGG or WAV. Exported stories for games have neither.
+
 `page` in `continuit.json` has the look of that page. All of it can be left out:
 
 | Field | Holds |
@@ -203,7 +208,8 @@ the version, then one with the whole project. Any of them can be deleted, and Gi
 
 ## Versions
 
-Version 5 added [notes from readers](#notes-from-readers). Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
+Version 5 added [notes from readers](#notes-from-readers), and
+[`music` and `sound`](#pictures-and-the-web-page). Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
 older versions, and saves them as version 5 at the first change. A star or brace in a story of
 version 1 now means what it does here.

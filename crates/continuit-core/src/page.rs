@@ -4,8 +4,8 @@
 //! to do here is to put the story in.
 
 use crate::bundle;
-use crate::id::{PictureFile, SceneId};
-use crate::model::{PageLook, Picture, Project};
+use crate::id::{BlockId, PictureFile, SceneId, SoundFile};
+use crate::model::{Block, Music, PageLook, Picture, Project};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io;
@@ -24,17 +24,33 @@ struct Look<'a> {
     page: &'a PageLook,
     /// What each scene shows when it begins.
     scenes: BTreeMap<&'a SceneId, &'a Picture>,
-    /// Each picture once, as a data URL.
-    pictures: &'a BTreeMap<PictureFile, String>,
+    /// What each scene sounds like from its beginning.
+    music: BTreeMap<&'a SceneId, &'a Music>,
+    /// What is played with each line.
+    lines: BTreeMap<&'a BlockId, &'a SoundFile>,
+    #[serde(flatten)]
+    files: &'a Files,
 }
 
-/// Fills in an empty page. Returns nothing when it is not one. `pictures` are
-/// those that the story uses, as data URLs.
-pub fn render(
-    page: &str,
-    project: &Project,
-    pictures: &BTreeMap<PictureFile, String>,
-) -> Option<String> {
+/// What a web page has in it besides words: each file once, as a data URL.
+#[derive(Debug, Default, Serialize)]
+pub struct Files {
+    pub pictures: BTreeMap<PictureFile, String>,
+    pub sounds: BTreeMap<SoundFile, String>,
+}
+
+/// The sounds of the lines in a project.
+pub fn lines(project: &Project) -> impl Iterator<Item = (&BlockId, &SoundFile)> {
+    let blocks = project.scenes.values().flat_map(|scene| &scene.blocks);
+    blocks.filter_map(|block| match block {
+        Block::Dialogue { id, sound, .. } => Some((id, sound.as_ref()?)),
+        _ => None,
+    })
+}
+
+/// Fills in an empty page. Returns nothing when it is not one. `files` are
+/// those that the story uses.
+pub fn render(page: &str, project: &Project, files: &Files) -> Option<String> {
     let (head, rest) = page.split_once(TITLE)?;
     let (first, rest) = rest.split_once(LOOK)?;
     let (second, tail) = rest.split_once(STORY)?;
@@ -50,9 +66,14 @@ pub fn render(
     let look = Look {
         page: &project.settings.page,
         scenes: scenes
+            .clone()
             .filter_map(|(id, scene)| Some((id, scene.picture.as_ref()?)))
             .collect(),
-        pictures,
+        music: scenes
+            .filter_map(|(id, scene)| Some((id, scene.music.as_ref()?)))
+            .collect(),
+        lines: lines(project).collect(),
+        files,
     };
     let look = serde_json::to_string(&look).expect("a look is always valid JSON");
     // In JSON, "<" is only ever inside a text. Without it, no line of dialogue
@@ -87,7 +108,7 @@ mod tests {
         let mut scene = Scene::new("</script><script>alert(1)</script>");
         scene.notes = "secret".into();
         project.scenes.insert(SceneId::random(), scene);
-        let page = render(EMPTY, &project, &BTreeMap::new()).unwrap();
+        let page = render(EMPTY, &project, &Files::default()).unwrap();
         assert_eq!(page.matches("</script>").count(), 1);
         assert_eq!(page.matches("</title>").count(), 1);
         assert!(!page.contains("secret"));
@@ -103,7 +124,7 @@ mod tests {
     }
 
     #[test]
-    fn pictures_go_with_what_they_show() {
+    fn pictures_and_sounds_go_with_what_they_show() {
         let file = PictureFile::try_from("bell.png".to_owned()).unwrap();
         let picture = Picture {
             file: file.clone(),
@@ -113,9 +134,21 @@ mod tests {
         project.settings.page.cover = Some(picture.clone());
         let mut scene = Scene::new("");
         scene.picture = Some(picture);
+        let rain = SoundFile::try_from("rain.mp3".to_owned()).unwrap();
+        scene.music = Some(Music::File(rain.clone()));
+        let line = r#"{"type": "dialogue", "id": "blk_a", "speaker": "narrator", "text": "", "sound": "rain.mp3"}"#;
+        scene.blocks.push(serde_json::from_str(line).unwrap());
         project.scenes.insert("scn_a".parse().unwrap(), scene);
-        let pictures = BTreeMap::from([(file, "data:image/png;base64,AAAA".into())]);
-        let page = render(EMPTY, &project, &pictures).unwrap();
+        let mut quiet = Scene::new("");
+        quiet.music = Some(Music::Silence);
+        project.scenes.insert("scn_b".parse().unwrap(), quiet);
+        let files = Files {
+            pictures: BTreeMap::from([(file, "data:image/png;base64,AAAA".into())]),
+            sounds: BTreeMap::from([(rain, "data:audio/mpeg;base64,BBBB".into())]),
+        };
+        let page = render(EMPTY, &project, &files).unwrap();
+        // The rest of the page is as in a game, which has sounds of its own.
+        assert_eq!(page.matches("rain.mp3").count(), 3);
         assert_eq!(page.matches("</p>").count(), 1);
         assert_eq!(page.matches("AAAA").count(), 1);
         let look = page
@@ -128,12 +161,16 @@ mod tests {
         assert_eq!(look["cover"], look["scenes"]["scn_a"]);
         assert_eq!(look["cover"]["description"], "A </p> bell");
         assert_eq!(look["pictures"]["bell.png"], "data:image/png;base64,AAAA");
+        assert_eq!(look["music"]["scn_a"]["file"], "rain.mp3");
+        assert_eq!(look["music"]["scn_b"], "silence");
+        assert_eq!(look["lines"]["blk_a"], "rain.mp3");
+        assert_eq!(look["sounds"]["rain.mp3"], "data:audio/mpeg;base64,BBBB");
     }
 
     #[test]
     fn other_pages_are_not_mistaken_for_ours() {
         assert!(!is_page(b"<!doctype html><title>Continuit</title>"));
         assert!(!is_page(b""));
-        assert!(render("<title></title>", &Project::new("x"), &BTreeMap::new()).is_none());
+        assert!(render("<title></title>", &Project::new("x"), &Files::default()).is_none());
     }
 }

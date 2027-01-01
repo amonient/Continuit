@@ -39,6 +39,8 @@ pub fn run() {
             projects::export_script,
             pictures::add_picture,
             pictures::read_picture,
+            pictures::add_sound,
+            pictures::read_sound,
             checks::check_story,
             checks::check_routes,
             checks::alert_route,

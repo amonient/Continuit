@@ -1,26 +1,29 @@
-//! The pictures in a project's `pictures` folder.
+//! The pictures and sounds in a project's folders for them.
 //!
-//! The interface makes them small enough first. Nothing here ever changes or
-//! deletes one, so that undo and older versions of the story keep working.
+//! The interface makes pictures small enough first. Nothing here ever changes
+//! or deletes a file, so that undo and older versions of the story keep working.
 
 use crate::packed::unpack;
 use crate::projects::{Failure, OpenProject};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use continuit_core::id::PictureFile;
-use continuit_core::model::Project;
+use continuit_core::id::{PictureFile, SoundFile};
+use continuit_core::model::{Music, Project};
+use continuit_core::page::{self, Files};
 use serde::Deserialize;
-use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use tauri::State;
 use tauri::ipc::Request;
 
-const FOLDER: &str = "pictures";
+const PICTURES: &str = "pictures";
+const SOUNDS: &str = "sounds";
 
 /// Far more than the interface makes of a picture.
 const LARGEST: usize = 30_000_000;
+/// Ten minutes of good music. More would make a page that is hard to send.
+const LARGEST_SOUND: usize = 20_000_000;
 
 #[derive(Deserialize)]
 struct Add {
@@ -52,7 +55,81 @@ pub fn read_picture(
     file: PictureFile,
 ) -> Result<Option<String>, Failure> {
     open.check(&path)?;
-    read(&path, &file)
+    read(&path, PICTURES, file.as_str(), file.mime())
+}
+
+#[derive(Deserialize)]
+struct AddSound {
+    /// As in [`Add`].
+    path: PathBuf,
+    name: String,
+    /// In base64, without what the system takes it for.
+    sound: String,
+}
+
+/// Copies a sound into the project. Returns what its file is called there.
+#[tauri::command(async)]
+pub fn add_sound(open: State<OpenProject>, request: Request) -> Result<SoundFile, Failure> {
+    let AddSound { path, name, sound } = unpack(&request).map_err(Failure::new)?;
+    open.check(&path)?;
+    add_sound_to(&path, &name, &sound)
+}
+
+/// Reads a sound as a data URL. Gives nothing when it is gone.
+#[tauri::command(async)]
+pub fn read_sound(
+    open: State<OpenProject>,
+    path: PathBuf,
+    file: SoundFile,
+) -> Result<Option<String>, Failure> {
+    open.check(&path)?;
+    read(&path, SOUNDS, file.as_str(), file.mime())
+}
+
+fn add_sound_to(project: &Path, name: &str, sound: &str) -> Result<SoundFile, Failure> {
+    let unknown = || {
+        Failure::new(
+            "This is not a sound that web pages can play. Use an MP3, M4A, OGG or WAV file.",
+        )
+    };
+    let bytes = BASE64_STANDARD.decode(sound).map_err(|_| unknown())?;
+    let extension = match &bytes[..] {
+        [b'I', b'D', b'3', ..] => "mp3",
+        // The start of a piece of MP3. In the same place, AAC has no layer.
+        [0xff, second, ..] if second & 0xe0 == 0xe0 && second & 0x06 != 0 => "mp3",
+        [b'O', b'g', b'g', b'S', ..] => "ogg",
+        [
+            b'R',
+            b'I',
+            b'F',
+            b'F',
+            _,
+            _,
+            _,
+            _,
+            b'W',
+            b'A',
+            b'V',
+            b'E',
+            ..,
+        ] => "wav",
+        [_, _, _, _, b'f', b't', b'y', b'p', ..] => "m4a",
+        _ => return Err(unknown()),
+    };
+    if bytes.len() > LARGEST_SOUND {
+        return Err(Failure::new(
+            "This sound is too large to send in a web page. Save it as an MP3 first, or make it shorter.",
+        ));
+    }
+    store(
+        project,
+        SOUNDS,
+        &plain_name(name, "sound"),
+        extension,
+        &bytes,
+    )?
+    .try_into()
+    .map_err(Failure::new)
 }
 
 fn add(project: &Path, name: &str, picture: &str) -> Result<PictureFile, Failure> {
@@ -72,11 +149,28 @@ fn add(project: &Path, name: &str, picture: &str) -> Result<PictureFile, Failure
     if bytes.len() > LARGEST {
         return Err(Failure::new("This picture is too large."));
     }
+    store(
+        project,
+        PICTURES,
+        &plain_name(name, "picture"),
+        extension,
+        &bytes,
+    )?
+    .try_into()
+    .map_err(Failure::new)
+}
 
-    let folder = project.join(FOLDER);
-    let failed = |error| Failure::new(format!("Could not save the picture: {error}"));
+/// Puts a file beside those that are there. Returns what it is called.
+fn store(
+    project: &Path,
+    folder: &str,
+    base: &str,
+    extension: &str,
+    bytes: &[u8],
+) -> Result<String, Failure> {
+    let folder = project.join(folder);
+    let failed = |error| Failure::new(format!("Could not save the file: {error}"));
     fs::create_dir_all(&folder).map_err(failed)?;
-    let base = plain_name(name);
     for number in 1.. {
         let file = match number {
             1 => format!("{base}.{extension}"),
@@ -88,17 +182,17 @@ fn add(project: &Path, name: &str, picture: &str) -> Result<PictureFile, Failure
             Ok(there) if there != bytes => continue,
             Ok(_) => {}
             Err(error) if error.kind() == ErrorKind::NotFound => {
-                fs::write(&place, &bytes).map_err(failed)?;
+                fs::write(&place, bytes).map_err(failed)?;
             }
             Err(error) => return Err(failed(error)),
         }
-        return file.try_into().map_err(Failure::new);
+        return Ok(file);
     }
     unreachable!("there is always another number")
 }
 
 /// Keeps what every system allows in a file name, so projects can be shared.
-fn plain_name(name: &str) -> String {
+fn plain_name(name: &str, usual: &str) -> String {
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     let mut plain = String::new();
     for c in stem.chars().map(|c| c.to_ascii_lowercase()) {
@@ -114,45 +208,55 @@ fn plain_name(name: &str) -> String {
     let plain = plain.trim_end_matches('-');
     // Windows keeps some short names, such as "con", for itself.
     if plain.len() < 5 {
-        format!("picture-{plain}").trim_end_matches('-').to_owned()
+        format!("{usual}-{plain}").trim_end_matches('-').to_owned()
     } else {
         plain.to_owned()
     }
 }
 
-fn read(project: &Path, file: &PictureFile) -> Result<Option<String>, Failure> {
-    match fs::read(project.join(FOLDER).join(file.as_str())) {
+fn read(project: &Path, folder: &str, file: &str, mime: &str) -> Result<Option<String>, Failure> {
+    match fs::read(project.join(folder).join(file)) {
         Ok(bytes) => Ok(Some(format!(
-            "data:{};base64,{}",
-            file.mime(),
+            "data:{mime};base64,{}",
             BASE64_STANDARD.encode(bytes)
         ))),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(Failure::new(format!(
-            "Could not read the picture {}: {error}",
-            file.as_str()
+            "Could not read {file} in the project's {folder} folder: {error}"
         ))),
     }
 }
 
-/// Every picture that a web page of the story shows, as data URLs.
-pub fn all(folder: &Path, project: &Project) -> Result<BTreeMap<PictureFile, String>, Failure> {
-    let cover = project.settings.page.cover.iter();
-    let scenes = project.scenes.values().filter_map(|s| s.picture.as_ref());
-    let mut found = BTreeMap::new();
-    for picture in cover.chain(scenes) {
-        if found.contains_key(&picture.file) {
-            continue;
-        }
-        let data = read(folder, &picture.file)?.ok_or_else(|| {
+/// Everything that a web page of the story shows and plays.
+pub fn all(project: &Path, story: &Project) -> Result<Files, Failure> {
+    let needed = |folder: &str, file: &str, mime: &str| {
+        read(project, folder, file, mime)?.ok_or_else(|| {
             Failure::new(format!(
-                "The picture {} is gone from the project's pictures folder. Put it back, or choose another.",
-                picture.file.as_str()
+                "{file} is gone from the project's {folder} folder. Put it back, or choose another."
             ))
-        })?;
-        found.insert(picture.file.clone(), data);
+        })
+    };
+    let mut files = Files::default();
+    let cover = story.settings.page.cover.iter();
+    let scenes = story.scenes.values();
+    for picture in cover.chain(scenes.clone().filter_map(|s| s.picture.as_ref())) {
+        let file = &picture.file;
+        if !files.pictures.contains_key(file) {
+            let data = needed(PICTURES, file.as_str(), file.mime())?;
+            files.pictures.insert(file.clone(), data);
+        }
     }
-    Ok(found)
+    let music = scenes.filter_map(|scene| match &scene.music {
+        Some(Music::File(file)) => Some(file),
+        _ => None,
+    });
+    for file in music.chain(page::lines(story).map(|(_, file)| file)) {
+        if !files.sounds.contains_key(file) {
+            let data = needed(SOUNDS, file.as_str(), file.mime())?;
+            files.sounds.insert(file.clone(), data);
+        }
+    }
+    Ok(files)
 }
 
 #[cfg(test)]
@@ -186,8 +290,55 @@ mod tests {
         }
 
         let file = PictureFile::try_from("old-map-2.png".to_owned()).unwrap();
-        assert_eq!(read(dir.path(), &file).unwrap(), Some(png("a")));
+        assert_eq!(
+            read(dir.path(), PICTURES, file.as_str(), file.mime()).unwrap(),
+            Some(png("a"))
+        );
         let gone = PictureFile::try_from("gone.png".to_owned()).unwrap();
-        assert_eq!(read(dir.path(), &gone).unwrap(), None);
+        assert_eq!(
+            read(dir.path(), PICTURES, gone.as_str(), gone.mime()).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn sounds_are_told_by_what_is_in_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let add = |name: &str, bytes: &[u8]| {
+            add_sound_to(dir.path(), name, &BASE64_STANDARD.encode(bytes))
+                .map(|file| file.as_str().to_owned())
+        };
+        assert_eq!(
+            add("Night Rain.wav", b"ID3 rain").unwrap(),
+            "night-rain.mp3"
+        );
+        assert_eq!(add("a.mp3", b"\xff\xfb\x90").unwrap(), "sound-a.mp3");
+        assert_eq!(add("theme.ogg", b"OggS").unwrap(), "theme.ogg");
+        assert_eq!(add("theme.wav", b"RIFF1234WAVE").unwrap(), "theme.wav");
+        assert_eq!(add("theme.m4a", b"1234ftypM4A ").unwrap(), "theme.m4a");
+        for bad in [&b""[..], b"<svg>", b"RIFF1234WEBP", b"\xff\xf1\x50"] {
+            assert!(add("bad.mp3", bad).is_err(), "{bad:?}");
+        }
+        let long = [&b"ID3"[..], &vec![0; LARGEST_SOUND]].concat();
+        assert!(
+            add("long.mp3", &long)
+                .unwrap_err()
+                .message()
+                .contains("too large")
+        );
+
+        let mut story = Project::new("x");
+        let mut scene = continuit_core::model::Scene::new("");
+        scene.music = Some(Music::File("theme.ogg".to_owned().try_into().unwrap()));
+        story.scenes.insert("scn_a".parse().unwrap(), scene);
+        let files = all(dir.path(), &story).unwrap();
+        let (file, data) = files.sounds.first_key_value().unwrap();
+        assert_eq!(
+            (file.as_str(), &data[..]),
+            ("theme.ogg", "data:audio/ogg;base64,T2dnUw==")
+        );
+        fs::remove_file(dir.path().join("sounds/theme.ogg")).unwrap();
+        let failure = all(dir.path(), &story).unwrap_err();
+        assert!(failure.message().contains("theme.ogg is gone"));
     }
 }

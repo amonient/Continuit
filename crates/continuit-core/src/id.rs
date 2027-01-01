@@ -120,53 +120,71 @@ ids! {
     NoteId = "not_";
 }
 
-/// The name of a picture. Projects come from other people too, so it can never
-/// lead out of the folder that pictures are in.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct PictureFile(String);
+macro_rules! files {
+    ($($(#[$doc:meta])* $name:ident, $what:literal: $($end:literal = $mime:literal),*;)*) => {$(
+        $(#[$doc])*
+        #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+        #[serde(try_from = "String", into = "String")]
+        pub struct $name(String);
 
-impl PictureFile {
-    /// The endings a picture can have, and what a web page calls each.
-    const KINDS: [(&str, &str); 5] = [
-        (".png", "image/png"),
-        (".jpg", "image/jpeg"),
-        (".jpeg", "image/jpeg"),
-        (".webp", "image/webp"),
-        (".gif", "image/gif"),
-    ];
+        impl $name {
+            /// The endings it can have, and what a web page calls each.
+            const KINDS: &[(&str, &str)] = &[$(($end, $mime)),*];
 
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
 
-    pub fn mime(&self) -> &'static str {
-        let kind = Self::KINDS.iter().find(|(end, _)| self.0.ends_with(end));
-        kind.expect("checked when it was made").1
-    }
-}
-
-impl TryFrom<String> for PictureFile {
-    type Error = String;
-
-    fn try_from(value: String) -> Result<Self, String> {
-        let stem = Self::KINDS
-            .iter()
-            .find_map(|(end, _)| value.strip_suffix(end));
-        if stem.is_some_and(|stem| is_valid(stem, "")) {
-            Ok(Self(value))
-        } else {
-            Err(format!(
-                "\"{value}\" is not a valid picture: expected lowercase letters, digits, _ or -, and then .png, .jpg, .jpeg, .webp or .gif"
-            ))
+            pub fn mime(&self) -> &'static str {
+                let kind = Self::KINDS.iter().find(|(end, _)| self.0.ends_with(end));
+                kind.expect("checked when it was made").1
+            }
         }
-    }
+
+        impl TryFrom<String> for $name {
+            type Error = String;
+
+            fn try_from(value: String) -> Result<Self, String> {
+                let stem = Self::KINDS
+                    .iter()
+                    .find_map(|(end, _)| value.strip_suffix(end));
+                if stem.is_some_and(|stem| is_valid(stem, "")) {
+                    Ok(Self(value))
+                } else {
+                    let ends: Vec<_> = Self::KINDS.iter().map(|(end, _)| *end).collect();
+                    Err(format!(
+                        "\"{value}\" is not a valid {}: expected lowercase letters, digits, _ or -, and then one of {}",
+                        $what,
+                        ends.join(" ")
+                    ))
+                }
+            }
+        }
+
+        impl From<$name> for String {
+            fn from(file: $name) -> String {
+                file.0
+            }
+        }
+    )*};
 }
 
-impl From<PictureFile> for String {
-    fn from(file: PictureFile) -> String {
-        file.0
-    }
+// Projects come from other people too, so these names can never lead out of
+// the folder that the files are in.
+files! {
+    /// The name of a picture.
+    PictureFile, "picture":
+        ".png" = "image/png",
+        ".jpg" = "image/jpeg",
+        ".jpeg" = "image/jpeg",
+        ".webp" = "image/webp",
+        ".gif" = "image/gif";
+    /// The name of a sound or a piece of music.
+    SoundFile, "sound":
+        ".mp3" = "audio/mpeg",
+        ".m4a" = "audio/mp4",
+        ".ogg" = "audio/ogg",
+        ".wav" = "audio/wav";
 }
 
 /// A language such as `fr`, `pt-BR` or `zh-Hans`. It is also a file name, so

@@ -1,10 +1,11 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { editor } from "./editor/editor";
 import { blank, desktop, show } from "./test/desktop";
+import type { DialogueBlock } from "./story/model";
 import { readProject, samples } from "./test/samples";
 
 const inspector = () => within(screen.getByRole("complementary", { name: "Inspector" }));
@@ -235,6 +236,39 @@ describe("Editing", () => {
 
     act(() => editor.edit((p) => void (p.scenes["scn_platform"]!.picture = { file: "gone.png" })));
     expect(await inspector().findByText(/^gone.png is gone/)).toBeTruthy();
+  });
+
+  it("gives a scene music and a line a sound, and plays them", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue();
+    show(readProject(samples.linear));
+    const scene = () => editor.state.project!.scenes["scn_platform"]!;
+    const sound = (name: string) => new File(["x"], name);
+    await userEvent.upload(inspector().getByLabelText("Music: file"), sound("rain.mp3"));
+    await inspector().findByRole("option", { name: "rain.mp3" });
+    expect(scene().music).toEqual({ file: "rain.mp3" });
+    expect(desktop.sounds["rain.mp3"]).toBe("data:audio/mpeg;base64,eA==");
+
+    await userEvent.click(inspector().getByRole("button", { name: "Play" }));
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+    await userEvent.click(inspector().getByRole("button", { name: "Stop" }));
+    expect(pause).toHaveBeenCalled();
+    await userEvent.selectOptions(inspector().getByLabelText("Music"), "Silence");
+    expect(scene().music).toBe("silence");
+    await userEvent.selectOptions(inspector().getByLabelText("Music"), "Keep what is playing");
+    expect(scene().music).toBeUndefined();
+
+    const first = scene().blocks.findIndex((b) => b.type === "dialogue");
+    const line = () => scene().blocks[first] as DialogueBlock;
+    await userEvent.upload(inspector().getAllByLabelText("Sound: file")[0]!, sound("bell.ogg"));
+    await inspector().findByText("bell.ogg");
+    expect(line().sound).toBe("bell.ogg");
+    desktop.sounds = {};
+    await userEvent.click(inspector().getByRole("button", { name: "Play" }));
+    expect((await inspector().findByRole("alert")).textContent).toMatch(/^bell.ogg is gone/);
+    await userEvent.click(inspector().getByRole("button", { name: "Remove sound" }));
+    expect(line().sound).toBeUndefined();
+    vi.restoreAllMocks();
   });
 
   it("changes the look of the web page", async () => {

@@ -1,13 +1,14 @@
 /** What a reader sees and does in an exported page. */
 
-import type { Move, Now, PlayEvent, Values } from "../simulator/model";
+import type { Move, Now, Played, PlayEvent, Values } from "../simulator/model";
 import { roll } from "../story/chance";
-import type { Picture, Scene, World } from "../story/model";
+import type { Music, Picture, Scene, World } from "../story/model";
 import { runs, valuesIn } from "../story/text";
 import type { Play } from "./engine";
 import type { Look } from "./look";
 import { notebook, type Slot, type Spot } from "./notes";
-import { noteWords, pageWords, type PageWord } from "./words";
+import { soundsOf } from "./sounds";
+import { noteWords, pageWords, soundWords, type PageWord } from "./words";
 
 /** The parts of a story bundle that a reader gets to see. */
 export interface Bundle {
@@ -59,7 +60,7 @@ const mostRolls = 1000;
 const isStop = ({ type }: PlayEvent) => ["line", "picked", "chanced", "roaming"].includes(type);
 
 export function read(story: Bundle, play: Play, look: Look = {}) {
-  const [title, back, again, cover, told, now] = ["title", "back", "again", "cover", "told", "now"].map(
+  const [title, back, again, sound, cover, told, now] = ["title", "back", "again", "sound", "cover", "told", "now"].map(
     (id) => document.getElementById(id)!,
   );
   const picker = document.getElementById("language") as HTMLSelectElement;
@@ -76,14 +77,18 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
   );
 
   /** What the reader did, what they are called, and the language they picked. */
-  let { moves, name, picked } = kept();
+  let { moves, name, picked, isQuiet } = kept();
   /** What the story is written in. The others are translations of it. */
   const languages = [story.language ?? "en", ...Object.keys(story.translations ?? {})];
   /** Nothing when the author never said. */
   const original = story.language ?? (languages.length > 1 ? "en" : undefined);
   let language = languages.find((each) => each === picked) ?? preferred(languages);
-  /** Whether the reader has yet to say what they are called. */
-  let isNameless = usesName && name === null;
+  const sounds = Object.keys(look.sounds ?? {}).length > 0 ? soundsOf(look.sounds!) : undefined;
+  /**
+   * Whether the reader has yet to begin, by saying what they are called. They
+   * also have to do something before a browser lets the first line be heard.
+   */
+  let isToBegin = (usesName && name === null) || (sounds !== undefined && moves.length === 0);
   let hasEnded = false;
   /** How many events are on the page already. */
   let shown = 0;
@@ -91,22 +96,24 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
   // ---- The reader's place ----
 
   // Some browsers keep nothing for a file, and some fail when asked.
-  function kept(): { moves: Move[]; name: string | null; picked?: string } {
+  function kept(): { moves: Move[]; name: string | null; picked?: string; isQuiet: boolean } {
     try {
-      const { moves, name, language } = JSON.parse(localStorage.getItem(place) ?? "{}");
+      const { moves, name, language, isQuiet } = JSON.parse(localStorage.getItem(place) ?? "{}");
       return {
         moves: Array.isArray(moves) ? moves : [],
         name: typeof name === "string" ? name : null,
         picked: language,
+        isQuiet: isQuiet === true,
       };
     } catch {
-      return { moves: [], name: null };
+      return { moves: [], name: null, isQuiet: false };
     }
   }
 
   function keep() {
     try {
-      localStorage.setItem(place, JSON.stringify({ moves, name: isNameless ? null : name, language: picked }));
+      const kept = { moves, name: isToBegin && usesName ? null : name, language: picked, isQuiet: isQuiet || undefined };
+      localStorage.setItem(place, JSON.stringify(kept));
     } catch {
       // The story can be played without.
     }
@@ -124,7 +131,7 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     return element;
   }
 
-  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords }[name];
+  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords, ...soundWords }[name];
 
   /** Something from Continuit, which is in English until it is translated. */
   function own<K extends "p" | "span" | "h2" | "label" | "button">(tag: K, className: string, name: PageWord) {
@@ -151,9 +158,47 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
       button.textContent = word(name);
       speak(button, `page:${name}`, "en");
     }
+    labelSound();
     notes?.label();
     picker.ariaLabel = word("language");
     cover.replaceChildren(...show(look.cover, "cover"));
+  }
+
+  // ---- Sound ----
+
+  /** What is playing by now, after this many of the events so far. */
+  let music: Music | undefined;
+  let heard = 0;
+  /** What was playing in each scene, for when play comes back to it. */
+  const musicIn = new Map<string, Music | undefined>();
+
+  function hear(moves: Move[], { events, eventsLeftOut }: Played) {
+    // What is playing can be from long before the events that there still are.
+    if (eventsLeftOut > heard && moves.length > 0) {
+      const fewer = moves.slice(0, -100);
+      hear(fewer, play(fewer));
+    }
+    for (const event of events.slice(Math.max(0, heard - eventsLeftOut))) {
+      if (event.type === "scene") {
+        music = look.music?.[event.scene] ?? music;
+        musicIn.set(event.scene, music);
+      } else if (event.type === "back") {
+        music = musicIn.get(event.scene);
+      }
+    }
+    heard = eventsLeftOut + events.length;
+  }
+
+  function forget() {
+    music = undefined;
+    heard = 0;
+    musicIn.clear();
+  }
+
+  function labelSound() {
+    const name = isQuiet ? "soundOn" : "soundOff";
+    sound.textContent = word(name);
+    speak(sound, `page:${name}`, "en");
   }
 
   // ---- Notes for the author ----
@@ -314,8 +359,10 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     }
   }
 
-  /** Asks for the reader's name before the story begins. */
-  function askName() {
+  /** Waits for the reader before the story begins, and asks for their name. */
+  function askToBegin() {
+    sounds?.music(undefined);
+    sounds?.once(undefined);
     const input = make("input");
     input.id = "name";
     input.maxLength = 40;
@@ -326,11 +373,11 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     const label = own("label", "aside", "name");
     label.htmlFor = "name";
     const begin = own("button", "continue", "begin");
-    const form = make("form", "", label, input, begin);
+    const form = make("form", "", ...(usesName ? [label, input] : []), begin);
     form.onsubmit = (event) => {
       event.preventDefault();
-      name = input.value.trim();
-      isNameless = false;
+      if (usesName) name = input.value.trim();
+      isToBegin = false;
       go([]);
     };
     told.replaceChildren();
@@ -338,7 +385,7 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     moves = [];
     back.hidden = again.hidden = true;
     now.replaceChildren(form);
-    input.focus();
+    (usesName ? input : begin).focus({ preventScroll: true });
   }
 
   // ---- Playing ----
@@ -347,7 +394,7 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
   const isReaders = (move: Move) => move.type !== "chance";
 
   function go(next: Move[], isFirst = false) {
-    if (isNameless) return askName();
+    if (isToBegin) return askToBegin();
     const isOn = next.length > moves.length;
     let played = play(next);
     // The story may be a newer one, in which some of the moves are gone.
@@ -358,6 +405,13 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
       if (!outcome) break;
       moves = [...moves, { type: "chance", outcome: outcome.id }];
       played = play(moves);
+    }
+    if (sounds) {
+      if (!isOn) forget();
+      hear(moves, played);
+      sounds.music(typeof music === "object" ? music.file : undefined);
+      const line = !isFirst && played.now.type === "line" && look.lines?.[played.now.block];
+      sounds.once(line || undefined);
     }
     const { events, eventsLeftOut } = played;
     const total = eventsLeftOut + events.length;
@@ -417,11 +471,19 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     picker.focus({ preventScroll: true });
   };
   label();
+  sound.hidden = !sounds;
+  sounds?.quiet(isQuiet);
+  sound.onclick = () => {
+    isQuiet = !isQuiet;
+    sounds?.quiet(isQuiet);
+    labelSound();
+    keep();
+  };
   // What chance decided since is undone with it, and can turn out otherwise.
   back.onclick = () => go(moves.slice(0, moves.findLastIndex(isReaders)));
   again.onclick = () => {
     if (hasEnded || confirm(word("sure"))) {
-      isNameless = usesName;
+      isToBegin = usesName;
       go([]);
       scrollTo(0, 0);
     }

@@ -24,6 +24,8 @@ export const desktop = {
   pages: [] as { to: string; page: string; project: Project }[],
   /** The pictures in the project, by file. */
   pictures: {} as Record<string, string>,
+  /** The sounds in the project, by file. */
+  sounds: {} as Record<string, string>,
   scripts: [] as { to: string; kind: string; parts: FilePart[] }[],
   /** Where the author chooses to put an export. */
   chosen: null as string | null,
@@ -76,6 +78,7 @@ beforeEach(() => {
   desktop.pages = [];
   desktop.scripts = [];
   desktop.pictures = {};
+  desktop.sounds = {};
   desktop.asked = [];
   desktop.game = null;
   desktop.chosen = null;
@@ -95,7 +98,7 @@ beforeEach(() => {
     const sent: unknown = ArrayBuffer.isView(payload)
       ? JSON.parse(new TextDecoder().decode(payload))
       : payload;
-    const args = sent as { path: string; to: string; project: Project; overwrite: boolean; name: string; sample: string; parent: string; game: string; engine: string; page: string; picture: string };
+    const args = sent as { path: string; to: string; project: Project; overwrite: boolean; name: string; sample: string; parent: string; game: string; engine: string; page: string; picture: string; sound: string };
     switch (command) {
       case "engine_info":
         return { version: "9.9.9" };
@@ -128,6 +131,11 @@ beforeEach(() => {
         return args.name;
       case "read_picture":
         return desktop.pictures[(payload as { file: string }).file] ?? null;
+      case "add_sound":
+        desktop.sounds[args.name] = `data:audio/mpeg;base64,${args.sound}`;
+        return args.name;
+      case "read_sound":
+        return desktop.sounds[(payload as { file: string }).file] ?? null;
       case "export_script":
         if (desktop.failure) throw desktop.failure;
         desktop.scripts.push(payload as (typeof desktop.scripts)[number]);

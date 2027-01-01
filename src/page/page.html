@@ -7,7 +7,7 @@
     <!-- Nothing can be loaded from or sent to anywhere. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; media-src blob:; base-uri 'none'; form-action 'none'"
     />
     <title><!-- title --></title>
     <style>
@@ -20,6 +20,7 @@
       <nav>
         <button type="button" id="back" hidden></button>
         <button type="button" id="again" hidden></button>
+        <button type="button" id="sound" hidden></button>
         <button type="button" id="notes" hidden></button>
         <select id="language" hidden></select>
       </nav>

@@ -22,6 +22,7 @@ import {
   type Change,
 } from "./fields";
 import { DestinationPicker, EntityPicker, SpeakerPicker } from "./references";
+import { LineSound } from "./SoundFields";
 import { Writing } from "./Writing";
 
 const blockNames: Record<Block["type"], string> = {
@@ -302,6 +303,7 @@ function Dialogue({ block, onChange }: { block: DialogueBlock; onChange: Change<
         value={block.when}
         onChange={(when, merge) => onChange({ ...block, when }, merge)}
       />
+      <LineSound block={block} onChange={onChange} />
     </>
   );
 }

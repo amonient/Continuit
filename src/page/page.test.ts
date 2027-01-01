@@ -543,3 +543,133 @@ test("a name that is half typed survives a change of language", async () => {
   input().form!.requestSubmit();
   expect(said()).toEqual(["Eau noire, Toi."]);
 });
+
+/** Stands in for the sounds of a browser, which jsdom does not have. */
+function listen(isAllowed = () => true) {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const made: { name: string; audio: HTMLAudioElement; isOn: boolean }[] = [];
+  const urls: string[] = [];
+  URL.createObjectURL = (blob) => `blob:${urls.push((blob as Blob).type)}`;
+  const of = (audio: HTMLAudioElement) => made.find((m) => m.audio === audio)!;
+  vi.spyOn(globalThis, "Audio").mockImplementation(function (src) {
+    const audio = document.createElement("audio");
+    made.push({ name: urls[Number(src!.slice(5)) - 1]!, audio, isOn: false });
+    return audio;
+  });
+  vi.spyOn(HTMLMediaElement.prototype, "paused", "get").mockImplementation(function (this: HTMLAudioElement) {
+    return !of(this).isOn;
+  });
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLAudioElement) {
+    if (!isAllowed()) return Promise.reject(new DOMException("", "NotAllowedError"));
+    of(this).isOn = true;
+    return Promise.resolve();
+  });
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (this: HTMLAudioElement) {
+    of(this).isOn = false;
+  });
+  return {
+    made,
+    /** What can be heard once everything has faded. */
+    playing() {
+      vi.advanceTimersByTime(1000);
+      return made.filter((m) => m.isOn).map((m) => m.name);
+    },
+  };
+}
+
+const loud: Look = {
+  music: { scn_jetty: { file: "sea.mp3" }, scn_dawn: { file: "dawn.mp3" } },
+  lines: { blk_a: "voice.ogg" },
+  // The type stands for the sound here.
+  sounds: { "sea.mp3": "data:audio/sea;base64,AAAA", "dawn.mp3": "data:audio/dawn;base64,AAAA", "voice.ogg": "data:audio/voice;base64,AAAA" },
+};
+
+test("plays music and sounds, which the reader can turn off", async () => {
+  const sound = listen();
+  await open(lamp(), loud);
+  // Nothing before the reader did something, as browsers would not allow it.
+  expect(said()).toEqual([]);
+  expect(sound.playing()).toEqual([]);
+  expect(id("now").querySelector("input")).toBeNull();
+  press("Begin");
+  expect(said()).toEqual(["<b>Dark</b> water."]);
+  expect(sound.playing()).toEqual(["audio/sea", "audio/voice"]);
+  const [sea, voice] = sound.made;
+  expect(sea!.audio.loop).toBe(true);
+  // Music makes room for a line, until the line is over.
+  expect(sea!.audio.volume).toBeCloseTo(0.35);
+  voice!.isOn = false;
+  voice!.audio.dispatchEvent(new Event("ended"));
+  sound.playing();
+  expect(sea!.audio.volume).toBe(1);
+
+  press("Continue");
+  expect(sound.playing()).toEqual(["audio/sea"]);
+  press("Swim");
+  expect(sound.playing()).toEqual(["audio/dawn"]);
+  id("back").click();
+  expect(sound.playing()).toEqual(["audio/sea"]);
+
+  expect(id("sound").textContent).toBe("Turn sound off");
+  id("sound").click();
+  expect(sound.playing()).toEqual([]);
+  press("Swim");
+  expect(sound.playing()).toEqual([]);
+  // It stays off the next time.
+  await open(lamp(), loud);
+  expect(id("sound").textContent).toBe("Turn sound on");
+  expect(sound.playing()).toEqual([]);
+  id("sound").click();
+  expect(sound.playing()).toEqual(["audio/dawn"]);
+  vi.useRealTimers();
+});
+
+test("music goes on with the story when the browser allows it", async () => {
+  let isAllowed = true;
+  const sound = listen(() => isAllowed);
+  await open(lamp(), loud);
+  press("Begin");
+  press("Continue");
+  sound.made.forEach((m) => (m.isOn = false));
+  isAllowed = false;
+  await open(lamp(), loud);
+  await Promise.resolve();
+  expect(sound.playing()).toEqual([]);
+  isAllowed = true;
+  document.body.click();
+  expect(sound.playing()).toEqual(["audio/sea"]);
+  vi.useRealTimers();
+});
+
+test("a visit has its own music, and a long story keeps what it began with", async () => {
+  const sound = listen();
+  const story = lamp(({ jetty }) => {
+    jetty.blocks = [
+      { type: "visit", id: "blk_v", scene: "scn_dawn" },
+      ...Array.from({ length: 400 }, (_, i) => line(`blk_n${i}`, `Line ${i}`)),
+    ];
+  });
+  story.scenes.find((s) => s.id === "scn_dawn")!.next = "return";
+  await open(story, loud);
+  press("Begin");
+  expect(sound.playing()).toEqual(["audio/dawn"]);
+  press("Continue");
+  press("Continue");
+  expect(said().at(-1)).toBe("Line 0");
+  expect(sound.playing()).toEqual(["audio/sea"]);
+  const place = localStorage.key(0)!;
+  const kept = JSON.parse(localStorage.getItem(place)!);
+  kept.moves = Array.from({ length: 380 }, () => ({ type: "continue" }));
+  localStorage.setItem(place, JSON.stringify(kept));
+  sound.made.forEach((m) => (m.isOn = false));
+  await open(story, loud);
+  expect(said().at(-1)).toBe("Line 378");
+  expect(sound.playing()).toEqual(["audio/sea"]);
+  vi.useRealTimers();
+});
+
+test("has nothing about sound without any", async () => {
+  await open(lamp(), { sounds: {}, music: { scn_jetty: "silence" } });
+  expect(said()).toEqual(["<b>Dark</b> water."]);
+  expect(id("sound").hidden).toBe(true);
+});

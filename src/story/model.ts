@@ -78,6 +78,8 @@ export interface PageLook {
   cover?: Picture;
   /** Lets readers write notes for the author. */
   notes?: boolean;
+  /** Lets readers look up their items, stats and factions. */
+  status?: boolean;
 }
 
 export interface Picture {
@@ -136,6 +138,8 @@ export interface Npc extends Kept {
 export interface Item extends Kept {
   start?: number;
   max: number;
+  /** Whether readers of the web page are kept from seeing it. */
+  hidden?: boolean;
 }
 
 /** A faction or a stat. */
@@ -143,6 +147,8 @@ export interface Score extends Kept {
   min: number;
   start: number;
   max: number;
+  /** Whether readers of the web page are kept from seeing it. */
+  hidden?: boolean;
 }
 
 export interface Area extends Kept {

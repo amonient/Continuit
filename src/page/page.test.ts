@@ -224,6 +224,73 @@ describe("A choice with a time limit", () => {
   });
 });
 
+describe("What the reader has", () => {
+  const status = { status: true, hidden: ["stt_trust"] };
+  const packed = () => {
+    const story = lamp(({ jetty }) => {
+      jetty.blocks.splice(1, 0, {
+        type: "trigger",
+        id: "blk_t",
+        effects: [
+          { type: "giveItem", item: "itm_rope", count: 2 },
+          { type: "giveItem", item: "itm_key", count: 1 },
+          { type: "adjustStat", stat: "stt_nerve", by: -1 },
+        ],
+      });
+    });
+    story.world.items = [
+      { id: "itm_rope", name: "Rope", max: 3 },
+      { id: "itm_key", name: "Key", max: 1 },
+      { id: "itm_map", name: "Map", max: 1 },
+    ];
+    story.world.stats = [
+      { id: "stt_nerve", name: "Nerve", min: -5, start: 0, max: 5 },
+      { id: "stt_trust", name: "Trust", min: 0, start: 1, max: 5 },
+    ];
+    return story;
+  };
+  const rows = () => [...document.querySelectorAll("dialog li")].map((li) => li.textContent!.trim());
+  const look = () => id("status").click();
+  const close = () => document.querySelector<HTMLElement>("dialog button")!.click();
+
+  test("is listed, without what is hidden or not there yet", async () => {
+    const story = packed();
+    story.translations = { fr: { itm_rope: "Corde", "page:status": "Vos affaires" } };
+    await open(story, status);
+    expect(id("status").textContent).toBe("What you have");
+    look();
+    expect(rows()).toEqual(["Nerve 0"]);
+    close();
+    expect(document.querySelector("dialog")).toBeNull();
+    press("Continue");
+    look();
+    expect(rows()).toEqual(["Nerve -1", "Rope × 2", "Key"]);
+    close();
+    id("back").click();
+    look();
+    expect(rows()).toEqual(["Nerve 0"]);
+    close();
+    press("Continue");
+    const languages = id("language") as HTMLSelectElement;
+    languages.value = "fr";
+    languages.dispatchEvent(new Event("change"));
+    expect(id("status").textContent).toBe("Vos affaires");
+    look();
+    expect(rows()).toContain("Corde × 2");
+  });
+
+  test("can be nothing", async () => {
+    await open(lamp(), status);
+    look();
+    expect(document.querySelector("dialog")!.textContent).toContain("Nothing yet.");
+  });
+
+  test("is only there when the author wants it", async () => {
+    await open(packed());
+    expect(id("status").hidden).toBe(true);
+  });
+});
+
 describe("A question with a typed answer", () => {
   const asking = (other = false) =>
     lamp(({ jetty }) => {

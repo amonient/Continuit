@@ -141,6 +141,9 @@ pub struct PageLook {
     /// Lets readers write notes for the author.
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: bool,
+    /// Lets readers look up their items, stats and factions.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub status: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -321,6 +324,9 @@ pub struct Item {
     pub start: u32,
     /// The most the player can hold.
     pub max: u32,
+    /// Whether readers of the web page are kept from seeing it.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub hidden: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -335,6 +341,9 @@ pub struct Faction {
     pub min: i32,
     pub start: i32,
     pub max: i32,
+    /// Whether readers of the web page are kept from seeing it.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub hidden: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -349,6 +358,9 @@ pub struct Stat {
     pub min: i32,
     pub start: i32,
     pub max: i32,
+    /// Whether readers of the web page are kept from seeing it.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub hidden: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

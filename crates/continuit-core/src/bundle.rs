@@ -81,6 +81,9 @@ pub fn render(project: &Project) -> String {
     drop_notes!(
         chapters, quests, npcs, items, factions, stats, areas, flags, wordings, answers
     );
+    world.items.iter_mut().for_each(|item| item.hidden = false);
+    world.stats.iter_mut().for_each(|stat| stat.hidden = false);
+    (world.factions.iter_mut()).for_each(|faction| faction.hidden = false);
     let scenes = project.scenes.iter().map(|(id, scene)| {
         let mut scene = Scene {
             notes: String::new(),

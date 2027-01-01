@@ -483,6 +483,10 @@ the internet, and nothing they do is sent anywhere.
 cover. In a scene, **Picture** under **Details** is shown when that scene begins. Describe
 each picture, so that players who cannot see it know what it shows.
 
+Switch on **Show readers what they have** to give the page a button that lists the reader's items,
+stats and factions. Items show up once the reader has them. If something should stay a secret, such as
+how much Mara trusts them, open it and switch off **Readers of the web page can see this**.
+
 A page can also be heard:
 
 - **Music** under a scene's **Details** plays over and over from that scene on, until another

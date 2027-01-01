@@ -9,6 +9,8 @@ export interface Look extends PageLook {
   pictures?: Record<string, string>;
   /** What each scene sounds like from its beginning. */
   music?: Record<string, Music>;
+  /** The IDs of the items, stats and factions that readers are not to see. */
+  hidden?: string[];
   /** What is played with each line, by the line's ID. */
   lines?: Record<string, string>;
   /** Data URLs, by file. */

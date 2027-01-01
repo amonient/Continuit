@@ -5,7 +5,7 @@ import { importPicture, usePicture } from "../pictures";
 import { asFailure } from "../platform";
 import { NotesToggle } from "../readers/ReaderNotes";
 import type { Lettering, PageLook, Picture, Theme } from "../story/model";
-import { Button, Field, Select, TextInput, Titled, type Change } from "./fields";
+import { Button, Field, Select, TextInput, Titled, Toggle, type Change } from "./fields";
 
 const themeNames: [Theme, string][] = [
   ["auto", "Light or dark, like the reader's computer"],
@@ -72,6 +72,14 @@ export function PageLookEditor() {
         value={look.cover}
         onChange={(cover, merge) => change({ cover }, merge)}
       />
+      <div>
+        <Toggle checked={look.status ?? false} onChange={(on) => change({ status: on || undefined })}>
+          Show readers what they have
+        </Toggle>
+        <p className="text-muted">
+          They can look up their items, stats and factions. You can keep any of those hidden where you edit it.
+        </p>
+      </div>
       <NotesToggle />
       <Titled title="Preview">
         <Preview look={look} />

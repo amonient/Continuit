@@ -394,6 +394,20 @@ interface SpecificsProps {
   onChange: Change<{ id: string }>;
 }
 
+/** Whether the web page shows an item, stat or faction, when it shows them at all. */
+function ReadersSee({ thing, onChange }: { thing: Item | Score; onChange: SpecificsProps["onChange"] }) {
+  const isOn = useProject((p) => p.settings.page?.status ?? false);
+  if (!isOn) return null;
+  return (
+    <Toggle
+      checked={!thing.hidden}
+      onChange={(seen) => onChange({ ...thing, hidden: seen ? undefined : true } as Item | Score)}
+    >
+      Readers of the web page can see this
+    </Toggle>
+  );
+}
+
 function Specifics({ kind, entity, onChange }: SpecificsProps): ReactNode {
   switch (kind) {
     case "chapters":
@@ -426,38 +440,44 @@ function Specifics({ kind, entity, onChange }: SpecificsProps): ReactNode {
     case "items": {
       const item = entity as Item;
       return (
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Player starts with">
-            <NumberInput
-              min={0}
-              value={item.start ?? 0}
-              onChange={(start, merge) => onChange({ ...item, start } as Item, merge)}
-            />
-          </Field>
-          <Field label="Most they can hold">
-            <NumberInput
-              min={0}
-              value={item.max}
-              onChange={(max, merge) => onChange({ ...item, max } as Item, merge)}
-            />
-          </Field>
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Player starts with">
+              <NumberInput
+                min={0}
+                value={item.start ?? 0}
+                onChange={(start, merge) => onChange({ ...item, start } as Item, merge)}
+              />
+            </Field>
+            <Field label="Most they can hold">
+              <NumberInput
+                min={0}
+                value={item.max}
+                onChange={(max, merge) => onChange({ ...item, max } as Item, merge)}
+              />
+            </Field>
+          </div>
+          <ReadersSee thing={item} onChange={onChange} />
+        </>
       );
     }
     case "factions":
     case "stats": {
       const score = entity as Score;
       return (
-        <div className="grid grid-cols-3 gap-3">
-          {(["min", "start", "max"] as const).map((field) => (
-            <Field key={field} label={{ min: "Lowest", start: "Starts at", max: "Highest" }[field]}>
-              <NumberInput
-                value={score[field]}
-                onChange={(value, merge) => onChange({ ...score, [field]: value } as Score, merge)}
-              />
-            </Field>
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-3 gap-3">
+            {(["min", "start", "max"] as const).map((field) => (
+              <Field key={field} label={{ min: "Lowest", start: "Starts at", max: "Highest" }[field]}>
+                <NumberInput
+                  value={score[field]}
+                  onChange={(value, merge) => onChange({ ...score, [field]: value } as Score, merge)}
+                />
+              </Field>
+            ))}
+          </div>
+          <ReadersSee thing={score} onChange={onChange} />
+        </>
       );
     }
     case "areas": {

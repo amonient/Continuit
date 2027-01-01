@@ -1,6 +1,6 @@
 /** What a reader sees and does in an exported page. */
 
-import type { Move, Now, Played, PlayEvent, Values } from "../simulator/model";
+import type { Fact, Move, Now, Played, PlayEvent, Values } from "../simulator/model";
 import { newSeed, roll } from "../story/chance";
 import { answered } from "../story/answers";
 import { limitOf } from "../story/limits";
@@ -11,7 +11,8 @@ import type { Play } from "./engine";
 import type { Look } from "./look";
 import { notebook, type Slot, type Spot } from "./notes";
 import { soundsOf } from "./sounds";
-import { limitWords, noteWords, pageWords, soundWords, typingWords, type PageWord } from "./words";
+import { showStatus } from "./status";
+import { limitWords, noteWords, pageWords, soundWords, statusWords, typingWords, type PageWord } from "./words";
 
 /** The parts of a story bundle that a reader gets to see. */
 export interface Bundle {
@@ -63,10 +64,11 @@ const mostRolls = 1000;
 const isStop = ({ type }: PlayEvent) => ["line", "picked", "chanced", "roaming"].includes(type);
 
 export function read(story: Bundle, playWith: Play, look: Look = {}) {
-  const [title, back, again, sound, limits, cover, told, now] = [
+  const [title, back, again, status, sound, limits, cover, told, now] = [
     "title",
     "back",
     "again",
+    "status",
     "sound",
     "limits",
     "cover",
@@ -104,6 +106,8 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
    */
   let isToBegin = (usesName && name === null) || (sounds !== undefined && moves.length === 0);
   let hasEnded = false;
+  /** What is not as it was when the story began. */
+  let facts: Fact[] = [];
   /** Stops the time that is running out. */
   let stopClock = () => {};
   /** How many events are on the page already. */
@@ -156,7 +160,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     return element;
   }
 
-  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords, ...soundWords, ...limitWords, ...typingWords }[name];
+  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords, ...statusWords, ...soundWords, ...limitWords, ...typingWords }[name];
 
   /** Something from Continuit, which is in English until it is translated. */
   function own<K extends "p" | "span" | "h2" | "label" | "button">(tag: K, className: string, name: PageWord) {
@@ -179,7 +183,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     }
     document.title = title.textContent = translated("name") || story.name;
     speak(title, "name", original);
-    for (const [button, name] of [[back, "back"], [again, "again"]] as const) {
+    for (const [button, name] of [[back, "back"], [again, "again"], [status, "status"]] as const) {
       button.textContent = word(name);
       speak(button, `page:${name}`, "en");
     }
@@ -479,7 +483,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     told.replaceChildren();
     shown = 0;
     moves = [];
-    back.hidden = again.hidden = true;
+    back.hidden = again.hidden = status.hidden = true;
     now.replaceChildren(form);
     (usesName ? input : begin).focus({ preventScroll: true });
   }
@@ -532,6 +536,8 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     shown = total;
 
     hasEnded = played.now.type === "ended";
+    facts = played.facts;
+    status.hidden = !look.status;
     now.replaceChildren(...ask(played.now));
     if (notes && last && played.now.type !== "roaming") now.append(notes.leave(last));
     const hasActed = moves.some(isReaders);
@@ -570,6 +576,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     picker.focus({ preventScroll: true });
   };
   label();
+  status.onclick = () => showStatus({ world: story.world, hidden: look.hidden ?? [], own, written }, facts);
   sound.hidden = !sounds;
   sounds?.quiet(isQuiet);
   sound.onclick = () => {

@@ -28,6 +28,8 @@ struct Look<'a> {
     music: BTreeMap<&'a SceneId, &'a Music>,
     /// What is played with each line.
     lines: BTreeMap<&'a BlockId, &'a SoundFile>,
+    /// The items, stats and factions that readers are not to see.
+    hidden: Vec<&'a str>,
     #[serde(flatten)]
     files: &'a Files,
 }
@@ -63,6 +65,10 @@ pub fn render(page: &str, project: &Project, files: &Files) -> Option<String> {
         .replace('&', "&amp;")
         .replace('<', "&lt;");
     let scenes = project.scenes.iter();
+    let world = &project.world;
+    let items = world.items.iter().filter(|item| item.hidden);
+    let stats = world.stats.iter().filter(|stat| stat.hidden);
+    let factions = world.factions.iter().filter(|faction| faction.hidden);
     let look = Look {
         page: &project.settings.page,
         scenes: scenes
@@ -73,6 +79,10 @@ pub fn render(page: &str, project: &Project, files: &Files) -> Option<String> {
             .filter_map(|(id, scene)| Some((id, scene.music.as_ref()?)))
             .collect(),
         lines: lines(project).collect(),
+        hidden: (items.map(|item| item.id.as_str()))
+            .chain(stats.map(|stat| stat.id.as_str()))
+            .chain(factions.map(|faction| faction.id.as_str()))
+            .collect(),
         files,
     };
     let look = serde_json::to_string(&look).expect("a look is always valid JSON");
@@ -186,6 +196,23 @@ mod tests {
         assert_eq!(look["music"]["scn_b"], "silence");
         assert_eq!(look["lines"]["blk_a"], "rain.mp3");
         assert_eq!(look["sounds"]["rain.mp3"], "data:audio/mpeg;base64,BBBB");
+    }
+
+    #[test]
+    fn the_page_knows_what_to_hide() {
+        let mut project = Project::new("x");
+        project.world.items = serde_json::from_str(
+            r#"[{"id": "itm_a", "name": "A", "max": 1, "hidden": true}, {"id": "itm_b", "name": "B", "max": 1}]"#,
+        )
+        .unwrap();
+        project.world.stats = serde_json::from_str(
+            r#"[{"id": "stt_a", "name": "A", "min": 0, "start": 0, "max": 1, "hidden": true}]"#,
+        )
+        .unwrap();
+        let page = render(EMPTY, &project, &Files::default()).unwrap();
+        assert!(page.contains(r#""hidden":["itm_a","stt_a"]"#));
+        // Games have other ways to show things.
+        assert!(!bundle::render(&project).contains("hidden"));
     }
 
     #[test]

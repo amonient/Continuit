@@ -33,6 +33,13 @@ export const noteWords = {
   close: "Close",
 };
 
+/** Only there when readers can look up what they have. */
+export const statusWords = {
+  status: "What you have",
+  nothingYet: "Nothing yet.",
+  close: "Close",
+};
+
 /** Only there when the story has something to hear. */
 export const soundWords = {
   soundOff: "Turn sound off",
@@ -56,6 +63,7 @@ export const typingWords = {
 export type PageWord =
   | keyof typeof pageWords
   | keyof typeof noteWords
+  | keyof typeof statusWords
   | keyof typeof soundWords
   | keyof typeof limitWords
   | keyof typeof typingWords;

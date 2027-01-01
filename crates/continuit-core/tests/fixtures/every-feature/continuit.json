@@ -13,6 +13,7 @@
       "file": "bell.png",
       "description": "A bell under water"
     },
-    "notes": true
+    "notes": true,
+    "status": true
   }
 }

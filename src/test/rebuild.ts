@@ -370,11 +370,12 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
   }
   if (settings.playerName) await type(inspector().getByLabelText("Player’s name"), settings.playerName);
   if (settings.language) await type(inspector().getByLabelText("Written in"), settings.language);
-  const { theme, lettering, accent, cover, notes } = settings.page ?? {};
+  const { theme, lettering, accent, cover, notes, status } = settings.page ?? {};
   if (theme) await type(inspector().getByLabelText("Colours"), theme);
   if (lettering) await type(inspector().getByLabelText("Lettering"), lettering);
   if (accent) await type(inspector().getByLabelText("Accent"), accent);
   if (cover) await picture("Cover", cover);
+  if (status) await flip(inspector(), "Show readers what they have", true);
   if (notes) await flip(inspector(), "Let readers leave notes", true);
 
   await make("Areas", "area", world.areas);
@@ -420,6 +421,13 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     await go("npcs", npc.name);
     if (npc.area) await pick(inspector(), "Starts in", nameOf(npc.area));
     if (npc.status) await type(inspector().getByLabelText("Starts out"), npc.status);
+  }
+  for (const kind of ["items", "stats", "factions"] as const) {
+    for (const { name, hidden } of world[kind]) {
+      if (!hidden) continue;
+      await go(kind, name);
+      await flip(inspector(), "Readers of the web page can see this", false);
+    }
   }
   for (const item of world.items) {
     await go("items", item.name);

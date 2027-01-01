@@ -158,6 +158,10 @@ folder, and are MP3, M4A, OGG or WAV. Exported stories for games have neither.
 | `lettering` | `book`, `plain` or `typewriter` |
 | `cover` | A picture, as in a scene |
 | `notes` | `true` when readers can write notes. They cannot when it is left out |
+| `status` | `true` when readers can look up their items, stats and factions |
+
+With `status`, an item, stat or faction with `"hidden": true` is not shown there. Exported stories for
+games leave `hidden` out.
 
 ## Notes from readers
 

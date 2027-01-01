@@ -551,6 +551,9 @@ pub fn without_words(mut project: Project) -> Project {
         chapters, quests, npcs, items, factions, stats, areas, flags, answers
     );
     world.answers.iter_mut().for_each(|a| a.start.clear());
+    world.items.iter_mut().for_each(|item| item.hidden = false);
+    world.stats.iter_mut().for_each(|stat| stat.hidden = false);
+    (world.factions.iter_mut()).for_each(|faction| faction.hidden = false);
     for scene in project.scenes.values_mut() {
         scene.name.clear();
         scene.notes.clear();

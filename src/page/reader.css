@@ -372,6 +372,14 @@ li {
   border-top: 1px solid var(--line);
 }
 
+.has {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.375rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
 li p {
   white-space: pre-line;
 }

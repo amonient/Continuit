@@ -10,6 +10,8 @@
   stories become such questions when the story compares them with a few words
 - Remember what the player types, such as the name of their ship, and show it in any line. Text boxes in
   Twine stories that are only shown come along as well
+- On web pages, readers can look up their items, stats and factions. Switch it on in the project settings,
+  and keep what should stay a secret hidden
 
 Projects are saved in a newer format, which 1.5.0 cannot open. Games need the new player for Unity or
 Godot for both. The older one does not open a story with typed answers, and gives players all the time

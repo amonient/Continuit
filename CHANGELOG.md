@@ -11,6 +11,7 @@
 - Remember what the player types, such as the name of their ship, and show it in any line. Text boxes in
   Twine stories that are only shown come along as well
 - Portraits: give an NPC a picture, and web pages show it beside what they say
+- Web pages can count the endings a reader has found, out of how many there are
 - On web pages, readers can look up their items, stats and factions. Switch it on in the project settings,
   and keep what should stay a secret hidden
 

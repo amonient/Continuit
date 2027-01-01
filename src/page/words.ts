@@ -40,6 +40,12 @@ export const statusWords = {
   close: "Close",
 };
 
+/** Only there when readers are told how many endings they have found. */
+export const endingWords = {
+  endingsFound: "Endings found",
+  allFound: "You have found them all.",
+};
+
 /** Only there when the story has something to hear. */
 export const soundWords = {
   soundOff: "Turn sound off",
@@ -64,6 +70,7 @@ export type PageWord =
   | keyof typeof pageWords
   | keyof typeof noteWords
   | keyof typeof statusWords
+  | keyof typeof endingWords
   | keyof typeof soundWords
   | keyof typeof limitWords
   | keyof typeof typingWords;

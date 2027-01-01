@@ -370,12 +370,13 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
   }
   if (settings.playerName) await type(inspector().getByLabelText("Player’s name"), settings.playerName);
   if (settings.language) await type(inspector().getByLabelText("Written in"), settings.language);
-  const { theme, lettering, accent, cover, notes, status } = settings.page ?? {};
+  const { theme, lettering, accent, cover, notes, status, endings } = settings.page ?? {};
   if (theme) await type(inspector().getByLabelText("Colours"), theme);
   if (lettering) await type(inspector().getByLabelText("Lettering"), lettering);
   if (accent) await type(inspector().getByLabelText("Accent"), accent);
   if (cover) await picture("Cover", cover);
   if (status) await flip(inspector(), "Show readers what they have", true);
+  if (endings) await flip(inspector(), "Count the endings they find", true);
   if (notes) await flip(inspector(), "Let readers leave notes", true);
 
   await make("Areas", "area", world.areas);

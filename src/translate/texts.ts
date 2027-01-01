@@ -1,6 +1,6 @@
 /** Everything in a story that players read, and how far its translations are. */
 
-import { limitWords, noteWords, pageWords, soundWords, statusWords, typingWords } from "../page/words";
+import { endingWords, limitWords, noteWords, pageWords, soundWords, statusWords, typingWords } from "../page/words";
 import { script } from "../script/script";
 import { limitOf } from "../story/limits";
 import type { Picture, Project, Translated } from "../story/model";
@@ -108,7 +108,7 @@ function otherTexts({ settings, world, scenes }: Project): Original[] {
   );
   const hasTyping = Object.values(scenes).some(({ blocks }) => blocks.some((b) => b.type === "choice" && b.typed));
   const hasLimit = Object.values(scenes).some(({ blocks }) => blocks.some((b) => b.type === "choice" && limitOf(b)));
-  const words = { ...pageWords, ...(hasSound && soundWords), ...(hasLimit && limitWords), ...(hasTyping && typingWords), ...(settings.page?.status && statusWords), ...(settings.page?.notes && noteWords) };
+  const words = { ...pageWords, ...(hasSound && soundWords), ...(hasLimit && limitWords), ...(hasTyping && typingWords), ...(settings.page?.status && statusWords), ...(settings.page?.endings && endingWords), ...(settings.page?.notes && noteWords) };
   for (const [word, text] of Object.entries(words)) add(`page:${word}`, text, "Page", page);
   return found;
 }

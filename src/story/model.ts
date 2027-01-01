@@ -80,6 +80,8 @@ export interface PageLook {
   notes?: boolean;
   /** Lets readers look up their items, stats and factions. */
   status?: boolean;
+  /** Tells readers how many of the endings they have found. */
+  endings?: boolean;
 }
 
 export interface Picture {

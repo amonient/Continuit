@@ -490,6 +490,10 @@ Switch on **Show readers what they have** to give the page a button that lists t
 stats and factions. Items show up once the reader has them. If something should stay a secret, such as
 how much Mara trusts them, open it and switch off **Readers of the web page can see this**.
 
+Switch on **Count the endings they find** to give readers a reason to play again. At each ending they
+see how many they have found and how many there are, such as 2 / 5. The names of endings stay secret. It
+counts every scene that ends the story, and the page remembers them after **Start again**.
+
 A page can also be heard:
 
 - **Music** under a scene's **Details** plays over and over from that scene on, until another

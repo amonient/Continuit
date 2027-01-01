@@ -224,6 +224,57 @@ describe("A choice with a time limit", () => {
   });
 });
 
+describe("The endings that were found", () => {
+  const two = () => {
+    const story = lamp(({ jetty }) => {
+      const choice = jetty.blocks[1]!;
+      if (choice.type === "choice") choice.options[1] = { id: "opt_stay", text: "Stay", to: { scene: "scn_night" } };
+    });
+    story.scenes.push({ id: "scn_night", name: "Secret night", blocks: [], next: "ending" });
+    return story;
+  };
+  const counted = () => [...document.querySelectorAll("#now .endings")].map((p) => p.textContent);
+
+  test("are counted across games, and kept", async () => {
+    await open(two(), { endings: true });
+    press("Continue");
+    press("Stay");
+    expect(counted()).toEqual(["Endings found: 1 / 2"]);
+    id("again").click();
+    expect(counted()).toEqual([]);
+    await open(two(), { endings: true });
+    press("Continue");
+    press("Swim");
+    press("Continue");
+    press("Continue");
+    expect(counted()).toEqual(["Endings found: 2 / 2", "You have found them all."]);
+    id("back").click();
+    id("back").click();
+    id("back").click();
+    press("Stay");
+    expect(counted()[0]).toBe("Endings found: 2 / 2");
+    // In a newer version of the story, one of them is gone.
+    await open({ ...lamp(), scenes: [...lamp().scenes, { id: "scn_other", name: "", blocks: [], next: "ending" }] }, { endings: true });
+    press("Swim");
+    press("Continue");
+    press("Continue");
+    expect(counted()).toEqual(["Endings found: 1 / 2"]);
+  });
+
+  test("are not counted without the author, or when there is only one", async () => {
+    await open(two());
+    press("Continue");
+    press("Stay");
+    expect(counted()).toEqual([]);
+    await open({ ...lamp(), name: "Other" }, { endings: true });
+    press("Continue");
+    press("Swim");
+    press("Continue");
+    press("Continue");
+    expect([id("now").textContent, counted()]).toEqual(["The end", []]);
+  });
+});
+
 describe("A portrait", () => {
   test("is beside what someone says, and only where there is one", async () => {
     const story = lamp();

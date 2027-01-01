@@ -12,7 +12,7 @@ import type { Look } from "./look";
 import { notebook, type Slot, type Spot } from "./notes";
 import { soundsOf } from "./sounds";
 import { showStatus } from "./status";
-import { limitWords, noteWords, pageWords, soundWords, statusWords, typingWords, type PageWord } from "./words";
+import { endingWords, limitWords, noteWords, pageWords, soundWords, statusWords, typingWords, type PageWord } from "./words";
 
 /** The parts of a story bundle that a reader gets to see. */
 export interface Bundle {
@@ -89,10 +89,11 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     ) || wordings.some(({ text, cases = [] }) => hasName(text) || cases.some((one) => hasName(one.text)));
 
   const hasLimits = story.scenes.some(({ blocks }) => blocks.some((b) => b.type === "choice" && limitOf(b)));
+  const endings = story.scenes.filter(({ next }) => next === "ending").map(({ id }) => id);
   const isRandom = wordings.some(({ varies }) => varies === "random");
 
   /** What the reader did, what they are called, and the language they picked. */
-  let { moves, name, picked, isQuiet, isUnhurried, seed } = kept();
+  let { moves, name, picked, isQuiet, isUnhurried, seed, found } = kept();
   const play = (moves: Move[]) => playWith(moves, seed);
   /** What the story is written in. The others are translations of it. */
   const languages = [story.language ?? "en", ...Object.keys(story.translations ?? {})];
@@ -116,9 +117,9 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   // ---- The reader's place ----
 
   // Some browsers keep nothing for a file, and some fail when asked.
-  function kept(): { moves: Move[]; name: string | null; picked?: string; isQuiet: boolean; isUnhurried: boolean; seed?: number } {
+  function kept(): { moves: Move[]; name: string | null; picked?: string; isQuiet: boolean; isUnhurried: boolean; seed?: number; found: string[] } {
     try {
-      const { moves, name, language, isQuiet, isUnhurried, seed } = JSON.parse(localStorage.getItem(place) ?? "{}");
+      const { moves, name, language, isQuiet, isUnhurried, seed, found } = JSON.parse(localStorage.getItem(place) ?? "{}");
       return {
         moves: Array.isArray(moves) ? moves : [],
         name: typeof name === "string" ? name : null,
@@ -126,9 +127,10 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
         isQuiet: isQuiet === true,
         isUnhurried: isUnhurried === true,
         seed: Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32 ? seed : undefined,
+        found: Array.isArray(found) ? found : [],
       };
     } catch {
-      return { moves: [], name: null, isQuiet: false, isUnhurried: false };
+      return { moves: [], name: null, isQuiet: false, isUnhurried: false, found: [] };
     }
   }
 
@@ -141,6 +143,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
         isQuiet: isQuiet || undefined,
         isUnhurried: isUnhurried || undefined,
         seed,
+        found: found.length > 0 ? found : undefined,
       };
       localStorage.setItem(place, JSON.stringify(kept));
     } catch {
@@ -160,7 +163,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     return element;
   }
 
-  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords, ...statusWords, ...soundWords, ...limitWords, ...typingWords }[name];
+  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords, ...statusWords, ...endingWords, ...soundWords, ...limitWords, ...typingWords }[name];
 
   /** Something from Continuit, which is in English until it is translated. */
   function own<K extends "p" | "span" | "h2" | "label" | "button">(tag: K, className: string, name: PageWord) {
@@ -431,13 +434,22 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
           }),
         ];
       case "ended":
-        return [own("h2", "end", "end"), ...(notes?.ending() ?? []), ...noting(at.scene, undefined, moves.length)];
+        return [own("h2", "end", "end"), ...countEndings(), ...(notes?.ending() ?? []), ...noting(at.scene, undefined, moves.length)];
       default:
         return [
           own("p", "aside", "stuck"),
           ...("scene" in at ? noting(at.scene, "block" in at ? at.block : undefined, moves.length) : []),
         ];
     }
+  }
+
+  /** What there is left to find, across every time the story was played. */
+  function countEndings(): Child[] {
+    if (!look.endings || endings.length < 2) return [];
+    // The story may be a newer one, in which some of them are gone.
+    const count = endings.filter((id) => found.includes(id)).length;
+    const said = make("p", "aside endings", own("span", "", "endingsFound"), `: ${count} / ${endings.length}`);
+    return [said, ...(count === endings.length ? [own("p", "aside endings", "allFound")] : [])];
   }
 
   /** Room for an answer, which the reader is asked for until it leads somewhere. */
@@ -548,6 +560,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     shown = total;
 
     hasEnded = played.now.type === "ended";
+    if (played.now.type === "ended" && !found.includes(played.now.scene)) found = [...found, played.now.scene];
     facts = played.facts;
     status.hidden = !look.status;
     now.replaceChildren(...ask(played.now));

@@ -144,6 +144,9 @@ pub struct PageLook {
     /// Lets readers look up their items, stats and factions.
     #[serde(default, skip_serializing_if = "is_default")]
     pub status: bool,
+    /// Tells readers how many of the endings they have found.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub endings: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

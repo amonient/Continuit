@@ -107,6 +107,10 @@ hr:first-child {
   text-align: center;
 }
 
+.endings {
+  text-align: center;
+}
+
 button {
   border: 1px solid var(--line);
   border-radius: 4px;

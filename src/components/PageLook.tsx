@@ -80,6 +80,14 @@ export function PageLookEditor() {
           They can look up their items, stats and factions. You can keep any of those hidden where you edit it.
         </p>
       </div>
+      <div>
+        <Toggle checked={look.endings ?? false} onChange={(on) => change({ endings: on || undefined })}>
+          Count the endings they find
+        </Toggle>
+        <p className="text-muted">
+          At each ending, readers see how many they have found and how many there are.
+        </p>
+      </div>
       <NotesToggle />
       <Titled title="Preview">
         <Preview look={look} />

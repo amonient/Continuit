@@ -1,6 +1,6 @@
 # What changed
 
-## Not released yet
+## 1.5.0
 
 - Rules of your own: say what must never happen, must always be true or must be possible, such as
   "nobody gets the happy ending after betraying Mara". Continuit tries every route, and shows the way

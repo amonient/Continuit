@@ -4,7 +4,7 @@ import type { Detail, Project } from "../story/model";
 import { AddButton, IconButton, TextArea, TextInput, Titled, type Change } from "./fields";
 
 /** What can have details: everything that a game can find. */
-export const detailed = ["scenes", "chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags"] as const;
+export const detailed = ["scenes", "chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags", "answers"] as const;
 export type Detailed = (typeof detailed)[number];
 
 /** How many names from elsewhere are offered. */

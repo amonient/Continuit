@@ -256,6 +256,7 @@ fn compare(then: Project, now: &Project) -> Comparison {
         ("flags", a.flags != b.flags),
         ("rules", a.rules != b.rules),
         ("wordings", a.wordings != b.wordings),
+        ("answers", a.answers != b.answers),
         ("tags", a.tags != b.tags),
         ("stickyNotes", then.layout.notes != now.layout.notes),
         ("translations", then.translations != now.translations),

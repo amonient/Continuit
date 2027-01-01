@@ -12,7 +12,7 @@ import { roll } from "../story/chance";
 import { describe, describeEffect } from "../story/describe";
 import { inSeconds, limitOf } from "../story/limits";
 import type { Block, ChoiceBlock, DialogueBlock, Project } from "../story/model";
-import { plain, playerName, wordsOf, type Fill } from "../story/text";
+import { filling, plain, playerName, wordsOf, type Fill } from "../story/text";
 import type { Fact, Now, PlayEvent, SpeakerProblem, Values } from "./model";
 import {
   act,
@@ -254,14 +254,12 @@ function EventRow({ event, problem, project }: EventRowProps) {
   }
 }
 
-const filling =
-  (values: Values | undefined, project: Project): Fill =>
-  (name) =>
-    name === "player" ? playerName(project.settings) : values?.[name]?.toString();
+const fillFor = (values: Values | undefined, project: Project): Fill =>
+  filling(values, playerName(project.settings), project.world.answers);
 
 /** A text with what it shows at some point in the story. */
 function Spoken({ text, values, project }: { text: string; values: Values | undefined; project: Project }) {
-  return <Said text={text} fill={filling(values, project)} words={wordsOf(project.world.wordings, values)} />;
+  return <Said text={text} fill={fillFor(values, project)} words={wordsOf(project.world.wordings, values)} />;
 }
 
 function blockOf(project: Project, at: { scene: string; block: string }): Block | undefined {
@@ -451,7 +449,7 @@ function Answer({ block, open, values, project }: AnswerProps) {
       onSubmit={(event) => {
         event.preventDefault();
         const words = wordsOf(project.world.wordings, values);
-        const option = answered(block, open, typed, ({ text }) => plain(text, filling(values, project), words));
+        const option = answered(block, open, typed, ({ text }) => plain(text, fillFor(values, project), words));
         if (option) act({ type: "pick", option: option.id, typed: typed.trim() });
         else setIsWrong(typed.trim() !== "");
       }}

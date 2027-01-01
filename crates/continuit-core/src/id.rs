@@ -118,6 +118,8 @@ ids! {
     FlagId = "flg_";
     RuleId = "rul_";
     WordingId = "wrd_";
+    /// What the player typed, for the story to show.
+    AnswerId = "ans_";
     TagId = "tag_";
     /// On the map, for the author only.
     StickyNoteId = "stk_";

@@ -128,6 +128,7 @@ the links and simple values do.
 | Variable with a number | Stat |
 | Variable with one of a few words | A flag for each word |
 | Text box for a variable that is compared with a few words | A question with a [typed answer](#let-the-player-type-an-answer). Capitals and punctuation no longer matter |
+| Text box for a variable that is only shown | A question whose answer is [remembered](#remember-what-the-player-types) |
 | List, such as what the player carries | An item or flag for each thing in it |
 | Text or link inside an `if` | The same, under **When** |
 | A few words inside an `if`, in the middle of a sentence | [Words that depend on what happened](#words-that-depend-on-what-happened) |
@@ -137,7 +138,7 @@ the links and simple values do.
 | Tag | Tag |
 
 After the import, Continuit lists what did not carry over, such as pictures, scripts and
-questions that have no right answer, such as a name. The list is also in the notes of each scene, so you can
+text boxes that only show up sometimes. The list is also in the notes of each scene, so you can
 do one after the other. In the story itself:
 
 - A condition that could not be read is a flag, with the code as its name. It is off until you
@@ -225,6 +226,23 @@ answers, which players do not see.
 - In the simulator you can type an answer or pick one. The checks try each of them, as if every player
   could think of it.
 
+### Remember what the player types
+
+For the name of a ship or a pet, let the player type it and show it from then on.
+
+1. Add a choice, write the question, and switch on **The player types the answer**.
+2. Under **Remember what they type as**, type a name for it, such as `Ship`. If you have not written any
+   answers, the question now takes whatever the player types.
+3. Show it in any line with its name in braces: `The {Ship} leaves at dawn.`
+
+- It is in the list on the left, under **Remembered answers**. Say there what texts show until the player has
+  answered, such as `the boat`.
+- Asking again replaces what was typed before.
+- Conditions cannot look at it. If the story should react to some answers, such as a name that someone
+  knows, add those as answers and let them turn on a flag. The rest go under any other answer.
+- Continuit points out an answer that is shown and never asked for, or the other way around.
+- What a reader of your web page types is not in the notes they send you.
+
 ### Play a scene from several places
 
 A shop, a campfire talk or a fight can be one scene that others visit. Add a **Visit** block where it
@@ -247,8 +265,8 @@ On the map, a visit is a link like any other.
 ### Values and styles in text
 
 Text can show what the story remembers. Type a name in braces, such as `You have {Coins}
-coins`, or pick it from **Insert a value** beside **Script**. It works with items, stats and
-factions, and in lines, questions and options.
+coins`, or pick it from **Insert a value** beside **Script**. It works with items, stats,
+factions and [what the player typed](#remember-what-the-player-types), and in lines, questions and options.
 
 - `{day}` shows the day, if the story has a day counter.
 - `{player}` shows the player's name. On a web page, readers are asked for it first. In the

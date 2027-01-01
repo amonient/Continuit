@@ -260,6 +260,29 @@ describe("A question with a typed answer", () => {
     expect(said()).toContain("A LANTERN!");
   });
 
+  test("is remembered, and shown without reading anything into it", async () => {
+    const story = lamp(({ jetty, dawn }) => {
+      const choice = jetty.blocks[1]!;
+      if (choice.type !== "choice") return;
+      Object.assign(choice, { typed: true, keep: "ans_ship", prompt: "Is it still the {ans_ship}?" });
+      choice.options = [{ id: "opt_any", text: "", anyOther: true, to: { scene: "scn_dawn" } }];
+      dawn.blocks[0] = line("blk_c", "The *{ans_ship}* sails.");
+    });
+    story.world.answers = [{ id: "ans_ship", name: "Ship", start: "old boat" }];
+    story.translations = { fr: { ans_ship: "vieux bateau" } };
+    await open(story);
+    press("Continue");
+    expect(id("now").textContent).toContain("Is it still the old boat?");
+    const languages = id("language") as HTMLSelectElement;
+    languages.value = "fr";
+    languages.dispatchEvent(new Event("change"));
+    expect(id("now").textContent).toContain("Is it still the vieux bateau?");
+    answer(" <b>*Petrel*</b> {player} ");
+    expect(said()).toContain("The <b>*Petrel*</b> {player} sails.");
+    // What was asked stays as it was.
+    expect(said()).toContain("Is it still the vieux bateau?");
+  });
+
   test("can take any other answer, shown as it was typed", async () => {
     await open(asking(true));
     press("Continue");

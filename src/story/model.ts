@@ -96,6 +96,7 @@ export interface World {
   flags: Flag[];
   rules: Rule[];
   wordings: Wording[];
+  answers: Answer[];
   tags: Tag[];
 }
 
@@ -154,6 +155,12 @@ export interface Tag extends Named {
 }
 
 /** Words that depend on what happened, for texts to show by its ID in braces. */
+/** Something the player types, for texts to show. */
+export interface Answer extends Kept {
+  /** What texts show until the player has answered. */
+  start?: string;
+}
+
 export interface Wording extends Named {
   /** Set when it goes through its cases by itself, whatever their conditions. */
   varies?: Varies;
@@ -246,6 +253,8 @@ export interface ChoiceBlock {
   prompt?: string;
   /** The player types an answer. Each option says in its text which ones pick it. */
   typed?: boolean;
+  /** The ID of the answer that what they type is remembered as. */
+  keep?: string;
   options: ChoiceOption[];
   timeLimit?: TimeLimit;
 }

@@ -234,6 +234,7 @@ pub struct World {
     pub flags: Vec<Flag>,
     pub rules: Vec<Rule>,
     pub wordings: Vec<Wording>,
+    pub answers: Vec<Answer>,
     pub tags: Vec<Tag>,
 }
 
@@ -374,6 +375,22 @@ pub struct Flag {
     pub details: Vec<Detail>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub start: bool,
+}
+
+/// Something the player types, such as the name of their ship, for texts to show
+/// by its ID in braces.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Answer {
+    pub id: AnswerId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub details: Vec<Detail>,
+    /// What texts show until the player has answered.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub start: String,
 }
 
 /// What the author sorts scenes by, such as "needs art". The story does not
@@ -638,6 +655,9 @@ pub enum Block {
         /// in its text which answers pick it.
         #[serde(default, skip_serializing_if = "is_default")]
         typed: bool,
+        /// Where what they type is remembered.
+        #[serde(default, skip_serializing_if = "is_default")]
+        keep: Option<AnswerId>,
         options: Vec<ChoiceOption>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         time_limit: Option<TimeLimit>,

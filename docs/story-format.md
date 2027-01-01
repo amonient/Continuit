@@ -11,7 +11,7 @@ my-story/
   layout.json           where scenes sit on the map, and the sticky notes between them
   scenes/scn_*.json     one file per scene
   world/*.json          chapters, quests, npcs, items, factions, stats, areas, flags, rules,
-                        wordings, tags
+                        wordings, answers, tags
   translations/*.json   one file per language
   reader-notes.json     what readers of the web page said
   pictures/*            what the web page shows
@@ -39,6 +39,7 @@ one file. IDs are permanent and unique across the project.
 | `not_` | note from a reader | `rul_` | rule |
 | `wrd_` | wording | `cas_` | case of a wording |
 | `tag_` | tag | `stk_` | sticky note |
+| `ans_` | remembered answer | | |
 
 After the prefix come lowercase letters, digits, `_` or `-`. A scene's ID is its
 file name. To duplicate a scene by hand, give the copy new block, option,
@@ -109,6 +110,12 @@ and has no text. Everything else about options stays the same.
 - [Values](#text) in an answer are filled in first, so `{itm_coins}` is how many there are at that time.
 - Nothing typed is no answer.
 
+`"keep": "ans_x"` in such a choice remembers what was typed, whichever option it picked, in place of
+what was remembered before. When time runs out, or a game picks an option by itself, nothing was typed
+and nothing changes. `world/answers.json` lists what can be remembered, each with an `id`, a `name`
+for the author, and `start`, which is what texts show until the player has answered. Nothing in the
+story can depend on it: for that, give the choice options of its own.
+
 [`answers.json`](../crates/continuit-core/tests/fixtures/answers.json) has examples of all of this.
 
 ## Text
@@ -119,6 +126,7 @@ What players read, which is `text` and `prompt`, can have these in it:
 | --- | --- |
 | `{itm_x}`, `{stt_x}`, `{fac_x}` | How many or how much there is right now |
 | `{wrd_x}` | What a [wording](#wordings) says right now |
+| `{ans_x}` | What the player [typed](#typed-answers), or the `start` of that answer until then. Stars and braces in it are only signs |
 | `{day}` | The day |
 | `{player}` | The player's name, or `playerName` in `continuit.json` until they have one, or "Player" |
 | `*text*`, `**text**`, `***text***` | Italic, bold, and both |
@@ -193,6 +201,7 @@ translation out. Texts without a translation show as they are. A language is wri
 | The ID of an option | Its `text` |
 | The ID of a case of a wording | Its `text` |
 | The ID of a wording | Its `text`, for when no case holds |
+| The ID of a remembered answer | Its `start` |
 | The ID of an NPC, area, item, stat, faction, quest, quest stage or open scene | Its `name` |
 | `name`, `playerName` | The same in `continuit.json` |
 | `emotion:` and an emotion | That emotion, wherever it is used |
@@ -307,7 +316,7 @@ the version, then one with the whole project. Any of them can be deleted, and Gi
 
 ## Versions
 
-Version 7 added `timeLimit` and [typed answers](#typed-answers). Version 6 added [rules](#rules), [wordings](#wordings), [details](#details), and [tags and sticky notes](#tags-and-sticky-notes). Version 5 added [notes from readers](#notes-from-readers), and
+Version 7 added `timeLimit` and [typed answers](#typed-answers), which can be remembered. Version 6 added [rules](#rules), [wordings](#wordings), [details](#details), and [tags and sticky notes](#tags-and-sticky-notes). Version 5 added [notes from readers](#notes-from-readers), and
 [`music` and `sound`](#pictures-and-the-web-page). Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
 older versions, and saves them as version 7 at the first change. A star or brace in a story of

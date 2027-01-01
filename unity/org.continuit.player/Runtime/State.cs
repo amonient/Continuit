@@ -51,6 +51,24 @@ namespace Continuit
             return variable >= 0 && values[variable] == 1;
         }
 
+        /// <summary>
+        /// What the player typed where the story remembers it, or what it says until then.
+        /// </summary>
+        public string GetAnswer(string id) =>
+            Story.Unanswered.ContainsKey(id ?? "") ? ValueOf(id) : throw NoAnswer(id);
+
+        /// <summary>Changes what the story remembers. Null is for not having answered.</summary>
+        public void SetAnswer(string id, string text)
+        {
+            if (!Story.Unanswered.ContainsKey(id ?? "")) throw NoAnswer(id);
+            if (string.IsNullOrWhiteSpace(text)) answers.Remove(id);
+            else answers[id] = text.Trim();
+            Refresh();
+        }
+
+        static ArgumentException NoAnswer(string id) =>
+            new ArgumentException($"The story remembers no answer \"{id}\".", nameof(id));
+
         public void SetFlag(string id, bool value) => Make(Kind.Flag, id, value ? 1 : 0);
 
         public void GiveItem(string id, int count = 1) => Make(Kind.Item, id, count, true);

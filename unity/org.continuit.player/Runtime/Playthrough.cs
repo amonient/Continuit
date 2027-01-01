@@ -27,6 +27,8 @@ namespace Continuit
         int scene = -1, block;
         StuckReason reason;
         string playerName;
+        /// <summary>What the player typed, by the ID of the answer.</summary>
+        readonly Dictionary<string, string> answers = new Dictionary<string, string>();
 
         /// <summary>Begins a new game.</summary>
         /// <param name="asksChance">
@@ -64,6 +66,7 @@ namespace Continuit
             block = other.block;
             reason = other.reason;
             playerName = other.playerName;
+            foreach (var answer in other.answers) answers.Add(answer.Key, answer.Value);
             Now = other.Now;
         }
 
@@ -101,6 +104,8 @@ namespace Continuit
         string ValueOf(string name)
         {
             if (name == "player") return PlayerName;
+            if (Story.Unanswered.TryGetValue(name, out var start))
+                return answers.TryGetValue(name, out var answer) ? answer : start;
             var variable = name == "day" && Story.LastDay != null ? Story.VariableOf(Kind.Day, "")
                 : Math.Max(Story.VariableOf(Kind.Item, name),
                     Math.Max(Story.VariableOf(Kind.Stat, name), Story.VariableOf(Kind.Faction, name)));
@@ -147,19 +152,17 @@ namespace Continuit
             if (!(Now is Choice choice && choice.IsTyped))
                 throw new InvalidOperationException("There is no question to answer now.");
             if (string.IsNullOrWhiteSpace(typed)) return false;
-            var steps = ((ChoiceStep)Story.Steps[scene].Steps[block]).Options;
-            string other = null;
+            var step = (ChoiceStep)Story.Steps[scene].Steps[block];
+            string picked = null, other = null;
             foreach (var open in choice.Options)
             {
-                if (steps.Find(o => o.Id == open.Id).AnyOther) other ??= open.Id;
-                else if (Answers.Accept(open.Text, typed))
-                {
-                    Pick(open.Id);
-                    return true;
-                }
+                if (step.Options.Find(o => o.Id == open.Id).AnyOther) other ??= open.Id;
+                else if (Answers.Accept(open.Text, typed)) picked ??= open.Id;
             }
-            if (other == null) return false;
-            Pick(other);
+            picked ??= other;
+            if (picked == null) return false;
+            if (step.Keep != null && Story.Unanswered.ContainsKey(step.Keep)) answers[step.Keep] = typed.Trim();
+            Pick(picked);
             return true;
         }
 

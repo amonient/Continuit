@@ -4,7 +4,9 @@
 //! problem can really be met in play is a question for the deep checks.
 
 use crate::model::*;
+use crate::simulator::texts;
 use crate::story::*;
+use crate::text::{self, Shown};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -56,6 +58,7 @@ pub fn check(project: &Project, story: &Story) -> Vec<Alert> {
         checker.alert(fault.place.clone(), kind);
     }
     checker.use_of_variables();
+    checker.use_of_answers();
     checker.links();
     checker.conditions();
     checker.alerts
@@ -130,6 +133,43 @@ impl Checker<'_> {
                 };
                 self.alert(place, kind);
             }
+        }
+    }
+
+    /// The story never decides anything by these, so they are no variables.
+    fn use_of_answers(&mut self) {
+        let project = self.project;
+        let mut kept = HashSet::new();
+        let mut shown = HashSet::new();
+        let mut look = |text: &String| {
+            shown.extend(text::shown(text).into_iter().filter_map(|s| match s {
+                Shown::Answer(id) => Some(id),
+                _ => None,
+            }));
+        };
+        for block in project.scenes.values().flat_map(|scene| &scene.blocks) {
+            texts(block).into_iter().for_each(&mut look);
+            if let Block::Choice {
+                typed: true,
+                keep: Some(id),
+                ..
+            } = block
+            {
+                kept.insert(id);
+            }
+        }
+        for wording in &project.world.wordings {
+            let cases = wording.cases.iter().map(|case| &case.text);
+            cases.chain([&wording.text]).for_each(&mut look);
+        }
+        for Answer { id, .. } in &project.world.answers {
+            let kind = match (kept.contains(id), shown.contains(id)) {
+                (true, true) => continue,
+                (false, true) => AlertKind::NeverSet,
+                (true, false) => AlertKind::NeverChecked,
+                (false, false) => AlertKind::Unused,
+            };
+            self.alert(Place::Answer(id.clone()), kind);
         }
     }
 

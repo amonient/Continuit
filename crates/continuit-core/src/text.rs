@@ -18,6 +18,8 @@ pub enum Shown {
     Faction(FactionId),
     /// Words that depend on what happened, with values of their own.
     Wording(WordingId),
+    /// What the player typed.
+    Answer(AnswerId),
     /// Not anything a story can show, so it is shown as it is written.
     Unknown(String),
 }
@@ -82,6 +84,7 @@ impl fmt::Display for Shown {
             Shown::Stat(id) => id.fmt(f),
             Shown::Faction(id) => id.fmt(f),
             Shown::Wording(id) => id.fmt(f),
+            Shown::Answer(id) => id.fmt(f),
             Shown::Unknown(name) => f.write_str(name),
         }
     }
@@ -97,6 +100,7 @@ fn read(name: &str) -> Shown {
             .or_else(|_| name.parse().map(Shown::Stat))
             .or_else(|_| name.parse().map(Shown::Faction))
             .or_else(|_| name.parse().map(Shown::Wording))
+            .or_else(|_| name.parse().map(Shown::Answer))
             .unwrap_or_else(|_| Shown::Unknown(name.into())),
     }
 }

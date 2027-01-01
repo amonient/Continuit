@@ -94,8 +94,10 @@ export function explain({ place, problem }: Alert, project: Project): string {
     case "neverSet":
       if (place.kind === "project") return "The day is checked, but nothing ever moves it on.";
       if (place.kind === "areas") return "Locked, and nothing ever unlocks it.";
+      if (place.kind === "answers") return "Shown, but the player is never asked for it.";
       return "Checked, but nothing in the story ever changes it.";
     case "neverChecked":
+      if (place.kind === "answers") return "Remembered, but nothing in the story ever shows it.";
       return "Changed, but nothing in the story ever checks or shows it.";
     case "unused":
       return "Not used in the story yet.";
@@ -109,7 +111,7 @@ export function explain({ place, problem }: Alert, project: Project): string {
       return "This never closes, because that condition can never be true.";
     case "unknownValue":
       if (kindOf(problem.name) === "wordings") return "A wording cannot have another wording in it.";
-      return `“{${problem.name}}” is not an item, stat, faction or wording, so players see it just as it is written.`;
+      return `“{${problem.name}}” is not an item, stat, faction, wording or remembered answer, so players see it just as it is written.`;
     case "softLock":
       if (found.outcome) return `When ${part!.toLowerCase()} comes up, no ending can be reached.`;
       return part

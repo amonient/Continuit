@@ -201,6 +201,8 @@ class _Step:
 	var options: Array[_Option] = []
 	## Whether the player types an answer.
 	var is_typed := false
+	## The ID of the answer that what they type is remembered as, if any.
+	var keep: String
 	## In seconds, or 0 without a time limit.
 	var time_limit := 0
 	## The ID of the option that is picked when time is up.
@@ -277,6 +279,8 @@ var _variables: Array[_Variable] = []
 var _scenes: Array[_Scene] = []
 var _expiries: Array[_Expiry] = []
 var _wordings: Array[_Wording] = []
+# What each remembered answer says until the player has given it, by its ID.
+var _unanswered := {}
 ## Position of the start scene, or -1.
 var _start := -1
 
@@ -359,6 +363,9 @@ func _read_all(bundle: Dictionary, in_language: String) -> void:
 		_scenes.append(_read_scene(json, scenes[index], windows))
 		index += 1
 	_find_returning()
+
+	for json in _objects(world, "answers"):
+		_unanswered[_text(json, "id")] = _translated(_text(json, "id"), _text(json, "start"))
 
 	for json in _objects(world, "wordings"):
 		var wording := _Wording.new()
@@ -621,6 +628,7 @@ func _read_block(json: Dictionary, presence: int) -> _Step:
 			step.does = _Does.CHOICE
 			step.text = _translated(step.id, _text(json, "prompt"))
 			step.is_typed = _is(json, "typed")
+			step.keep = _text(json, "keep")
 			var limit: Variant = json.get("timeLimit")
 			if limit is Dictionary:
 				step.time_limit = _number(limit, "seconds")

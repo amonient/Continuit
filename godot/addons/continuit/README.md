@@ -89,6 +89,10 @@ if not play.answer(field.text):
 `answer` finds the option that accepts what was typed, and goes on. It gives `false` when there is
 none, and the player can try again. Capitals and punctuation do not matter.
 
+To remember what was typed, such as the name of a ship, the author picks a **remembered answer** in
+Continuit. Texts then show it by themselves, and it goes with the save. Your game can read it with
+`play.get_answer("ans_ship")`, and change it with `play.set_answer("ans_ship", "Petrel")`.
+
 ## Chance
 
 What the author left to chance is rolled by the player, and your game does not notice. To show dice

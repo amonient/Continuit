@@ -21,6 +21,7 @@
   and quests that run out of time.
 - **Chance**: give the guard a 30% chance to notice the player. The checks try every outcome.
 - **Typed answers**: passwords and riddles, where the player has to come up with the answer.
+  The story can also remember what they type, such as the name of their ship.
 - **Choices against the clock**: give the player eight seconds, and say what happens if they say nothing.
 - **Scenes to use again**: write the shop once and visit it from anywhere.
 - **Honest checks**: every fault comes with the steps that lead to it. When a story has

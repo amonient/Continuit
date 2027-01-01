@@ -285,6 +285,41 @@ fn time_runs_out_for_changes_by_hand_too() {
 }
 
 #[test]
+fn a_text_shows_what_the_player_typed() {
+    let mut project = Project::new("Test");
+    project.settings.start = Some("scn_a".parse().unwrap());
+    project.world.answers =
+        serde_json::from_value(json!([{"id": "ans_ship", "name": "Ship", "start": "boat"}]))
+            .unwrap();
+    project.world.wordings =
+        serde_json::from_value(json!([{"id": "wrd_a", "name": "", "text": "on {ans_ship}"}]))
+            .unwrap();
+    project.scenes = serde_json::from_value(json!({"scn_a": {"name": "", "next": "ending", "blocks": [
+        {"type": "choice", "id": "blk_a", "prompt": "Not {ans_ship}?", "typed": true, "keep": "ans_ship",
+         "options": [{"id": "opt_a", "text": "", "anyOther": true, "to": "continue"}]},
+        {"type": "dialogue", "id": "blk_b", "speaker": "narrator", "text": "{wrd_a}"}]}}))
+    .unwrap();
+    // Until then there is nothing to tell, and the same when the author picks for the player.
+    assert!(
+        json(&played(&project, json!({})).now)
+            .get("values")
+            .is_none()
+    );
+    let values = |pick: Value| {
+        let events = json(&played(&project, json!({"moves": [pick]})).events);
+        events.as_array().unwrap().last().unwrap()["values"].clone()
+    };
+    assert_eq!(
+        values(json!({"type": "pick", "option": "opt_a", "typed": "Petrel"})),
+        json!({"ans_ship": "Petrel", "wrd_a": 0})
+    );
+    assert_eq!(
+        values(json!({"type": "pick", "option": "opt_a"})),
+        json!({"wrd_a": 0})
+    );
+}
+
+#[test]
 fn texts_get_the_values_they_show() {
     let mut project = Project::new("Test");
     project.settings.start = Some("scn_a".parse().unwrap());

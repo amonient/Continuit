@@ -40,6 +40,20 @@ namespace Continuit
                 text.Append(",\"player\":");
                 Json.Write(text, playerName);
             }
+            if (answers.Count > 0)
+            {
+                text.Append(",\"answers\":{");
+                var isFirst = true;
+                foreach (var answer in answers)
+                {
+                    if (!isFirst) text.Append(',');
+                    isFirst = false;
+                    Json.Write(text, answer.Key);
+                    text.Append(':');
+                    Json.Write(text, answer.Value);
+                }
+                text.Append('}');
+            }
             var varying = Story.Wordings.FindAll(w => w.Varies != Varies.No && w.Cases[0].Id != null);
             if (varying.Count > 0)
             {
@@ -108,6 +122,8 @@ namespace Continuit
             }
             Expire();
             playerName = json.Text("player");
+            foreach (var id in Story.Unanswered.Keys)
+                if (json.Object("answers")?.Text(id) is string answer) answers[id] = answer;
             if (uint.TryParse(json.Text("dice"), out var rolled)) dice = rolled;
             for (var i = 0; i < turns.Length; i++)
             {

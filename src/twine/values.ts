@@ -16,7 +16,9 @@ type Kind =
   /** Holds one word at a time. */
   | { type: "word"; flags: Map<string, string> }
   /** Holds any number of words, such as what the player carries. */
-  | { type: "list"; of: Map<string, string>; isItems: boolean };
+  | { type: "list"; of: Map<string, string>; isItems: boolean }
+  /** Holds whatever the player types. */
+  | { type: "answer"; id: string };
 
 /** Something that happens, when `when` holds. */
 export interface Change {
@@ -81,6 +83,15 @@ export class Values {
       else if (value.type === "math" || value.type === "limit" || value.type === "visits") types.add("number");
       // Another variable could be anything.
       else if (value.type !== "variable") types.add("boolean");
+    }
+    // Nothing but the player says what it is, and nothing depends on it.
+    const isFree = uses.isTyped && uses.compared.length + uses.contains.length === 0 && !uses.isTested && !uses.isLost;
+    if (isFree && seen.set.every((value) => value === start && typeof this.literal(value) === "string")) {
+      const id = addEntity(this.#project, "answers", name);
+      const text = start && this.literal(start);
+      if (text) world.answers.find((answer) => answer.id === id)!.start = String(text);
+      this.#kinds.set(name, { type: "answer", id });
+      return;
     }
     if (uses.contains.length > 0) types.add("list");
     if (types.size === 0) {
@@ -165,8 +176,9 @@ export class Values {
    * What the player can type that matters for a variable, and last what anything
    * else does. Null when it is not one that holds words.
    */
-  answers(name: string): { text?: string; effects: Effect[] }[] | null {
+  answers(name: string): { text?: string; effects: Effect[]; keep?: string }[] | null {
     const kind = this.#kinds.get(name);
+    if (kind?.type === "answer") return [{ effects: [], keep: kind.id }];
     if (kind?.type !== "word") return null;
     const found: { text?: string; effects: Effect[] }[] = [];
     const words = [...kind.flags].map(([word, flag]) => ({ flag, text: word.replace(/[*{,]/g, "\\$&") }));
@@ -255,7 +267,7 @@ export class Values {
     const literal = this.literal(of);
     if (typeof literal === "string") return { text: literal };
     const kind = of.type === "variable" ? this.#kinds.get(of.name) : undefined;
-    if (kind?.type === "stat") return { id: kind.id };
+    if (kind?.type === "stat" || kind?.type === "answer") return { id: kind.id };
     return typeof literal === "number" ? { text: String(literal) } : null;
   }
 
@@ -385,7 +397,7 @@ export class Values {
   /** What setting a variable does, or null when that cannot be expressed. */
   change(name: string, value: Expression, places: Places): Change[] | null {
     const kind = this.#kinds.get(name);
-    if (!kind) return null;
+    if (!kind || kind.type === "answer") return null;
     const chance = this.#chanceIn(value);
     if (chance) {
       const { part, odds } = chance;
@@ -536,6 +548,10 @@ interface Uses {
   isTested: boolean;
   /** Whether something that is not understood could change it. */
   isTouched: boolean;
+  /** As above, for more than a question to the player. */
+  isLost: boolean;
+  /** Whether the player types it. */
+  isTyped: boolean;
 }
 
 /** Everything a condition or value depends on. */
@@ -575,7 +591,7 @@ function look(passages: Node[][]): Map<string, Uses> {
   const uses = (name: string) => {
     let known = found.get(name);
     if (!known) {
-      known = { set: [], compared: [], contains: [], isTested: false, isTouched: false };
+      known = { set: [], compared: [], contains: [], isTested: false, isTouched: false, isLost: false, isTyped: false };
       found.set(name, known);
     }
     return known;
@@ -609,7 +625,11 @@ function look(passages: Node[][]): Map<string, Uses> {
         test(node.value);
       } else if (node.type === "if") {
         for (const { when } of node.branches) if (when?.of) test(when.of);
-      } else if (node.type === "input") uses(node.name).isTouched = true;
+      } else if (node.type === "input") {
+        uses(node.name).isTouched = true;
+        if (node.isTyped) uses(node.name).isTyped = true;
+        else uses(node.name).isLost = true;
+      }
       else if (node.type === "lost") {
         for (const [, name] of node.code.matchAll(/[$_]?([A-Za-z_][\w.]*)/g)) {
           touched.add(name!);
@@ -619,7 +639,7 @@ function look(passages: Node[][]): Map<string, Uses> {
   }
   for (const name of touched) {
     const known = found.get(name);
-    if (known) known.isTouched = true;
+    if (known) known.isTouched = known.isLost = true;
   }
   return found;
 }

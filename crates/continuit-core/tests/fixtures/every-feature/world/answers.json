@@ -1,0 +1,14 @@
+[
+  {
+    "id": "ans_light",
+    "name": "What lights the way",
+    "notes": "Asked at the harbour.",
+    "details": [
+      {
+        "name": "Hint",
+        "text": "It is on the cover."
+      }
+    ],
+    "start": "lamp"
+  }
+]

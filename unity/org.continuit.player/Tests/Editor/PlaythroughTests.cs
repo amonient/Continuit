@@ -81,6 +81,31 @@ namespace Continuit.Tests
         }
 
         [Test]
+        public void RemembersWhatWasTyped()
+        {
+            const string scene = @"{""id"": ""scn_a"", ""name"": """", ""next"": ""ending"", ""blocks"": [
+                {""type"": ""choice"", ""id"": ""blk_1"", ""prompt"": ""Not {ans_ship}?"", ""typed"": true, ""keep"": ""ans_ship"",
+                 ""options"": [{""id"": ""opt_any"", ""text"": """", ""anyOther"": true, ""to"": ""continue""}]},
+                {""type"": ""dialogue"", ""id"": ""blk_2"", ""speaker"": ""narrator"", ""text"": ""The *{ans_ship}* sails.""}]}";
+            var bundle = Bundle(scene, @"""translations"": {""fr"": {""ans_ship"": ""le bateau""}},")
+                .Replace(@"""continuit"": 2", @"""continuit"": 5")
+                .Replace(@"""flags"":", @"""answers"": [{""id"": ""ans_ship"", ""name"": ""Ship"", ""start"": ""the boat""}], ""flags"":");
+            var play = new Playthrough(Story.Parse(bundle));
+            Assert.That(((Choice)play.Now).Prompt, Is.EqualTo("Not the boat?"));
+            Assert.That(((Choice)new Playthrough(Story.Parse(bundle, "fr")).Now).Prompt, Is.EqualTo("Not le bateau?"));
+            var before = play.Copy();
+            Assert.That(play.Answer(@" The *Petrel* \"));
+            Assert.That(((Line)play.Now).Text, Is.EqualTo(@"The The *Petrel* \ sails."));
+            Assert.That(((Line)Playthrough.Load(play.Story, play.Save()).Now).Text, Is.EqualTo(@"The The *Petrel* \ sails."));
+            Assert.That(before.GetAnswer("ans_ship"), Is.EqualTo("the boat"));
+            play.SetAnswer("ans_ship", "Gull");
+            Assert.That(((Line)play.Now).Text, Is.EqualTo("The Gull sails."));
+            play.SetAnswer("ans_ship", null);
+            Assert.That(play.GetAnswer("ans_ship"), Is.EqualTo("the boat"));
+            Assert.Throws<ArgumentException>(() => play.GetAnswer("ans_gone"));
+        }
+
+        [Test]
         public void SaysHowLongThereIsForAChoice()
         {
             Choice Timed(string option, string flag = null)

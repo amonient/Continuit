@@ -138,6 +138,9 @@ function rowsOf(block: Block, project: Project): Row[] {
         ...(block.typed && !block.options.some((o) => o.anyOther)
           ? [{ type: "aside" as const, text: "For any other answer, the player is asked again" }]
           : []),
+        ...(block.typed && block.keep
+          ? [{ type: "aside" as const, text: `What they type is remembered as ${project.world.answers.find((a) => a.id === block.keep)?.name || "something that is missing"}` }]
+          : []),
         ...(limit
           ? [
               {

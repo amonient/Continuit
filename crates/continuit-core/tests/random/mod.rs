@@ -15,6 +15,7 @@ pub fn project(world: Value, scenes: Value) -> Project {
     project.settings.start = Some("scn_0".parse().unwrap());
     let list = |name: &str| world.get(name).cloned().unwrap_or(json!([]));
     project.world = World {
+        answers: Vec::new(),
         chapters: vec![],
         quests: from(list("quests")),
         npcs: from(list("npcs")),

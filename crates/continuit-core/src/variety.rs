@@ -1,11 +1,13 @@
-//! Words that are different each time they are shown.
+//! Words that are different each time they are shown, and those that the player
+//! typed.
 //!
 //! They decide nothing, so the checks never see them. Each playthrough has its
 //! own, and the same seed and moves always give the same words.
 
-use crate::id::WordingId;
+use crate::id::{AnswerId, WordingId};
 use crate::model::*;
 use crate::text::{self, Shown};
+use std::collections::BTreeMap;
 
 #[derive(Clone)]
 pub struct Variety {
@@ -13,6 +15,8 @@ pub struct Variety {
     /// depend on conditions.
     at: Vec<usize>,
     dice: u32,
+    /// What the player typed, where the story remembers it.
+    pub answers: BTreeMap<AnswerId, String>,
 }
 
 impl Variety {
@@ -20,6 +24,7 @@ impl Variety {
         let mut made = Self {
             at: vec![0; project.world.wordings.len()],
             dice: seed,
+            answers: BTreeMap::new(),
         };
         for (index, wording) in project.world.wordings.iter().enumerate() {
             if wording.varies == Some(Varies::Random) && wording.cases.len() > 1 {

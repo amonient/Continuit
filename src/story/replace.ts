@@ -32,7 +32,7 @@ export interface Wanted {
   part: Part | "all";
 }
 
-const worldKinds: WorldKind[] = ["chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags", "wordings", "rules", "tags"];
+const worldKinds: WorldKind[] = ["chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags", "wordings", "answers", "rules", "tags"];
 
 /** Every text, in the order the story is read, and then the rest. */
 export function places(project: Project): Place[] {
@@ -81,6 +81,7 @@ export function places(project: Project): Place[] {
       if (kind === "quests") {
         world.quests[i]!.stages?.forEach((stage, s) => add(["stages", s, "name"], stage.name, "Stage", "names"));
       }
+      if (kind === "answers") add(["start"], world.answers[i]!.start, "Until it is answered", "script");
       if (kind === "wordings") {
         const { cases = [], text } = world.wordings[i]!;
         cases.forEach((one, c) => add(["cases", c, "text"], one.text, "Wording", "script"));

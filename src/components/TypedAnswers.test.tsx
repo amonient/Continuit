@@ -10,6 +10,41 @@ const choice = () => editor.state.project!.scenes.scn_a!.blocks[0] as ChoiceBloc
 const click = (name: string) => userEvent.click(inspector().getByRole("button", { name }));
 const toggle = () => userEvent.click(inspector().getByLabelText("The player types the answer"));
 
+test("what the player types can be remembered, and shown elsewhere", async () => {
+  show({
+    ...blank,
+    scenes: {
+      scn_a: {
+        name: "A",
+        blocks: [
+          { type: "choice", id: "blk_a", options: [{ id: "opt_a", text: "" }, { id: "opt_b", text: "" }] },
+          { type: "dialogue", id: "blk_b", speaker: "narrator", text: "" },
+        ],
+      },
+    },
+    layout: { scenes: { scn_a: { x: 0, y: 0 } } },
+  });
+  act(() => editor.select({ kind: "scenes", id: "scn_a" }));
+  await toggle();
+  const remember = () => inspector().getByRole("combobox", { name: "Remember what they type as" });
+  await userEvent.click(remember());
+  await userEvent.type(document.activeElement!, "Ship");
+  await userEvent.click(screen.getByRole("option", { name: /Ship/ }));
+  const [answer] = editor.state.project!.world.answers;
+  expect(answer!.name).toBe("Ship");
+  // There is nothing to get wrong about a name.
+  expect(choice()).toMatchObject({ keep: answer!.id, options: [{ anyOther: true, to: "continue" }] });
+  expect(inspector().getByText("Any answer")).toBeTruthy();
+
+  await userEvent.click(inspector().getByPlaceholderText(/says|said/i));
+  await userEvent.paste("The {Ship} sails.");
+  expect(editor.state.project!.scenes.scn_a!.blocks[1]).toMatchObject({ text: `The {${answer!.id}} sails.` });
+
+  // As a choice between options there is nothing to remember.
+  await toggle();
+  expect(choice().keep).toBeUndefined();
+});
+
 test("a choice can ask the player to type, and back", async () => {
   const options = [
     { id: "opt_lamp", text: "lantern" },

@@ -5,7 +5,7 @@ import { newSeed, roll } from "../story/chance";
 import { answered } from "../story/answers";
 import { limitOf } from "../story/limits";
 import type { ChoiceBlock, Music, Picture, Scene, World } from "../story/model";
-import { plain, runs, valuesIn, wordsOf } from "../story/text";
+import { filling, plain, runs, valuesIn, wordsOf } from "../story/text";
 import { countDown } from "./clock";
 import type { Play } from "./engine";
 import type { Look } from "./look";
@@ -75,7 +75,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   ].map((id) => document.getElementById(id)!);
   const picker = document.getElementById("language") as HTMLSelectElement;
   const scenes = new Map(story.scenes.map((scene) => [scene.id, scene]));
-  const { npcs = [], areas = [], wordings = [] } = story.world;
+  const { npcs = [], areas = [], wordings = [], answers = [] } = story.world;
   const place = `continuit:${story.start ?? ""}:${story.name}`;
   const hasName = (text = "") => valuesIn(text).includes("player");
   const usesName =
@@ -298,12 +298,11 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     return [image];
   }
 
-  const filling = (values: Values) => (id: string) =>
-    id === "player" ? name || usualName() : values[id]?.toString();
+  const fillFor = (values?: Values) => filling(values, name || usualName(), answers, translated);
 
   /** What a story says, with its values and styles. */
   function said(tag: "p" | "span", className: string, key: string, text: string, values: Values = {}) {
-    const fill = filling(values);
+    const fill = fillFor(values);
     const element = make(tag, className);
     element.dir = "auto";
     speak(element, key, original);
@@ -442,7 +441,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
       const typed = input.value.trim();
       const { values } = at;
       const say = ({ id, text }: { id: string; text: string }) =>
-        plain(translated(id) || text, filling(values ?? {}), wordsOf(wordings, values, translated));
+        plain(translated(id) || text, fillFor(values), wordsOf(wordings, values, translated));
       const option = answered(choice, at.options, typed, say);
       if (option) {
         go([...moves, { type: "pick", option: option.id, typed }]);

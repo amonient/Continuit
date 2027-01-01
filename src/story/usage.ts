@@ -26,6 +26,7 @@ const meanings: Record<string, Role> = {
   open: "checks",
   when: "checks",
   effects: "changes",
+  keep: "changes",
   speaker: "speaks",
   area: "set here",
   chapter: "part of it",

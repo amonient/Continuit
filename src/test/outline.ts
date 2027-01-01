@@ -3,7 +3,7 @@ import type { Condition, Effect, Project } from "../story/model";
 /** A whole project in a few plain lines, for comparing in a test. */
 export function outline(project: Project): string {
   const { world, scenes, settings } = project;
-  const all = [...world.flags, ...world.stats, ...world.items];
+  const all = [...world.flags, ...world.stats, ...world.items, ...world.answers];
   const name = (id: string) => all.find((one) => one.id === id)?.name ?? scenes[id]?.name ?? id;
   const to = (way: unknown) =>
     typeof way === "object" && way !== null ? `-> ${name((way as { scene: string }).scene)}` : `-> ${String(way)}`;
@@ -46,6 +46,7 @@ export function outline(project: Project): string {
   const lines = [
     ...world.flags.map((flag) => `flag ${flag.name}${flag.start ? ", on" : ""}`),
     ...world.items.map((item) => `item ${item.name}${item.start ? ", has it" : ""}`),
+    ...world.answers.map((answer) => `answer ${answer.name}${answer.start ? `, ${answer.start} until then` : ""}`),
     ...world.stats.map((stat) => `stat ${stat.name} ${stat.min} to ${stat.max}, from ${stat.start}`),
   ];
   for (const [id, scene] of Object.entries(scenes)) {
@@ -56,7 +57,7 @@ export function outline(project: Project): string {
       if (block.type === "choice") {
         for (const option of block.options) {
           const effects = option.effects ? ` (${option.effects.map(effect).join(", ")})` : "";
-          lines.push(`* ${block.typed ? "types " : ""}${option.anyOther ? "anything else" : words(option.text)} ${to(option.to)}${effects}${when(option.when)}`);
+          lines.push(`* ${block.typed ? "types " : ""}${option.anyOther ? "anything else" + (block.keep ? `, kept as ${name(block.keep)}` : "") : words(option.text)} ${to(option.to)}${effects}${when(option.when)}`);
         }
       }
       if (block.type === "check") {

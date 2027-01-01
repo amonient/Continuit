@@ -98,7 +98,7 @@
       "type": "dialogue",
       "id": "blk_7",
       "speaker": "player",
-      "text": "Mara, can you hear me?"
+      "text": "Mara, can you hear me? I have the {ans_light}."
     },
     {
       "type": "chance",

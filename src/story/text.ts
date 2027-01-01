@@ -4,7 +4,7 @@
  * Unity player and continuit_text.gd in the Godot one follow the same ones.
  */
 
-import type { Project, Wording, World } from "./model";
+import type { Answer, Project, Wording, World } from "./model";
 
 /** Some of a text, all in one style. */
 export interface Run {
@@ -91,6 +91,24 @@ export function plain(text: string, fill: Fill, words?: Fill): string {
     .join("");
 }
 
+/**
+ * Fills in what a text shows at some point in the story. An answer that the
+ * player has yet to give shows what the author wrote for until then.
+ */
+export function filling(
+  values: Record<string, number | string> = {},
+  player: string,
+  answers: readonly Answer[],
+  translated: Fill = () => undefined,
+): Fill {
+  return (id) => {
+    if (id === "player") return player;
+    if (Object.hasOwn(values, id)) return String(values[id]);
+    const answer = answers.find((one) => one.id === id);
+    return answer && (translated(id) || (answer.start ?? ""));
+  };
+}
+
 /** What is in braces, such as the IDs of items. */
 export function valuesIn(text: string): string[] {
   return Array.from(text.matchAll(special), (match) => match[2]).filter((name) => name !== undefined);
@@ -110,12 +128,12 @@ export function swap(text: string, change: (name: string) => string | undefined)
  */
 export function wordsOf(
   wordings: readonly Wording[],
-  cases: Record<string, number> = {},
+  cases: Record<string, number | string> = {},
   translated: Fill = () => undefined,
 ): Fill {
   return (id) => {
     const wording = cases[id] === undefined ? undefined : wordings.find((w) => w.id === id);
-    const said = wording && (wording.cases?.[cases[id]!] ?? wording);
+    const said = wording && (wording.cases?.[Number(cases[id])] ?? wording);
     return said && (translated(said.id) || (said.text ?? ""));
   };
 }
@@ -136,6 +154,7 @@ const kinds = [
   ["stats", "stat"],
   ["factions", "faction"],
   ["wordings", "wording"],
+  ["answers", "answer"],
 ] as const;
 
 /** Worlds are never changed in place, so each is read only once. */

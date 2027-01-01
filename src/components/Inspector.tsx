@@ -6,7 +6,7 @@ import { editor, useEditor, useProject, type Selection } from "../editor/editor"
 import { NotesHere, NotesSection, ReaderNotes } from "../readers/ReaderNotes";
 import { playFrom } from "../simulator/simulator";
 import { addScene, kindNames, newId, type WorldKind } from "../story/create";
-import type { Area, Flag, Item, Npc, Presence, Project, Quest, Rule, Scene, Score, Tag, Wording } from "../story/model";
+import type { Answer, Area, Flag, Item, Npc, Presence, Project, Quest, Rule, Scene, Score, Tag, Wording } from "../story/model";
 import { duplicateScene } from "../story/copy";
 import { reachesEnd } from "../story/links";
 import { byName, findUses } from "../story/uses";
@@ -486,6 +486,24 @@ function Specifics({ kind, entity, onChange }: SpecificsProps): ReactNode {
       return <RuleFields rule={entity as Rule} onChange={onChange} />;
     case "wordings":
       return <WordingFields wording={entity as Wording} onChange={onChange} />;
+    case "answers": {
+      const answer = entity as Answer;
+      return (
+        <div>
+          <Field label="Until the player answers, it says">
+            <TextInput
+              label="Until the player answers, it says"
+              value={answer.start ?? ""}
+              onChange={(start, merge) => onChange({ ...answer, start: start || undefined } as Answer, merge)}
+            />
+          </Field>
+          <p className="mt-1.5 text-muted">
+            To ask for it, add a choice, switch on “The player types the answer” and choose this under “Remember what
+            they type as”.
+          </p>
+        </div>
+      );
+    }
     case "tags":
       return <ColorField value={(entity as Tag).color} onChange={(color) => onChange({ ...entity, color } as Tag)} />;
   }

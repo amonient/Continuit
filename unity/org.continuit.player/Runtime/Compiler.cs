@@ -143,6 +143,8 @@ namespace Continuit
         public string Prompt;
         /// <summary>Whether the player types an answer.</summary>
         public bool IsTyped;
+        /// <summary>The ID of the answer that what they type is remembered as, or null.</summary>
+        public string Keep;
         /// <summary>In seconds, or 0 without a time limit.</summary>
         public int TimeLimit;
         /// <summary>The ID of the option that is picked when time is up.</summary>
@@ -266,6 +268,8 @@ namespace Continuit
     public sealed partial class Story
     {
         internal readonly List<Wording> Wordings = new List<Wording>();
+        /// <summary>What each remembered answer says until the player has given it, by its ID.</summary>
+        internal readonly Dictionary<string, string> Unanswered = new Dictionary<string, string>();
         internal readonly List<Variable> Variables = new List<Variable>();
         internal readonly List<SceneSteps> Steps = new List<SceneSteps>();
         internal readonly List<Expiry> Expiries = new List<Expiry>();
@@ -331,6 +335,9 @@ namespace Continuit
             var index = 0;
             foreach (var json in bundle.Objects("scenes")) Steps.Add(ReadScene(json, Scenes[index++], windows));
             FindReturning();
+
+            foreach (var json in world.Objects("answers"))
+                Unanswered[json.Text("id") ?? ""] = Translated(json.Text("id"), json.Text("start") ?? "");
 
             foreach (var json in world.Objects("wordings"))
             {
@@ -476,6 +483,7 @@ namespace Continuit
                 case "choice":
                     var choice = new ChoiceStep { Prompt = Translated(json.Text("id"), json.Text("prompt") ?? "") };
                     choice.IsTyped = json.Is("typed");
+                    choice.Keep = json.Text("keep");
                     var limit = json.Object("timeLimit");
                     if (limit != null)
                     {

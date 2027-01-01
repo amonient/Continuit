@@ -199,6 +199,40 @@ fn a_typed_answer_needs_words() {
 }
 
 #[test]
+fn a_remembered_answer_is_asked_for_and_shown() {
+    let problems = |keep: &str, prompt: &str| {
+        let any =
+            json!([{"id": "opt_1", "text": "", "anyOther": true, "to": {"scene": "scn_end"}}]);
+        let mut blocks = choice(any);
+        blocks[0]["typed"] = json!(true);
+        blocks[0]["prompt"] = json!(prompt);
+        if !keep.is_empty() {
+            blocks[0]["keep"] = json!(keep);
+        }
+        let mut project = scenes(json!({
+            "scn_a": {"name": "", "blocks": blocks},
+            "scn_end": {"name": "", "next": "ending"}
+        }));
+        project.world.answers =
+            serde_json::from_value(json!([{"id": "ans_a", "name": "A", "start": "x"}])).unwrap();
+        let (instant, _) = all(&project);
+        let (again, _) = all(&report::without_words(project));
+        assert_eq!(instant, again);
+        instant
+            .iter()
+            .map(|a| a.problem.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(problems("ans_a", "{ans_a}"), []);
+    assert_eq!(problems("", "{ans_a}"), [Problem::NeverSet]);
+    assert_eq!(problems("ans_a", ""), [Problem::NeverChecked]);
+    assert_eq!(problems("", ""), [Problem::Unused]);
+    assert!(problems("ans_unset", "{ans_a}").contains(&Problem::NotChosen));
+    let id = "ans_gone".to_owned();
+    assert!(problems("ans_a", "{ans_a}{ans_gone}").contains(&Problem::Missing { id }));
+}
+
+#[test]
 fn one_mistake_is_one_alert() {
     // The condition can never hold, so of course the option is out of reach.
     let never = json!({"type": "all", "of": [

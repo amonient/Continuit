@@ -186,6 +186,7 @@ const otherNames: Record<Comparison["others"][number], string> = {
   flags: "global flags",
   rules: "rules",
   wordings: "wordings",
+  answers: "remembered answers",
   tags: "tags",
   stickyNotes: "sticky notes",
 };

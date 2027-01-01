@@ -125,6 +125,7 @@
       "id": "blk_riddle",
       "prompt": "What lights the way?",
       "typed": true,
+      "keep": "ans_light",
       "options": [
         {
           "id": "opt_lantern",

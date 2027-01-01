@@ -125,6 +125,29 @@ func test_takes_an_answer_that_is_typed() -> void:
 	_same([play.answer(""), play.answer("two"), play.now.kind], [false, true, ContinuitMoment.Kind.STUCK])
 
 
+func test_remembers_what_was_typed() -> void:
+	const SCENE := """{"id": "scn_a", "name": "", "next": "ending", "blocks": [
+		{"type": "choice", "id": "blk_1", "prompt": "Not {ans_ship}?", "typed": true, "keep": "ans_ship",
+		 "options": [{"id": "opt_any", "text": "", "anyOther": true, "to": "continue"}]},
+		{"type": "dialogue", "id": "blk_2", "speaker": "narrator", "text": "The *{ans_ship}* sails."}]}"""
+	var text := bundle(SCENE, "\"translations\": {\"fr\": {\"ans_ship\": \"le bateau\"}},").replace("\"flags\":",
+			"\"answers\": [{\"id\": \"ans_ship\", \"name\": \"Ship\", \"start\": \"the boat\"}], \"flags\":")
+	var play := begin(text)
+	_same(play.now.text, "Not the boat?")
+	_same(ContinuitPlaythrough.new(ContinuitStory.parse(text, "fr")).now.text, "Not le bateau?")
+	var before := play.copy()
+	_same(play.answer(" The *Petrel* \\"), true)
+	_same(play.now.text, "The The *Petrel* \\ sails.")
+	_same(ContinuitPlaythrough.from_save(play.story, play.save()).now.text, "The The *Petrel* \\ sails.")
+	_same(before.get_answer("ans_ship"), "the boat")
+	play.set_answer("ans_ship", "Gull")
+	_same(play.now.text, "The Gull sails.")
+	play.set_answer("ans_ship", "")
+	_same(play.get_answer("ans_ship"), "the boat")
+	_same(play.get_answer("ans_gone"), "")
+	_errors(["The story remembers no answer \"ans_gone\"."])
+
+
 func test_the_sample_asks_until_the_answer_is_right() -> void:
 	var sample: Control = load("res://addons/continuit/sample/story_player.tscn").instantiate()
 	root.add_child(sample)

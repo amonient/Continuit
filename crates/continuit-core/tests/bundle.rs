@@ -297,6 +297,10 @@ fn says(project: &Project, story: &Story, variety: &Variety, state: &State) -> V
             text = text.replace(&format!("{{{}}}", wording.id), words);
         }
         text = text.replace('*', "").replace("{player}", player);
+        // Recorded moves say which option was picked, and nothing that was typed.
+        for answer in &project.world.answers {
+            text = text.replace(&format!("{{{}}}", answer.id), &answer.start);
+        }
         for (index, variable) in story.variables().iter().enumerate() {
             let name = match &variable.subject {
                 Subject::Item(id) => id.to_string(),
@@ -527,7 +531,7 @@ fn write_walks() {
 }
 
 #[test]
-fn only_stories_with_typed_answers_or_wordings_need_a_newer_player() {
+fn only_stories_with_answers_or_wordings_need_a_newer_player() {
     let (_, mut project) = projects().pop().unwrap();
     let head = |project: &Project| {
         let bundle: Value = serde_json::from_str(&bundle::render(project)).unwrap();
@@ -545,6 +549,8 @@ fn only_stories_with_typed_answers_or_wordings_need_a_newer_player() {
             }
         }
     }
+    assert_eq!(head(&project).0, 5);
+    project.world.answers.clear();
     assert_eq!(head(&project).0, 4);
     assert_eq!(wordings[0].get("notes"), None);
     project.world.wordings.clear();

@@ -83,6 +83,7 @@ function otherTexts({ settings, world, scenes }: Project): Original[] {
   for (const { id, name } of world.items) add(id, name, "Item");
   for (const { id, name } of world.stats) add(id, name, "Stat");
   for (const { id, name } of world.factions) add(id, name, "Faction");
+  for (const { id, start } of world.answers) add(id, start, "Until it is answered");
   for (const { id, name, stages = [] } of world.quests) {
     add(id, name, "Quest");
     for (const stage of stages) add(stage.id, stage.name, "Quest stage");

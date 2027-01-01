@@ -276,6 +276,7 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
         }
         // The last one is empty when it is for any other answer.
         if (block.typed) await click(at.getByLabelText("The player types the answer"));
+        if (block.keep) await pick(at, "Remember what they type as", nameOf(block.keep));
         if (block.timeLimit) {
           const { seconds, option } = block.timeLimit;
           await press(at, "Add a time limit");
@@ -386,6 +387,11 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
   await make("Global flags", "flag", world.flags);
   await make("Rules", "rule", world.rules);
   await make("Wordings", "wording", world.wordings);
+  await make("Remembered answers", "answer", world.answers);
+  for (const { name, start } of world.answers) {
+    await go("answers", name);
+    await type(inspector().getByLabelText("Until the player answers, it says"), start ?? "");
+  }
   await make("Tags", "tag", world.tags);
   for (const { name, color } of world.tags) {
     await go("tags", name);

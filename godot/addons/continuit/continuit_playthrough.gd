@@ -48,6 +48,8 @@ var _scene := -1
 var _block := 0
 var _reason := ContinuitMoment.Reason.NO_START
 var _player_name := ""
+# What the player typed, by the ID of the answer.
+var _answers := {}
 var _asks_chance := false
 # The blocks that visit another scene and wait for it to return, as scene and block, the
 # last on top.
@@ -83,6 +85,7 @@ func copy() -> ContinuitPlaythrough:
 	other._block = _block
 	other._reason = _reason
 	other._player_name = _player_name
+	other._answers = _answers.duplicate()
 	other._waiting = _waiting.duplicate()
 	other._turns = _turns.duplicate()
 	other._dice = _dice
@@ -121,21 +124,26 @@ func answer(typed: String) -> bool:
 		return false
 	if Text.trim(typed) == "":
 		return false
+	var step := story._scenes[_scene].steps[_block]
 	var others := {}
-	for option in story._scenes[_scene].steps[_block].options:
+	for option in step.options:
 		if option.any_other:
 			others[option.id] = true
+	var picked := ""
 	var other := ""
 	for open in now.options:
 		if others.has(open.id):
 			if other == "":
 				other = open.id
-		elif Text.accepts(open.text, typed):
-			pick(open.id)
-			return true
-	if other == "":
+		elif picked == "" and Text.accepts(open.text, typed):
+			picked = open.id
+	if picked == "":
+		picked = other
+	if picked == "":
 		return false
-	pick(other)
+	if story._unanswered.has(step.keep):
+		_answers[step.keep] = Text.trim(typed)
+	pick(picked)
 	return true
 
 
@@ -225,6 +233,26 @@ func has_expired(id: String) -> bool:
 		return false
 	var variable := story._variable_of(ContinuitStory._Of.EXPIRED, id)
 	return variable >= 0 and _values[variable] == 1
+
+
+## What the player typed where the story remembers it, or what it says until then.
+func get_answer(id: String) -> String:
+	if not story._unanswered.has(id):
+		push_error("The story remembers no answer \"%s\"." % id)
+		return ""
+	return _answers.get(id, story._unanswered[id])
+
+
+## Changes what the story remembers. Nothing is for not having answered.
+func set_answer(id: String, text: String) -> void:
+	if not story._unanswered.has(id):
+		push_error("The story remembers no answer \"%s\"." % id)
+		return
+	if Text.trim(text) == "":
+		_answers.erase(id)
+	else:
+		_answers[id] = Text.trim(text)
+	_refresh()
 
 
 func set_flag(id: String, value: bool) -> void:
@@ -319,6 +347,8 @@ func save() -> String:
 				return {"scene": story.scenes[at.x].id, "block": story._scenes[at.x].steps[at.y].id})
 	if _player_name != "":
 		saved["player"] = _player_name
+	if _answers:
+		saved["answers"] = _answers
 	var wordings := {}
 	for i in _turns.size():
 		var wording := story._wordings[i]
@@ -364,6 +394,10 @@ func _restore(saved: Dictionary) -> void:
 			_values[i] = int(clamp(value, variable.least, variable.most))
 	_expire()
 	_player_name = str(saved.get("player", ""))
+	var answers: Variant = saved.get("answers")
+	for id: String in (story._unanswered if answers is Dictionary else {}):
+		if answers.get(id) is String:
+			_answers[id] = answers[id]
 	if str(saved.get("dice", "")).is_valid_int():
 		_dice = int(saved["dice"]) & 0xffffffff
 	var wordings: Variant = saved.get("wordings")
@@ -420,6 +454,8 @@ func _runs(text: String) -> Array[Text.Run]:
 func _shown(name: String) -> Variant:
 	if name == "player":
 		return player_name
+	if story._unanswered.has(name):
+		return _answers.get(name, story._unanswered[name])
 	var variable := -1
 	if name == "day" and story.last_day > 0:
 		variable = story._variable_of(ContinuitStory._Of.DAY, "")

@@ -81,7 +81,7 @@ type Step =
   | { type: "chance"; held: Held; name?: string; outcomes: { weight: number; effects?: Effect[]; to?: Destination }[] }
   | { type: "goto"; held: Held; to: Destination | "ending" }
   /** The player types what a variable holds from then on. */
-  | { type: "ask"; name: string; answers: { text?: string; effects: Effect[] }[] }
+  | { type: "ask"; name: string; answers: { text?: string; effects: Effect[]; keep?: string }[] }
   | { type: "way"; way: Way };
 
 class Import {
@@ -98,7 +98,7 @@ class Import {
     this.#story = story;
     this.#project = {
       settings: { format: 7, name },
-      world: { chapters: [], quests: [], npcs: [], items: [], factions: [], stats: [], areas: [], flags: [], rules: [], wordings: [], tags: [] },
+      world: { chapters: [], quests: [], npcs: [], items: [], factions: [], stats: [], areas: [], flags: [], rules: [], wordings: [], answers: [], tags: [] },
       scenes: {},
       layout: { scenes: {} },
     };
@@ -444,11 +444,12 @@ class SceneMaker {
           type: "choice",
           id: newId("blocks"),
           typed: true,
+          ...(step.answers[0]!.keep && { keep: step.answers[0]!.keep }),
           options: step.answers.map(({ text, effects }) => ({
             id: newId("options"),
             text: text ?? "",
             ...(text === undefined && { anyOther: true }),
-            effects,
+            ...(effects.length > 0 && { effects }),
             to: "continue" as const,
           })),
         });

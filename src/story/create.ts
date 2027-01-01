@@ -14,6 +14,7 @@ const prefixes = {
   flags: "flg",
   rules: "rul",
   wordings: "wrd",
+  answers: "ans",
   cases: "cas",
   tags: "tag",
   stickyNotes: "stk",
@@ -60,6 +61,7 @@ export const kindNames: Record<WorldKind | "scenes", string> = {
   flags: "flag",
   rules: "rule",
   wordings: "wording",
+  answers: "answer",
   tags: "tag",
 };
 
@@ -82,6 +84,7 @@ const defaults: { [K in WorldKind]: (world: World) => Omit<World[K][number], "id
   flags: () => ({}),
   rules: () => ({ must: "never", when: newCondition("flag") }),
   wordings: () => ({ cases: [newCase()] }),
+  answers: () => ({}),
   tags: ({ tags }) => ({ color: leastUsed(tags.map((tag) => tag.color)) }),
 };
 

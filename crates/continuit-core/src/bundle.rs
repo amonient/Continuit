@@ -44,14 +44,17 @@ struct Bundle {
 }
 
 /// A game has no use for the author's rules and tags, and an older player none for an
-/// empty list of wordings.
+/// empty list of wordings or answers.
 fn without_rules<S: serde::Serializer>(world: &World, to: S) -> Result<S::Ok, S::Error> {
     macro_rules! write {
         ($($field:ident),*) => {{
-            let mut out = to.serialize_struct("World", 9)?;
+            let mut out = to.serialize_struct("World", 10)?;
             $(out.serialize_field(stringify!($field), &world.$field)?;)*
             if !world.wordings.is_empty() {
                 out.serialize_field("wordings", &world.wordings)?;
+            }
+            if !world.answers.is_empty() {
+                out.serialize_field("answers", &world.answers)?;
             }
             out.end()
         }};
@@ -76,7 +79,7 @@ pub fn render(project: &Project) -> String {
         };
     }
     drop_notes!(
-        chapters, quests, npcs, items, factions, stats, areas, flags, wordings
+        chapters, quests, npcs, items, factions, stats, areas, flags, wordings, answers
     );
     let scenes = project.scenes.iter().map(|(id, scene)| {
         let mut scene = Scene {
@@ -116,9 +119,11 @@ pub fn render(project: &Project) -> String {
             })
     });
     let mut blocks = project.scenes.values().flat_map(|scene| &scene.blocks);
+    let is_typed = blocks.any(|block| matches!(block, Block::Choice { typed: true, .. }));
     let bundle = Bundle {
-        continuit: if blocks.any(|block| matches!(block, Block::Choice { typed: true, .. })) {
-            // An older player would show the answers as options.
+        continuit: if is_typed || !world.answers.is_empty() {
+            // An older player would show the answers as options, and the IDs of
+            // those that are remembered.
             BUNDLE_VERSION
         } else if !world.wordings.is_empty() {
             WITHOUT_TYPED

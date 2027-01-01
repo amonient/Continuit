@@ -74,6 +74,7 @@ pub enum Place {
     Rule(RuleId),
     Wording(WordingId),
     Case(WordingId, CaseId),
+    Answer(AnswerId),
     Scene(SceneId),
     Block(SceneId, BlockId),
     Option(SceneId, BlockId, OptionId),
@@ -96,6 +97,7 @@ impl Place {
             Self::Rule(id) => id.as_str(),
             Self::Wording(id) => id.as_str(),
             Self::Case(_, id) => id.as_str(),
+            Self::Answer(id) => id.as_str(),
             Self::Scene(id) => id.as_str(),
             Self::Block(_, id) => id.as_str(),
             Self::Option(_, _, id) => id.as_str(),
@@ -593,10 +595,14 @@ impl<'a> Compiler<'a> {
             Block::Choice {
                 options,
                 prompt,
+                keep,
                 time_limit,
                 ..
             } => Step::Choice({
                 self.text(prompt, true);
+                if let Some(id) = keep {
+                    self.answer(id);
+                }
                 if let Some(TimeLimit { option, .. }) = time_limit
                     && !options.iter().any(|o| o.id == *option)
                 {
@@ -677,12 +683,22 @@ impl<'a> Compiler<'a> {
                     self.fault(FaultKind::UnknownValue(id.to_string()));
                     continue;
                 }
+                Shown::Answer(id) => {
+                    self.answer(&id);
+                    continue;
+                }
                 Shown::Unknown(name) => {
                     self.fault(FaultKind::UnknownValue(name));
                     continue;
                 }
             };
             self.shown.extend(var);
+        }
+    }
+
+    fn answer(&mut self, id: &AnswerId) {
+        if !self.project.world.answers.iter().any(|a| a.id == *id) {
+            self.missing(id.as_str());
         }
     }
 

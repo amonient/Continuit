@@ -105,6 +105,7 @@ impl From<&Place> for Spot {
             Place::Flag(_) => ("flags", None, None, None),
             Place::Rule(_) => ("rules", None, None, None),
             Place::Wording(_) => ("wordings", None, None, None),
+            Place::Answer(_) => ("answers", None, None, None),
             Place::Case(wording, case) => {
                 return Self {
                     kind: "wordings",
@@ -544,9 +545,12 @@ pub fn without_words(mut project: Project) -> Project {
         };
     }
     clear_words!(
-        chapters, quests, npcs, items, factions, stats, areas, flags, rules, wordings
+        chapters, quests, npcs, items, factions, stats, areas, flags, rules, wordings, answers
     );
-    clear_details!(chapters, quests, npcs, items, factions, stats, areas, flags);
+    clear_details!(
+        chapters, quests, npcs, items, factions, stats, areas, flags, answers
+    );
+    world.answers.iter_mut().for_each(|a| a.start.clear());
     for scene in project.scenes.values_mut() {
         scene.name.clear();
         scene.notes.clear();

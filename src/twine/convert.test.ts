@@ -351,10 +351,29 @@ describe("Questions that the player types an answer to", () => {
     ]);
   });
 
+  it("remembers what is only shown", () => {
+    const all = [
+      "answer name, Ash until then",
+      "# Start (start)",
+      '"Your name?"',
+      "* types anything else, kept as name -> continue",
+      "* Go -> Hall",
+      "# Hall",
+      '"Hello, *{name}*."',
+      "-> ending",
+    ];
+    expect(harlowe(':: Startup [startup]\n(set: $name to "Ash")\n\n:: Start\nYour name?\n(input-box: bind $name)[[Go->Hall]]\n\n:: Hall\nHello, //$name//.')).toEqual(all);
+    expect(sugarcube(':: StoryInit\n<<set $name to "Ash">>\n\n:: Start\nYour name?\n<<textbox "$name" "Ash">>\n[[Go->Hall]]\n\n:: Hall\nHello, //$name//.')).toEqual(all);
+    // Something else says what it is as well, so it is not that simple.
+    expect(
+      harlowe(':: Start\n(input-box: bind $n)[[Go->Hall]]\n\n:: Hall\n(set: $n to "Bo")Hi $n.').filter((line) => line.startsWith("left")),
+    ).toHaveLength(3);
+  });
+
   it("leaves out what has no answers, is picked, or is only sometimes asked", () => {
     const left = (passages: string) => harlowe(passages).filter((line) => /^left|types/.test(line));
     const after = "[[Go->Hall]]\n\n:: Hall\n";
-    expect(left(`:: Start\n(input-box: bind $name)${after}Hi.`)).toEqual(["left: input, (input-box: bind $name)"]);
+    expect(left(`:: Start\n(input-box: bind $n)${after}(if: $n is > 3)[Hi.]`)).toEqual(["left: input, (input-box: bind $n)"]);
     expect(left(`:: Start\n(dropdown: bind $w, "a", "b")${after}(if: $w is "a")[A]`)).toEqual([
       'left: input, (dropdown: bind $w, "a", "b")',
     ]);

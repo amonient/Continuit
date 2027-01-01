@@ -330,9 +330,20 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
           matter.
         </p>
       )}
+      {typed && (
+        <Titled title="Remember what they type as">
+          <EntityPicker
+            kind="answers"
+            label="Remember what they type as"
+            value={block.keep}
+            none={{ name: "Do not remember it", onPick: () => onChange({ ...block, keep: undefined }) }}
+            onChange={(keep, merge) => onChange(asOpen({ ...block, keep }), merge)}
+          />
+        </Titled>
+      )}
       <ol className="space-y-3" aria-label="Options">
         {options.map((option, index) => {
-          const name = option.anyOther ? anyOtherAnswer : `${typed ? "Answer" : "Option"} ${index + 1}`;
+          const name = option.anyOther ? (options.length > 1 ? anyOtherAnswer : "Any answer") : `${typed ? "Answer" : "Option"} ${index + 1}`;
           const change: Change<typeof option> = (next, merge) =>
             onChange({ ...block, options: options.with(index, next) }, merge);
           return (
@@ -380,12 +391,12 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
       <AddButton onClick={() => onChange({ ...block, options: [...options, newOption()] })}>
         {typed ? "Add answer" : "Add option"}
       </AddButton>
-      {typed && !options.some((o) => o.anyOther) && options.length > 0 && (
+      {typed && !options.some((o) => o.anyOther) && (
         <div>
           <AddButton onClick={() => onChange({ ...block, options: [...options, { ...newOption(), anyOther: true }] })}>
-            Say what any other answer does
+            {options.length > 0 ? "Say what any other answer does" : "Take any answer"}
           </AddButton>
-          <p className="text-muted">Until then, the player is asked again.</p>
+          {options.length > 0 && <p className="text-muted">Until then, the player is asked again.</p>}
         </div>
       )}
       <TimeLimit block={block} onChange={onChange} />
@@ -396,9 +407,17 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
 /** Options become answers, or the other way around. An empty last one is for all other answers. */
 function withTyping(block: ChoiceBlock, typed: boolean): ChoiceBlock {
   const { options } = block;
-  if (!typed) return { ...block, typed: undefined, options: options.map(({ anyOther: _, ...option }) => option) };
+  if (!typed) return { ...block, typed: undefined, keep: undefined, options: options.map(({ anyOther: _, ...option }) => option) };
   const isSpare = (index: number) => index > 0 && index === options.length - 1 && !options[index]!.text.trim();
   return { ...block, typed, options: options.map((o, index) => (isSpare(index) ? { ...o, text: "", anyOther: true } : o)) };
+}
+
+/** A question that only has answers without words, such as a new one for a name, takes any answer. */
+function asOpen(block: ChoiceBlock): ChoiceBlock {
+  const { options } = block;
+  if (options.some((o) => !o.anyOther && (o.text.trim() || o.when || o.effects?.length))) return block;
+  const any: ChoiceBlock["options"][number] = options.find((o) => o.anyOther) ?? options.at(-1) ?? newOption();
+  return withOptions(block, [{ ...any, text: "", anyOther: true, to: any.to ?? "continue" }]);
 }
 
 /** What time picks has to be chosen again when that option is removed. */

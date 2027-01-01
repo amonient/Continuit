@@ -8,6 +8,8 @@
 - Questions the player types an answer to, such as a password or a riddle. Say which answers are right,
   and what any other does. They work on web pages and in Unity and Godot, and text boxes in Twine
   stories become such questions when the story compares them with a few words
+- Remember what the player types, such as the name of their ship, and show it in any line. Text boxes in
+  Twine stories that are only shown come along as well
 
 Projects are saved in a newer format, which 1.5.0 cannot open. Games need the new player for Unity or
 Godot for both. The older one does not open a story with typed answers, and gives players all the time

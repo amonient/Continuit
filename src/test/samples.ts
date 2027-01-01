@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Project, World } from "../story/model";
 
-const kinds = ["chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags", "rules", "wordings", "tags"];
+const kinds = ["chapters", "quests", "npcs", "items", "factions", "stats", "areas", "flags", "rules", "wordings", "answers", "tags"];
 
 /** Reads a project folder, as the desktop app does. */
 export function readProject(folder: string): Project {

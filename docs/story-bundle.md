@@ -17,7 +17,8 @@ UTF-8, with or without a byte-order mark.
   "language": "en",
   "world": {
     "chapters": [], "quests": [], "npcs": [], "items": [],
-    "factions": [], "stats": [], "areas": [], "flags": [], "wordings": []
+    "factions": [], "stats": [], "areas": [], "flags": [], "wordings": [],
+    "answers": []
   },
   "scenes": [
     { "id": "scn_arrival", "name": "Festival eve", "blocks": [], "next": "leave" }
@@ -64,6 +65,8 @@ A field is left out when it has its usual value.
 | `emotion`, `prompt` | empty |
 | `timeLimit` | the player has all the time they want |
 | `typed`, `anyOther` | no |
+| `keep` | what is typed is not remembered |
+| `start` of a remembered answer | empty |
 
 ## Playing it
 
@@ -108,6 +111,8 @@ as well:
 - **Typed answers.** Where a choice is [`typed`](story-format.md#typed-answers), do not show the options.
   Let the player type, and pick the option that accepts it. In a translated story, the answers are those
   from `translations`. Without an option for it, ask again.
+  With `keep`, remember what was typed, without the spaces around it, before the option's effects. Save
+  it with the game.
 - **Time limits.** When the `seconds` of a [`timeLimit`](story-format.md#blocks) are over, pick its
   `option`, as if the player had. If that is ruled out or does not exist, there is no limit. Let time
   stand still while the game is paused. Not everyone can choose that fast, so let players turn limits
@@ -128,7 +133,7 @@ wrong. Refuse a higher version than you know. Ignore fields you do not know, but
 refuse a block, condition or effect that you do not know: leaving it out would
 change the story without a word.
 
-Version 5 added `typed` choices. A story without them is still written as version 4 or lower. Version 4 added `wordings`. A story without them is still written as version 3 or lower, and has
+Version 5 added `typed` choices and `answers`. A story without either is still written as version 4 or lower. Version 4 added `wordings`. A story without them is still written as version 3 or lower, and has
 no list of them. Version 3 added the `chance` and `visit` blocks, and `"return"`. A story without any of these is
 written as version 2, so that older players can go on with it. Version 2 added values and styles in text, and `playerName`. `language`
 and `translations` came later, and a player that does not know them plays the story as it was

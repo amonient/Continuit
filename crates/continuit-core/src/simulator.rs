@@ -126,8 +126,17 @@ pub struct Played {
 
 /// The values that a text shows, by what it has in braces. For a wording it is
 /// which of its cases holds, and its own values are there too. The player's name
-/// is not among them, because the story does not know it.
-pub type Values = BTreeMap<String, i32>;
+/// is not among them, because the story does not know it, and neither is an
+/// answer that the player has yet to give.
+pub type Values = BTreeMap<String, Value>;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum Value {
+    Number(i32),
+    /// What the player typed.
+    Text(String),
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
@@ -441,6 +450,7 @@ impl Log<'_> {
                     id: block,
                     options,
                     prompt,
+                    keep,
                     ..
                 } = &self.project.scenes[id].blocks[block]
                 else {
@@ -462,6 +472,9 @@ impl Log<'_> {
                         state,
                     ),
                 });
+                if let (Some(id), Some(typed)) = (keep, typed) {
+                    self.variety.answers.insert(id.clone(), typed.clone());
+                }
                 self.perform(Action::Pick(index), state);
             }
             Move::Chance { outcome } => {
@@ -631,20 +644,26 @@ impl Story {
             if let Some(index) = wordings.iter().position(|w| w.id == id) {
                 let case =
                     (variety.case_of(project, index)).unwrap_or_else(|| self.case_of(index, state));
-                values.insert(id.to_string(), case as i32);
+                values.insert(id.to_string(), Value::Number(case as i32));
                 all.extend(text::shown(wordings[index].says(case)));
             }
         }
         for shown in all {
             let (name, subject) = match shown {
                 Shown::Player | Shown::Wording(_) | Shown::Unknown(_) => continue,
+                Shown::Answer(id) => {
+                    if let Some(typed) = variety.answers.get(&id) {
+                        values.insert(id.to_string(), Value::Text(typed.clone()));
+                    }
+                    continue;
+                }
                 Shown::Day => ("day".into(), Subject::Day),
                 Shown::Item(id) => (id.to_string(), Subject::Item(id)),
                 Shown::Stat(id) => (id.to_string(), Subject::Stat(id)),
                 Shown::Faction(id) => (id.to_string(), Subject::Faction(id)),
             };
             if let Some(var) = self.variable(&subject) {
-                values.insert(name, state.value(var));
+                values.insert(name, Value::Number(state.value(var)));
             }
         }
         values

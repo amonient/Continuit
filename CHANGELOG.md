@@ -1,6 +1,6 @@
 # What changed
 
-## Not released yet
+## 1.4.0
 
 - Notes from readers: whoever plays your web page can write a note on any line, and send you
   them all as a file. Load it to see each note beside its scene, and play to where it was written

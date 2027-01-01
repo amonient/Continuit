@@ -1,0 +1,424 @@
+import { describe, expect, it } from "vitest";
+import { outline } from "../test/outline";
+import { importTwine } from "./convert";
+import { readTwine } from "./file";
+
+function imported(format: string, passages: string) {
+  const data = `:: StoryData\n{"format":"${format}","start":"Start"}\n\n`;
+  return importTwine(readTwine(data + passages)[0]!, "Test");
+}
+
+/** The scenes and what they need, with what did not carry over at the end. */
+function read(format: string, passages: string): string[] {
+  const { project, left } = imported(format, passages);
+  return [
+    ...outline(project).split("\n"),
+    ...left.map(({ why, code }) => `left: ${why}, ${code}`),
+  ];
+}
+
+const harlowe = (passages: string) => read("Harlowe", passages);
+const sugarcube = (passages: string) => read("SugarCube", passages);
+const chapbook = (passages: string) => read("Chapbook", passages);
+const snowman = (passages: string) => read("Snowman", passages);
+
+describe("Text and links", () => {
+  it("makes a line of each paragraph, and options of the links", () => {
+    expect(harlowe(":: Start\nA mill.\nIt is //old//.\n\nIt has a [[door->Hall]].\n\n[[Knock->Hall]] or [[wait<-Start]]\n[[Start]]\n\n:: Hall\n(empty)")).toEqual([
+      "# Start (start)",
+      '"A mill. / It is *old*."',
+      '"It has a door."',
+      "* door -> Hall",
+      "* Knock -> Hall",
+      "* Start -> unset",
+      "* Start -> Start",
+      "# Hall",
+      '"(empty)"',
+      "-> ending",
+      "left: missing, [[wait<-Start]]",
+    ]);
+  });
+
+  it("follows links as each format does when a name begins with a space", () => {
+    const story = readTwine(
+      `<tw-storydata name="x" startnode="1" format="FORMAT"><tw-passagedata pid="1" name="Start">[[Go-&gt; Hall]]</tw-passagedata>
+      <tw-passagedata pid="2" name="Hall">One</tw-passagedata><tw-passagedata pid="3" name=" Hall">Two</tw-passagedata></tw-storydata>`,
+    )[0]!;
+    const link = (format: string) => outline(importTwine({ ...story, format }, "Test").project).split("\n")[1];
+    expect(link("Harlowe")).toBe("* Go ->  Hall");
+    expect(link("Chapbook")).toBe("* Go ->  Hall");
+    expect(link("SugarCube")).toBe("* Go -> Hall");
+  });
+
+  it("keeps signs that mean something here as they were", () => {
+    const { project } = imported("Harlowe", ":: Start\nIt costs 5 * 2 {coins}. ''Now**''");
+    const [block] = Object.values(project.scenes)[0]!.blocks;
+    expect(block).toMatchObject({ text: "It costs 5 \\* 2 coins. **Now\\*\\***" });
+  });
+
+  it("reads bold and italic in every format", () => {
+    const line = '"**b** *i* ***x***"';
+    expect(harlowe(":: Start\n''b'' //i// ***x***")).toContain(line);
+    expect(harlowe(":: Start\n**b** *i* <b><i>x</i></b>")).toContain(line);
+    expect(sugarcube(":: Start\n''b'' //i// ''//x//''")).toContain(line);
+    expect(chapbook(":: Start\n__b__ _i_ **_x_**")).toContain(line);
+    expect(snowman(":: Start\n**b** *i* <strong><em>x</em></strong>")).toContain(line);
+  });
+
+  it("leaves out comments and how things look", () => {
+    expect(harlowe(':: Start\n<!-- no -->(font: "Arial")[One] (text-colour: red)[two].')).toContain('"One two."');
+    expect(sugarcube(":: Start\n/* no */One /% no %/<span class=\"x\">two</span> @@color:red;three@@")).toContain('"One two three"');
+    expect(chapbook(":: Start\n[note to self]\nNo\n\n[align center]\nOne")).toContain('"One"');
+  });
+
+  it("keeps unclosed and unknown signs as text", () => {
+    for (const text of ["He said (or: not", "A [ b", "1 < 2 and 3 > 2", "a // b", "''", "$5 and _"]) {
+      expect(harlowe(`:: Start\n${text}`)).toContain(`"${text}"`);
+    }
+    expect(sugarcube(":: Start\nA << b, $$5 and https://x.y/z")).toContain('"A << b, $5 and https://x.y/z"');
+  });
+});
+
+describe("Values", () => {
+  it("makes flags and stats, which begin at what the first passage sets", () => {
+    expect(
+      harlowe(":: Start\n(set: $gold to 10, $key to true)You have $gold.\n[[Buy]]\n\n:: Buy\n(set: $gold to it - 4)(if: $gold >= 5 and not $key)[Fine.]"),
+    ).toEqual([
+      "flag key, on",
+      "stat gold -4 to 10, from 10",
+      "# Start (start)",
+      '"You have {gold}."',
+      "* Buy -> Buy",
+      "# Buy",
+      "! gold - 4",
+      '"Fine." if (gold >= 5 and not key)',
+      "-> ending",
+    ]);
+  });
+
+  it("sets them again when the first passage comes back", () => {
+    expect(harlowe(":: Start\n(set: $gold to 3)\n[[Again->Start]]")).toEqual([
+      "stat gold 0 to 10, from 0",
+      "# Start (start)",
+      "! gold - 10, gold + 3",
+      "* Again -> Start",
+    ]);
+  });
+
+  it("starts with what StoryInit sets", () => {
+    const lines = sugarcube(
+      ":: StoryInit\n<<set $hp = 7; $name to 'Ann'; $bag to ['rope']>><<set $p to {brave: true}>>\n\n:: Start\n$name: $hp. <<if $p.brave>>Brave.<</if>><<if $bag.includes('rope')>>Rope.<</if>>",
+    );
+    expect(lines.slice(0, 3)).toEqual(["flag p.brave, on", "item rope, has it", "stat hp 0 to 10, from 7"]);
+    expect(lines).toContain('"Ann: {hp}."');
+    expect(lines.filter((line) => line.startsWith("left"))).toEqual([]);
+  });
+
+  it("keeps a word or a list as a flag for each", () => {
+    expect(
+      harlowe(
+        ':: Start\n(set: $job to "spy")(set: $seen to it + (a: "cat"))(if: $job is "spy" or "thief")[Sly.](if: $seen contains "cat")[Meow.](if: $job is not "spy")[No.]\n[[Start]]',
+      ).slice(0, 8),
+    ).toEqual([
+      "flag job: spy",
+      "flag job: thief",
+      "flag seen: cat",
+      "# Start (start)",
+      "! job: thief = false, job: spy = true, seen: cat = true",
+      '"Sly." if (job: spy or job: thief)',
+      '"Meow." if seen: cat',
+      '"No." if not job: spy',
+    ]);
+  });
+
+  it("keeps numbers between limits of their own", () => {
+    expect(
+      sugarcube(":: Start\n[[A|Start][$hp to Math.max(0, $hp - 3)]]\n[[B|B]]\n\n:: B\n<<set $hp to Math.min(20, $hp + 5)>><<if $hp > 30>>Odd.<</if>>"),
+    ).toEqual([
+      "stat hp 0 to 30, from 0",
+      "# Start (start)",
+      "* A -> Start (hp - 3)",
+      "* B -> B",
+      "# B",
+      "! hp + 5",
+      "! hp - 30, hp + 20 if hp > 20",
+      '"Odd." if hp > 30',
+      "-> ending",
+    ]);
+  });
+
+  it("turns a flag around", () => {
+    const lines = sugarcube(":: Start\n<<set $on to !$on>><<if $on>>On.<</if>>\n[[Start]]");
+    expect(lines.slice(3, 7)).toEqual([
+      "! on: next = false",
+      "! on: next = true if not on",
+      "! on = false",
+      "! on = true if on: next",
+    ]);
+  });
+
+  it("lists what it cannot do, and leaves the rest of the change alone", () => {
+    const lines = sugarcube(
+      ":: Start\n<<set $a to 1, $b to random(1, 6), $c to $a + $d>>You have $b, and <<= $a * 2>>.<<if $a gt $d>>More.<</if>>\n[[Start]]",
+    );
+    expect(lines).toContain("! a - 10, a + 1");
+    expect(lines).toContain('"You have $b, and $a \\* 2."');
+    expect(lines).toContain('"More." if $a gt $d');
+    expect(lines.filter((line) => line.startsWith("left"))).toEqual([
+      "left: random, $b to random(1, 6)",
+      "left: change, $c to $a + $d",
+      "left: value, $b",
+      "left: value, $a * 2",
+      "left: condition, $a gt $d",
+    ]);
+  });
+});
+
+describe("Conditions", () => {
+  it("writes a sentence once for each way it can go", () => {
+    expect(harlowe(":: Start\nThe door is (if: $open)[open](else:)[shut].")).toEqual([
+      "flag open",
+      "# Start (start)",
+      '"The door is open." if open',
+      '"The door is shut." if not open',
+      "-> ending",
+    ]);
+  });
+
+  it("keeps whole sentences apart", () => {
+    expect(sugarcube(":: Start\nHi. <<if $a>>One.<<elseif $b>>Two.<<else>>Three.<</if>> Bye.")).toEqual([
+      "flag a",
+      "flag b",
+      "# Start (start)",
+      '"Hi."',
+      '"One." if a',
+      '"Two." if (not a and b)',
+      '"Three." if (not a and not b)',
+      '"Bye."',
+      "-> ending",
+    ]);
+  });
+
+  it("remembers an answer that changes on the way", () => {
+    expect(harlowe(":: Start\n(if: $key)[You use it. (set: $key to false) It breaks.](else:)[Locked.]")).toEqual([
+      "flag key",
+      "flag Start: $key",
+      "# Start (start)",
+      "! Start: $key = false",
+      "! Start: $key = true if key",
+      '"You use it." if Start: $key',
+      "! key = false if Start: $key",
+      '"It breaks." if Start: $key',
+      '"Locked." if not Start: $key',
+      "-> ending",
+    ]);
+  });
+
+  it("knows whether the player was somewhere before", () => {
+    const text = (test: string) => harlowe(`:: Start\n(if: ${test})[Yes.]\n[[Hall]]\n\n:: Hall\n[[Start]]`)[1];
+    expect(text("visits is 1")).toBe('"Yes." if not played Start');
+    expect(text("visits > 1")).toBe('"Yes." if played Start');
+    expect(text('(history:) contains "Hall"')).toBe('"Yes." if played Hall');
+    expect(sugarcube(':: Start\n<<if visited("Hall")>>Yes.<</if>>\n[[Hall]]\n\n:: Hall\nHi')[1]).toBe('"Yes." if played Hall');
+    expect(harlowe(":: Start\n(if: visits is 3)[Yes.]")).toContain("left: condition, visits is 3");
+  });
+
+  it("leaves a flag in place of a condition it cannot read", () => {
+    expect(harlowe(":: Start\n(if: (random: 1,2) is 1)[Heads.](else:)[Tails.]")).toEqual([
+      "flag (random: 1,2) is 1",
+      "# Start (start)",
+      '"Heads." if (random: 1,2) is 1',
+      '"Tails." if not (random: 1,2) is 1',
+      "-> ending",
+      "left: condition, (random: 1,2) is 1",
+    ]);
+  });
+
+  it("reads the comparisons of each format", () => {
+    const words = ["is", "eq", "==", "===", "gte", ">=", "neq", "isnot", "lt"];
+    const signs = ["==", "==", "==", "==", ">=", ">=", "!=", "!=", "<"];
+    words.forEach((word, index) => {
+      expect(sugarcube(`:: Start\n<<if $n ${word} 3>>Yes.<</if>>`)[2]).toBe(`"Yes." if n ${signs[index]} 3`);
+    });
+    expect(harlowe(":: Start\n(if: $n is > 2 and < 5)[Yes.]")[2]).toBe('"Yes." if (n > 2 and n < 5)');
+    expect(chapbook(":: Start\n[if n > 2 || !(n !== 1)]\nYes.")[2]).toBe('"Yes." if (n > 2 or n == 1)');
+  });
+});
+
+describe("Moving on", () => {
+  it("goes on by itself, after a look at the conditions", () => {
+    expect(harlowe(':: Start\n(if: $hp < 1)[(go-to: "End")](else-if: $hp < 5)[(go-to: "Start")](else:)[(goto: "Mid")]\n\n:: Mid\nHi (goto: "End")\n\n:: End\nBye')).toEqual([
+      "stat hp 0 to 10, from 0",
+      "# Start (start)",
+      "? -> End if hp < 1",
+      "? -> Start if hp < 5",
+      "? -> Mid",
+      "# Mid",
+      '"Hi"',
+      "-> End",
+      "# End",
+      '"Bye"',
+      "-> ending",
+    ]);
+  });
+
+  it("changes values with a click", () => {
+    const wanted = ["* Take it -> Hall (gold + 1)"];
+    expect(harlowe(':: Start\n(link: "Take it")[(set: $gold to it + 1)(go-to: "Hall")]\n\n:: Hall\nHi')).toEqual(expect.arrayContaining(wanted));
+    expect(harlowe(':: Start\n(link-reveal-goto: "Take it", "Hall")[(set: $gold to it + 1)]\n\n:: Hall\nHi')).toEqual(expect.arrayContaining(wanted));
+    expect(sugarcube(':: Start\n<<link "Take it" "Hall">><<set $gold += 1>><</link>>\n\n:: Hall\nHi')).toEqual(expect.arrayContaining(wanted));
+    expect(sugarcube(":: Start\n<<button [[Take it|Hall]]>><<set $gold++>><</button>>\n\n:: Hall\nHi")).toEqual(expect.arrayContaining(wanted));
+    expect(sugarcube(":: Start\n[[Take it|Hall][$gold += 1]]\n\n:: Hall\nHi")).toEqual(expect.arrayContaining(wanted));
+  });
+
+  it("puts a scene in between when a click has to look at something", () => {
+    expect(harlowe(':: Start\n(link: "Jump")[(if: $brave)[(goto: "Over")](else:)[(goto: "Start")]]\n\n:: Over\nHi')).toEqual([
+      "flag brave",
+      "# Start (start)",
+      "* Jump -> Start: Jump",
+      "# Start: Jump",
+      "? -> Over if brave",
+      "? -> Start",
+      "# Over",
+      '"Hi"',
+      "-> ending",
+    ]);
+  });
+
+  it("shows more after a click, with the other links still there", () => {
+    expect(harlowe(':: Start\n(link: "Look")[A cat. [[Pet it->Hall]]]\n[[Leave->Hall]]\n\n:: Hall\nHi')).toEqual([
+      "# Start (start)",
+      "* Look -> continue",
+      "* Leave -> Hall",
+      '"A cat. Pet it"',
+      "* Leave -> Hall",
+      "* Pet it -> Hall",
+      "# Hall",
+      '"Hi"',
+      "-> ending",
+    ]);
+  });
+
+  it("lets several of those be clicked in any order", () => {
+    expect(sugarcube(':: Start\n<<linkreplace "One">>First.<</linkreplace>> <<linkreplace "Two">>Second. [[Up|Hall]]<</linkreplace>>\n[[Leave|Hall]]\n\n:: Hall\nHi')).toEqual([
+      "flag Start: One",
+      "flag Start: Two",
+      "# Start (start)",
+      "! Start: One = false, Start: Two = false",
+      "-> Start: links",
+      "# Start: links",
+      "* One -> Start: One (Start: One = true) if not Start: One",
+      "* Two -> Start: Two (Start: Two = true) if not Start: Two",
+      "* Leave -> Hall",
+      "* Up -> Hall if Start: Two",
+      "# Start: One",
+      '"First."',
+      "-> Start: links",
+      "# Start: Two",
+      '"Second. Up"',
+      "-> Start: links",
+      "# Hall",
+      '"Hi"',
+      "-> ending",
+    ]);
+  });
+
+  it("goes back when there is only one way that led there", () => {
+    const back = "\n\n:: Map\nA map.\n<<return>>";
+    expect(sugarcube(`:: Start\n[[Map]]${back}`)).toContain("* Return -> Start");
+    const two = sugarcube(`:: Start\n[[Map]] [[Hall]]\n\n:: Hall\n[[Map]]${back}`);
+    expect(two).toContain("* Return -> unset");
+    expect(two).toContain("left: target, <<return>>");
+  });
+
+  it("puts in passages that show inside others", () => {
+    expect(chapbook(":: Start\nHi.\n\n{embed passage: 'Sky'}\n\n:: Sky\nBlue.")).toEqual([
+      "# Start (start)",
+      '"Hi."',
+      '"Blue."',
+      "-> ending",
+    ]);
+    // One that shows itself would never end.
+    expect(harlowe(':: Start\nHi. (display: "Start")')).toContain("left: code, Start");
+  });
+
+  it("does not end a story that could go on in a way it cannot read", () => {
+    expect(sugarcube(':: Start\nHi. <<myLink "Hall">>')).toEqual([
+      "# Start (start)",
+      '"Hi."',
+      "-> unset",
+      'left: code, <<myLink "Hall">>',
+    ]);
+  });
+});
+
+describe("The four formats", () => {
+  it("reads Chapbook", () => {
+    expect(
+      chapbook(
+        ":: Start\nseeds: 3\nopen: false\nconfig.style.page.font: 'Arial'\n--\nYou have {seeds}.\n\n[unless open]\nShut.\n\n[else]\nOpen.\n\n[cont]\n> [[Plant->Bed]]\n\n:: Bed\nseeds: seeds - 1\nopen (seeds === 0): true\n--\n{link to: 'Bed', label: 'More'}",
+      ),
+    ).toEqual([
+      "flag open",
+      "stat seeds -1 to 10, from 3",
+      "# Start (start)",
+      '"You have {seeds}."',
+      '"Shut." if not open',
+      '"Open." if open',
+      "* Plant -> Bed",
+      "# Bed",
+      "! seeds - 1",
+      "! open = true if seeds == 0",
+      "* More -> Bed",
+    ]);
+  });
+
+  it("reads the plain parts of Snowman", () => {
+    expect(snowman(":: Start\n<% s.gold = 5; %>You have <%= s.gold %>.\n<% if (x) { go() } %>\n[[On|Start]]")).toEqual([
+      "stat gold 0 to 10, from 0",
+      "# Start (start)",
+      "! gold - 10, gold + 5",
+      '"You have {gold}."',
+      "* On -> Start",
+      "left: code, <% if (x) { go() } %>",
+    ]);
+  });
+
+  it("tells them apart when the file does not say", () => {
+    expect(read("", ":: Start\n<<if $a>>Yes.<</if>>")).toContain('"Yes." if a');
+    expect(read("", ":: Start\n(if: $a)[Yes.]")).toContain('"Yes." if a');
+    expect(read("", ":: Start\n[if a]\nYes.")).toContain('"Yes." if a');
+  });
+});
+
+describe("The project", () => {
+  it("keeps the map, with room for every scene", () => {
+    const place = (x: number, y: number) => `{"position":"${x},${y}"}`;
+    const { project } = imported("Harlowe", `:: Start ${place(200, 100)}\n[[A]] [[B]]\n\n:: A ${place(100, 250)}\nA\n\n:: B ${place(250, 250)}\nB`);
+    const at = (name: string) => {
+      const id = Object.keys(project.scenes).find((id) => project.scenes[id]!.name === name)!;
+      return project.layout.scenes[id]!;
+    };
+    expect(at("A").x).toBeLessThan(at("Start").x);
+    expect(at("B").x - at("A").x).toBeGreaterThan(240);
+    expect(at("A").y).toBeGreaterThan(at("Start").y);
+  });
+
+  it("puts what is left to do in the notes", () => {
+    const { project, left, counted } = imported(
+      "SugarCube",
+      ":: Start [dark]\n<<audio 'wind' play>>Hi.<<set $n += 1>>\n\n:: PassageHeader\nHP: $hp",
+    );
+    expect(Object.values(project.scenes)[0]!.notes).toBe(
+      [
+        "Tags in Twine: dark",
+        "",
+        "To do by hand, from Twine:",
+        "- Shown around every passage: PassageHeader: HP: $hp",
+        "- Picture, sound or video: <<audio 'wind' play>>",
+      ].join("\n"),
+    );
+    expect(left.map((one) => one.scene === undefined)).toEqual([true, false]);
+    expect(counted).toEqual(["n"]);
+  });
+});

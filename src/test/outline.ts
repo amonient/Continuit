@@ -1,0 +1,61 @@
+import type { Condition, Effect, Project } from "../story/model";
+
+/** A whole project in a few plain lines, for comparing in a test. */
+export function outline(project: Project): string {
+  const { world, scenes, settings } = project;
+  const all = [...world.flags, ...world.stats, ...world.items];
+  const name = (id: string) => all.find((one) => one.id === id)?.name ?? scenes[id]?.name ?? id;
+  const to = (way: unknown) =>
+    typeof way === "object" && way !== null ? `-> ${name((way as { scene: string }).scene)}` : `-> ${String(way)}`;
+  const effect = (one: Effect) => {
+    if (one.type === "setFlag") return `${name(one.flag)} = ${one.value}`;
+    if (one.type === "adjustStat") return `${name(one.stat)} ${one.by < 0 ? "-" : "+"} ${Math.abs(one.by)}`;
+    if (one.type === "giveItem" || one.type === "takeItem") return `${one.type} ${name(one.item)}`;
+    return one.type;
+  };
+  const test = (of: Condition): string => {
+    switch (of.type) {
+      case "all":
+        return `(${of.of.map(test).join(" and ")})`;
+      case "any":
+        return `(${of.of.map(test).join(" or ")})`;
+      case "flag":
+        return `${of.is ? "" : "not "}${name(of.flag)}`;
+      case "stat":
+        return `${name(of.stat)} ${of.compare} ${of.value}`;
+      case "item":
+        return `${name(of.item)} ${of.compare} ${of.value}`;
+      case "scenePlayed":
+        return `${of.is ? "" : "not "}played ${name(of.scene)}`;
+      default:
+        return of.type;
+    }
+  };
+  const when = (of: Condition | undefined) => (of ? ` if ${test(of)}` : "");
+  const words = (text: string) => text.replace(/\{(\w+)\}/g, (_, id: string) => `{${name(id)}}`).replaceAll("\n", " / ");
+
+  const lines = [
+    ...world.flags.map((flag) => `flag ${flag.name}${flag.start ? ", on" : ""}`),
+    ...world.items.map((item) => `item ${item.name}${item.start ? ", has it" : ""}`),
+    ...world.stats.map((stat) => `stat ${stat.name} ${stat.min} to ${stat.max}, from ${stat.start}`),
+  ];
+  for (const [id, scene] of Object.entries(scenes)) {
+    lines.push(`# ${scene.name}${id === settings.start ? " (start)" : ""}`);
+    for (const block of scene.blocks) {
+      if (block.type === "dialogue") lines.push(`"${words(block.text)}"${when(block.when)}`);
+      if (block.type === "trigger") lines.push(`! ${block.effects.map(effect).join(", ")}${when(block.when)}`);
+      if (block.type === "choice") {
+        for (const option of block.options) {
+          const effects = option.effects ? ` (${option.effects.map(effect).join(", ")})` : "";
+          lines.push(`* ${words(option.text)} ${to(option.to)}${effects}${when(option.when)}`);
+        }
+      }
+      if (block.type === "check") {
+        for (const branch of block.branches) lines.push(`? ${to(branch.to)}${when(branch.when)}`);
+        lines.push(`? ${to(block.otherwise)}`);
+      }
+    }
+    if (scene.next) lines.push(to(scene.next));
+  }
+  return lines.join("\n");
+}

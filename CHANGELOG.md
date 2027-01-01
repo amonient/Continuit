@@ -1,5 +1,9 @@
 # What changed
 
+## Not released yet
+
+- Import a story from Twine, with a list of what did not carry over
+
 ## 1.1.0
 
 - Export a story as a web page: one file that plays in a browser, with nothing to install

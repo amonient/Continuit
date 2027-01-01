@@ -1,4 +1,5 @@
 import * as platform from "../platform";
+import type { Project } from "../story/model";
 import { editor } from "./editor";
 
 /** How long a change waits, so that a burst of typing is one save. */
@@ -72,6 +73,17 @@ export async function create(parent: string, name: string) {
   const opened = await platform.createProject(parent, name);
   editor.open(opened.path, opened.project);
   remember(opened.path, opened.project.settings.name);
+}
+
+/** Makes a new project out of a story that was written elsewhere. */
+export async function createFrom(parent: string, project: Project) {
+  if (!(await save())) return;
+  const { path, project: made } = await platform.createProject(parent, project.settings.name);
+  const { format, name } = made.settings;
+  const filled = { ...project, settings: { ...project.settings, format, name } };
+  await platform.saveProject(path, filled, false);
+  editor.open(path, filled);
+  remember(path, name);
 }
 
 /** Goes back to the start screen, unless the last changes cannot be saved. */

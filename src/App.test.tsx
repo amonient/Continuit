@@ -37,6 +37,30 @@ describe("Projects", () => {
     expect(editor.state.path).toBe("C:\\Documents\\hub");
   });
 
+  it("imports a Twine story, and says what is left to do", async () => {
+    render(<App />);
+    const choose = (...parts: string[]) => {
+      const file = new File(parts, "mill.twee");
+      return userEvent.upload(screen.getByLabelText("Twine file"), file, { applyAccept: false });
+    };
+    await choose("Not a story");
+    expect((await screen.findByRole("alert")).textContent).toContain("There is no Twine story in mill.twee.");
+
+    await choose(":: StoryTitle\nThe Mill\n\n:: Start\nA mill. [[Go in->Hall]]\n\n:: Hall\nIt is dark.(random: 1,2)");
+    expect(await screen.findByDisplayValue("The Mill")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+
+    const report = within(await screen.findByRole("dialog", { name: "The Mill is imported" }));
+    expect(report.getByText(/It has 2 scenes. 1 thing did not carry over./)).toBeTruthy();
+    expect(desktop.saves.map(({ path }) => path)).toEqual(["C:\\Documents\\The Mill"]);
+    expect(Object.values(desktop.saves[0]!.project.scenes).map(({ name }) => name)).toEqual(["Start", "Hall"]);
+    await userEvent.click(report.getByRole("button", { name: "Hall" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(inspector().getByDisplayValue("Hall")).toBeTruthy();
+    expect(inspector().getByDisplayValue(/Chance: \(random: 1,2\)/)).toBeTruthy();
+  });
+
   it("says so when the story engine does not answer", async () => {
     mockIPC(() => {
       throw new Error("no engine");

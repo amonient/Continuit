@@ -69,7 +69,7 @@ export function WorldDrawer() {
   }
 
   return (
-    <nav aria-label="Project and world" className="flex min-h-0 flex-col border-r border-line bg-white">
+    <nav aria-label="Project and world" className="flex min-h-0 min-w-0 flex-col border-r border-line bg-white">
       <div className="p-2.5">
         <input
           type="search"

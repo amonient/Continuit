@@ -6,17 +6,20 @@ import { SaveDialogs } from "./components/SaveDialogs";
 import { StartScreen } from "./components/StartScreen";
 import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
+import { ImportReport } from "./components/TwineImport";
 import { WorldDrawer } from "./components/WorldDrawer";
 import { editor, useEditor } from "./editor/editor";
 import { save, startAutosave } from "./editor/session";
 import { useEngineStatus } from "./engine";
 import { showEditor, showSimulator, startSimulator, stopPlaying, useSimulator } from "./simulator/simulator";
+import type { Imported } from "./twine/convert";
 import { SimulatorPane } from "./simulator/SimulatorPane";
 import { StatePanel } from "./simulator/StatePanel";
 
 export function App() {
   const engine = useEngineStatus();
   const path = useEditor((s) => (s.project ? s.path : null));
+  const [imported, setImported] = useState<Imported | null>(null);
   useEffect(startAutosave, []);
   useEffect(startSimulator, []);
   useEffect(() => {
@@ -27,9 +30,10 @@ export function App() {
   return (
     <div className="grid h-full grid-rows-[60px_minmax(0,1fr)_34px]">
       <TopBar />
-      {path === null ? <StartScreen /> : <Workspace key={path} />}
+      {path === null ? <StartScreen onImport={setImported} /> : <Workspace key={path} />}
       <StatusBar engine={engine} />
       <SaveDialogs />
+      {imported && <ImportReport imported={imported} onClose={() => setImported(null)} />}
     </div>
   );
 }

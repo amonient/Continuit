@@ -5,6 +5,7 @@ write, it plays through every route on its own and tells you where a player
 would get stuck, or meet someone who should not be there.
 
 - [Your first story](#your-first-story): a tutorial of about ten minutes
+- [Import from Twine](#import-from-twine)
 - [Writing scenes](#writing-scenes)
 - [The map](#the-map)
 - [Quest lanes](#quest-lanes)
@@ -99,6 +100,45 @@ turns up. From here you could:
   side quests that can be done in any order
 - [send your story to someone](#share-as-a-web-page), who can play it in their browser
 - [play your story in Unity](#export-to-unity)
+
+## Import from Twine
+
+A story you began in Twine can go on in Continuit. In Twine, open it and choose **Build**, then
+**Publish to File**. On Continuit's first screen, press **Choose a file** next to **Import from
+Twine** and pick that file. You can also import Twee files, and an archive with several stories.
+It becomes a new project, and your Twine file stays as it is.
+
+Stories in Harlowe, SugarCube and Chapbook carry over best. Of Snowman stories, only the text,
+the links and simple values do.
+
+| In Twine | In Continuit |
+| --- | --- |
+| Passage | Scene, with a line for each paragraph. The narrator says all of them |
+| Link | Option of a choice at the end of the scene |
+| Link that shows more text | Option that goes on in the scene, or a scene of its own |
+| Variable that is true or false | Flag |
+| Variable with a number | Stat |
+| Variable with one of a few words | A flag for each word |
+| List, such as what the player carries | An item or flag for each thing in it |
+| Text or link inside an `if` | The same, under **When** |
+| Passage without a way on | Ending |
+
+After the import, Continuit lists what did not carry over, such as chance, pictures, scripts and
+questions the player types an answer to. The list is also in the notes of each scene, so you can
+do one after the other. In the story itself:
+
+- A condition that could not be read is a flag, with the code as its name. It is off until you
+  set it, or pick another condition instead.
+- A value that could not be shown leaves its code in the text.
+- A link that is not clear has nothing to lead to yet.
+
+Two things to look at yourself:
+
+- Numbers in Twine go on forever, and stats have a lowest and a highest value. Continuit picks
+  limits that every change in the story fits into once. Make them wider if a scene that adds to a
+  number can come back often.
+- In Twine a story just stops when no link is left to show. Here that is a player who is stuck, so
+  Continuit points it out. Add an option for it if it was meant to be an ending.
 
 ## Writing scenes
 

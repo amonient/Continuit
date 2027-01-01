@@ -1,8 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Failure } from "../editor/editor";
 import { create, forget, open, recentProjects } from "../editor/session";
 import { asFailure, chooseFolder, copySample, documentsFolder, showGuide } from "../platform";
-import { Button, Field, IconButton, PrimaryButton, TextInput, Titled } from "./fields";
+import type { Imported } from "../twine/convert";
+import type { TwineStory } from "../twine/file";
+import { Button, Field, IconButton, PrimaryButton, TextInput } from "./fields";
+import { FolderField } from "./FolderField";
+import { ImportDialog, storiesIn } from "./TwineImport";
 
 const samples = [
   ["linear", "The Last Train", "Choices that matter later"],
@@ -11,7 +15,7 @@ const samples = [
   ["days", "Five Days to Midwinter", "Quests that run out of time"],
 ] as const;
 
-export function StartScreen() {
+export function StartScreen({ onImport }: { onImport: (imported: Imported) => void }) {
   const [name, setName] = useState("");
   const [folder, setFolder] = useState("");
   const [recent, setRecent] = useState(recentProjects);
@@ -19,6 +23,8 @@ export function StartScreen() {
   const [busy, setBusy] = useState(false);
   /** The project being opened. Windows can take a while over new files. */
   const [opening, setOpening] = useState<string | null>(null);
+  const [found, setFound] = useState<TwineStory[] | null>(null);
+  const twineFile = useRef<HTMLInputElement>(null);
 
   async function openFolder(path: string) {
     setOpening(path);
@@ -62,22 +68,7 @@ export function StartScreen() {
           <Field label="Name">
             <TextInput value={name} placeholder="Name of your story" onChange={setName} />
           </Field>
-          <Titled title="Keep it in">
-            <div className="flex gap-2">
-              <TextInput label="Keep it in" value={folder} onChange={setFolder} />
-              <Button
-                onClick={() =>
-                  void attempt(async () => {
-                    const chosen = await chooseFolder("Where to keep the project", folder);
-                    if (chosen) setFolder(chosen);
-                  })
-                }
-              >
-                Browse
-              </Button>
-            </div>
-            <p className="mt-1 text-muted">A folder with the project's name is made here.</p>
-          </Titled>
+          <FolderField value={folder} onChange={setFolder} />
           <PrimaryButton type="submit" disabled={busy || !name.trim() || !folder.trim()}>
             Create project
           </PrimaryButton>
@@ -155,6 +146,42 @@ export function StartScreen() {
             ))}
           </ul>
         </section>
+
+        <section aria-label="Import from Twine" className="col-span-2 border-t border-line pt-5">
+          <div className="flex items-center gap-4">
+            <h2 className="flex-1 text-xl font-semibold">Import from Twine</h2>
+            <input
+              ref={twineFile}
+              type="file"
+              accept=".html,.htm,.twee,.tw,.twee3,.txt,.json"
+              multiple
+              hidden
+              aria-label="Twine file"
+              onChange={(event) => {
+                const files = [...(event.target.files ?? [])];
+                // The same file can be chosen again later.
+                event.target.value = "";
+                if (files.length > 0) void attempt(async () => setFound(await storiesIn(files)));
+              }}
+            />
+            <Button disabled={busy} onClick={() => twineFile.current?.click()}>
+              Choose a file
+            </Button>
+          </div>
+          <p className="mt-2 text-muted">
+            A story published or exported from Twine. It becomes a new project, and your Twine file stays as it is.
+          </p>
+        </section>
+
+        {found && (
+          <ImportDialog
+            stories={found}
+            folder={folder}
+            onFolder={setFolder}
+            onClose={() => setFound(null)}
+            onImport={onImport}
+          />
+        )}
 
         {failure && (
           <div role="alert" className="col-span-2 border-t border-line pt-4">

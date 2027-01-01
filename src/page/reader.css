@@ -221,3 +221,141 @@ img {
   margin: 0 auto 1.25rem;
   border-radius: 4px;
 }
+
+/* Notes for the author. Until there is one, they take no room. */
+.noting {
+  position: relative;
+}
+
+.pen {
+  position: absolute;
+  inset-inline-start: 100%;
+  /* Level with the last words of what it is about. */
+  bottom: 1.2rem;
+  width: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  line-height: 1.5;
+  opacity: 0;
+}
+
+#now .continue + .noting {
+  margin-top: 1rem;
+}
+
+#now .pen {
+  display: none;
+}
+
+.pen:hover,
+p:hover + .noting .pen {
+  background: none;
+  color: var(--accent);
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .pen {
+    opacity: 0.6;
+  }
+}
+
+.note {
+  display: block;
+  width: 100%;
+  margin-bottom: 1rem;
+  padding: 0.25rem 0.75rem;
+  border-style: dashed;
+  color: var(--muted);
+  font-size: 1rem;
+  text-align: start;
+  white-space: pre-line;
+}
+
+.noting.open {
+  margin-bottom: 1.25rem;
+}
+
+.hint {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--button);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.small {
+  min-height: 2.25rem;
+  margin-inline-end: 0.5rem;
+  padding: 0 0.75rem;
+  font-size: 1rem;
+}
+
+.leave {
+  display: block;
+  min-height: 2.25rem;
+  margin-top: 0.75rem;
+  margin-inline-start: -0.5rem;
+  padding: 0 0.5rem;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+dialog {
+  width: min(36rem, 100vw - 2rem);
+  max-height: 85vh;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+dialog .continue {
+  margin-inline-end: 0.5rem;
+}
+
+dialog h2 {
+  margin-bottom: 0.5rem;
+}
+
+ul {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+li p {
+  white-space: pre-line;
+}
+
+.seen {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+[hidden] {
+  display: none !important;
+}

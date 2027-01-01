@@ -498,5 +498,6 @@ pub fn without_words(mut project: Project) -> Project {
     project.settings.player_name = None;
     project.settings.page = PageLook::default();
     project.layout = Layout::default();
+    project.reader_notes.clear();
     project
 }

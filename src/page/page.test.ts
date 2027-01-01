@@ -6,6 +6,8 @@ import type { Block, Scene } from "../story/model";
 import festival from "../../unity/org.continuit.player/Samples~/StoryPlayer/The Lantern Festival.json?raw";
 import { load, type Play } from "./engine";
 import { contrast, coloursOf, readable, themes, type Look } from "./look";
+import { movesOf } from "../readers/path";
+import { readSent } from "../readers/load";
 import { read, type Bundle } from "./reader";
 
 let engine: string;
@@ -295,6 +297,128 @@ test("a gap in the story is not blamed on the reader", async () => {
   for (const name of ["Continue", "Swim", "Continue", "Continue"]) press(name);
   expect(id("now").textContent).toContain("a gap in the story");
   expect(id("back").hidden).toBe(false);
+});
+
+// ---- Notes for the author ----
+
+const noting = { notes: true } as Look;
+const slots = () => [...document.querySelectorAll<HTMLElement>(".noting")];
+const button = (name: string, root: ParentNode = document) =>
+  [...root.querySelectorAll("button")].find((b) => b.textContent === name)!;
+function note(text: string) {
+  const input = document.querySelector<HTMLTextAreaElement>("#writing")!;
+  input.value = text;
+  input.dispatchEvent(new Event("input"));
+}
+
+/** Presses "Save the file", and gives what would be in it. */
+async function sentFile() {
+  let file: Blob | undefined;
+  let name = "";
+  URL.createObjectURL = (blob) => ((file = blob as Blob), "blob:x");
+  URL.revokeObjectURL = () => {};
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    name = this.download;
+  });
+  button("Save the file").click();
+  const text = await new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.readAsText(file!);
+  });
+  return { name, ...readSent(text) };
+}
+
+test("has no room for notes unless the author wants them", async () => {
+  await open(lamp());
+  expect(slots()).toEqual([]);
+  expect(button("Leave a note")).toBeUndefined();
+});
+
+test("keeps what a reader writes, and puts it in a file for the author", async () => {
+  await open(lamp(), noting);
+  expect(id("notes").hidden).toBe(true);
+  button("Leave a note").click();
+  note("How dark?");
+  // Going on without pressing Done loses nothing.
+  press("Continue");
+  expect(id("notes").textContent).toBe("Your notes (1)");
+  expect(slots()).toHaveLength(2);
+  button("Leave a note").click();
+  note("Only one way?");
+  button("Done").click();
+  expect(document.querySelector(".open")).toBeNull();
+  expect(button("Leave a note")).toBeUndefined();
+  expect(button("Change your note")).toBeDefined();
+
+  // It is all there after opening the page again.
+  await open(lamp(), noting);
+  expect(slots().map((slot) => slot.textContent)).toEqual(["How dark?", "Only one way?"]);
+  document.querySelector<HTMLElement>("#now .note")!.click();
+  note("Only one way out?");
+  press("Swim");
+  press("Continue");
+  press("Continue");
+  expect(slots().map((slot) => slot.textContent)).toContain("Only one way out?");
+  button("Leave a note").click();
+  note("The end?");
+  button("Done").click();
+
+  id("notes").click();
+  const reader = document.querySelector<HTMLInputElement>("#reader")!;
+  reader.value = "Ann: ?";
+  reader.dispatchEvent(new Event("input"));
+  const { name, notes, start } = await sentFile();
+  expect(name).toBe("Notes on Night ferry from Ann.json");
+  expect(start).toBe("scn_jetty");
+  expect(notes).toEqual([
+    { id: expect.any(String), reader: "Ann: ?", scene: "scn_jetty", block: "blk_a", text: "How dark?", about: "<b>Dark</b> water." },
+    { id: expect.any(String), reader: "Ann: ?", scene: "scn_jetty", block: "blk_b", text: "Only one way out?", about: "What now?", path: [1] },
+    { id: expect.any(String), reader: "Ann: ?", scene: "scn_dawn", text: "The end?", path: [1, "opt_swim", 2] },
+  ]);
+
+  button("Remove", document.querySelector("dialog li")!).click();
+  button("Close", document.querySelector("dialog")!).click();
+  expect(id("notes").textContent).toBe("Your notes (2)");
+});
+
+test("an emptied note is gone", async () => {
+  await open(lamp(), noting);
+  button("Leave a note").click();
+  note("Hm");
+  note(" ");
+  button("Done").click();
+  expect(id("notes").hidden).toBe(true);
+  expect(slots()[0]!.textContent).toBe("✎");
+});
+
+test("each note knows the way to where it was written", async () => {
+  const story = JSON.parse(festival) as Bundle;
+  let checked = 0;
+  for (let round = 0; round < 4; round++) {
+    localStorage.clear();
+    const play = await open(story, noting);
+    for (let step = 0; step < 60; step++) {
+      const ways = buttons().filter((b) => b.matches(".option, .continue") && b.textContent !== "Send your notes");
+      if (ways.length === 0) break;
+      ways[(step * 7 + round) % ways.length]!.click();
+    }
+    // From the page as it is now, and as it is when everything is told at once.
+    if (round % 2) await open(story, noting);
+    for (const slot of slots()) {
+      (slot as HTMLElement & { write: () => void }).write();
+      note("x");
+    }
+    const kept = JSON.parse(Object.entries({ ...localStorage }).find(([key]) => key.endsWith(":notes"))![1] as string);
+    for (const { scene, block, path } of kept.notes) {
+      const moves = movesOf(path);
+      const played = play(moves);
+      expect(played.moves).toBe(moves.length);
+      expect(played.now).toMatchObject(block ? { scene, block } : { scene });
+      checked++;
+    }
+  }
+  expect(checked).toBeGreaterThan(40);
 });
 
 test("a story that cannot be read is refused", async () => {

@@ -17,6 +17,7 @@ use std::str::FromStr;
 
 const SETTINGS_FILE: &str = "continuit.json";
 const LAYOUT_FILE: &str = "layout.json";
+const NOTES_FILE: &str = "reader-notes.json";
 const SCENES_DIR: &str = "scenes";
 const TRANSLATIONS_DIR: &str = "translations";
 
@@ -132,6 +133,8 @@ impl Store {
         let translations =
             reader.folder::<Language, Translation>(TRANSLATIONS_DIR, "language's code")?;
 
+        let reader_notes = reader.optional(NOTES_FILE)?;
+
         let settings: Option<Settings> = settings;
         let Some(mut settings) = settings.filter(|_| reader.problems.is_empty()) else {
             return Err(StoreError::Invalid(reader.problems));
@@ -144,6 +147,7 @@ impl Store {
             scenes,
             layout,
             translations,
+            reader_notes,
         };
         reject_repeated_ids(&project)?;
         Ok((
@@ -356,6 +360,11 @@ fn render_project(project: &Project) -> Result<BTreeMap<String, String>, StoreEr
         add(file, text)?;
     }
 
+    if !project.reader_notes.is_empty() {
+        let text = render_checked(NOTES_FILE, &project.reader_notes);
+        add(NOTES_FILE.into(), text)?;
+    }
+
     // Positions of deleted scenes are dropped.
     let mut layout = project.layout.clone();
     layout
@@ -433,6 +442,9 @@ fn reject_repeated_ids(project: &Project) -> Result<(), StoreError> {
     world_ids!(chapters, quests, npcs, items, factions, stats, areas, flags);
     for stage in world.quests.iter().flat_map(|quest| &quest.stages) {
         check("world/quests.json", stage.id.as_str());
+    }
+    for note in &project.reader_notes {
+        check(NOTES_FILE, note.id.as_str());
     }
     for (id, scene) in &project.scenes {
         let file = format!("{SCENES_DIR}/{id}.json");

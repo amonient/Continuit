@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, u
 import { AlertsHere, AllAlerts } from "../alerts/AlertList";
 import { marksOf, useAlerts } from "../alerts/alerts";
 import { editor, useEditor, useProject, type Selection } from "../editor/editor";
+import { NotesHere, NotesSection, ReaderNotes } from "../readers/ReaderNotes";
 import { playFrom } from "../simulator/simulator";
 import { addScene, kindNames, newId, type WorldKind } from "../story/create";
 import type { Area, Flag, Item, Npc, Presence, Project, Quest, Scene, Score } from "../story/model";
@@ -46,6 +47,7 @@ export function Inspector() {
       {selection?.kind === "project" && <ProjectEditor />}
       {selection?.kind === "scenes" && <SceneEditor key={selection.id} id={selection.id} />}
       {selection?.kind === "alerts" && <AllAlerts />}
+      {selection?.kind === "readers" && <ReaderNotes />}
       {selection?.kind === "replace" && <ReplacePanel />}
       {selection?.kind === "translation" && (
         <TranslationEditor key={selection.language} language={selection.language} />
@@ -152,6 +154,7 @@ function ProjectEditor() {
       )}
       <LanguageList />
       <PageLookEditor />
+      <NotesSection />
     </div>
   );
 }
@@ -189,6 +192,7 @@ function SceneEditor({ id }: { id: string }) {
         {isStart && <p className="text-muted">A new game starts here.</p>}
       </div>
       <AlertsHere id={id} />
+      <NotesHere id={id} />
 
       <section
         aria-label="Script"

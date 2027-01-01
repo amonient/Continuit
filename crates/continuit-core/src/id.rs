@@ -116,6 +116,8 @@ ids! {
     StatId = "stt_";
     AreaId = "are_";
     FlagId = "flg_";
+    /// What a reader wrote about the story.
+    NoteId = "not_";
 }
 
 /// The name of a picture. Projects come from other people too, so it can never

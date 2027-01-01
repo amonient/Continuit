@@ -3,6 +3,7 @@ import { replayOf, showWay, startChecks, storyInEngine } from "../alerts/alerts"
 import type { Alert } from "../alerts/model";
 import { editor } from "../editor/editor";
 import * as platform from "../platform";
+import { movesOf, type PathStep } from "../readers/path";
 import type { Fact, Move, Played, Playthrough } from "./model";
 
 export interface SimulatorState {
@@ -65,6 +66,11 @@ export function playFrom(scene: string | null) {
 export function playAgain() {
   const { playthrough } = state;
   if (playthrough) start({ ...playthrough, moves: [] });
+}
+
+/** Goes to where a reader of the web page was. */
+export function playReader(path: PathStep[]) {
+  start({ scene: null, setup: [], moves: movesOf(path) });
 }
 
 /** Undoes what was changed by hand before play began. */

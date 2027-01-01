@@ -1,4 +1,4 @@
-# Story format, version 4
+# Story format, version 5
 
 A project is a folder of JSON files. The exact definition is
 [`model.rs`](../crates/continuit-core/src/model.rs), and
@@ -12,6 +12,7 @@ my-story/
   scenes/scn_*.json     one file per scene
   world/*.json          chapters, quests, npcs, items, factions, stats, areas, flags
   translations/*.json   one file per language
+  reader-notes.json     what readers of the web page said
   pictures/*            what the web page shows
 ```
 
@@ -32,6 +33,7 @@ one file. IDs are permanent and unique across the project.
 | `chp_` | chapter | `are_` | area |
 | `qst_` | quest | `flg_` | flag |
 | `stg_` | quest stage | `out_` | outcome of chance |
+| `not_` | note from a reader | | |
 
 After the prefix come lowercase letters, digits, `_` or `-`. A scene's ID is its
 file name. To duplicate a scene by hand, give the copy new block, option,
@@ -114,6 +116,25 @@ shows pictures.
 | `accent` | A colour such as `#8a3b1e`. The page makes it darker or lighter if it would be hard to read |
 | `lettering` | `book`, `plain` or `typewriter` |
 | `cover` | A picture, as in a scene |
+| `notes` | `true` when readers can write notes. They cannot when it is left out |
+
+## Notes from readers
+
+`reader-notes.json` is a list. Only `id`, `scene` and `text` are always there:
+
+| Field | Holds |
+| --- | --- |
+| `id` | The note's own ID. Loading the same note again changes it instead of adding another |
+| `reader` | What the reader calls themselves |
+| `scene`, `block` | What it is about. Without `block` it is the scene, such as its end. Either can be gone from the story |
+| `text` | What they wrote |
+| `about` | The text of the line, or the prompt of the choice, as it was in the page |
+| `language` | The translation they were reading |
+| `path` | What they did from the beginning: a number for so many lines read, or the ID of the option picked, the outcome that came up or the scene walked into |
+| `done` | `true` once the author has dealt with it |
+
+The file that a reader sends has the same notes, without `reader` and `done`, in
+`{ "continuitNotes": 1, "story": "…", "start": "scn_…", "reader": "…", "notes": […] }`.
 
 ## Translations
 
@@ -177,7 +198,7 @@ job.
 
 ## Versions
 
-Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
+Version 5 added [notes from readers](#notes-from-readers). Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
-older versions, and saves them as version 4 at the first change. A star or brace in a story of
+older versions, and saves them as version 5 at the first change. A star or brace in a story of
 version 1 now means what it does here.

@@ -3,6 +3,7 @@ import { editor, useProject } from "../editor/editor";
 import { coloursOf, fonts } from "../page/look";
 import { importPicture, usePicture } from "../pictures";
 import { asFailure } from "../platform";
+import { NotesToggle } from "../readers/ReaderNotes";
 import type { Lettering, PageLook, Picture, Theme } from "../story/model";
 import { Button, Field, Select, TextInput, Titled, type Change } from "./fields";
 
@@ -71,6 +72,7 @@ export function PageLookEditor() {
         value={look.cover}
         onChange={(cover, merge) => change({ cover }, merge)}
       />
+      <NotesToggle />
       <Titled title="Preview">
         <Preview look={look} />
       </Titled>

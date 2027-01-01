@@ -1,5 +1,13 @@
 # What changed
 
+## Not released yet
+
+- Notes from readers: whoever plays your web page can write a note on any line, and send you
+  them all as a file. Load it to see each note beside its scene, and play to where it was written
+
+Projects are saved in a newer format, which 1.3.0 cannot open. Exported stories have not
+changed, so games can keep the player they have.
+
 ## 1.3.0
 
 - Export a story to Godot, with a player for your game and a sample scene

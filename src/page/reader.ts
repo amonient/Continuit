@@ -6,7 +6,8 @@ import type { Picture, Scene, World } from "../story/model";
 import { runs, valuesIn } from "../story/text";
 import type { Play } from "./engine";
 import type { Look } from "./look";
-import { pageWords, type PageWord } from "./words";
+import { notebook, type Slot, type Spot } from "./notes";
+import { noteWords, pageWords, type PageWord } from "./words";
 
 /** The parts of a story bundle that a reader gets to see. */
 export interface Bundle {
@@ -53,6 +54,9 @@ function preferred(languages: string[]): string {
 
 /** How often chance can decide in a row, for stories where it never ends. */
 const mostRolls = 1000;
+
+/** What takes the reader, or chance, to get past. */
+const isStop = ({ type }: PlayEvent) => ["line", "picked", "chanced", "roaming"].includes(type);
 
 export function read(story: Bundle, play: Play, look: Look = {}) {
   const [title, back, again, cover, told, now] = ["title", "back", "again", "cover", "told", "now"].map(
@@ -120,7 +124,7 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     return element;
   }
 
-  const word = (name: PageWord) => translated(`page:${name}`) || pageWords[name];
+  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords }[name];
 
   /** Something from Continuit, which is in English until it is translated. */
   function own<K extends "p" | "span" | "h2" | "label" | "button">(tag: K, className: string, name: PageWord) {
@@ -147,8 +151,35 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
       button.textContent = word(name);
       speak(button, `page:${name}`, "en");
     }
+    notes?.label();
     picker.ariaLabel = word("language");
     cover.replaceChildren(...show(look.cover, "cover"));
+  }
+
+  // ---- Notes for the author ----
+
+  const notes = look.notes
+    ? notebook({
+        place,
+        story,
+        word,
+        own,
+        translation: () => (language === languages[0] ? undefined : language),
+      })
+    : undefined;
+  /** Where the note on what the reader is looking at goes. */
+  let last: Slot | undefined;
+
+  function noting(scene: string, id: string | undefined, before: number, shown?: HTMLElement): Child[] {
+    if (!notes) return [];
+    const about = id ? block(scene, id) : undefined;
+    const spot: Spot = { scene, block: id, moves: moves.slice(0, before) };
+    if (about?.type === "dialogue") spot.about = about.text;
+    if (about?.type === "choice") spot.about = about.prompt || undefined;
+    spot.seen = shown?.textContent || undefined;
+    const slot = notes.slot(spot);
+    last = slot;
+    return [slot];
   }
 
   // ---- What was told ----
@@ -186,7 +217,7 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
     return scenes.get(scene)?.blocks.find((b) => b.id === id);
   }
 
-  function tell(event: PlayEvent, before: PlayEvent | undefined): Child[] {
+  function tell(event: PlayEvent, before: PlayEvent | undefined, moved: number): Child[] {
     switch (event.type) {
       case "scene": {
         // The names of other scenes are for the author, and could give things away.
@@ -204,7 +235,8 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
         if (line?.type !== "dialogue") return [];
         const { speaker, emotion } = line;
         const text = said("p", speaker === "narrator" ? "line" : "line spoken", line.id, line.text, event.values);
-        if (speaker === "narrator") return [text];
+        const room = noting(event.scene, line.id, moved, text);
+        if (speaker === "narrator") return [text, ...room];
         const npc = speaker !== "player" && npcs.find((n) => n.id === speaker.npc);
         const name =
           npc && npc.name
@@ -212,16 +244,15 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
             : own("span", "name", speaker === "player" ? "you" : "someone");
         const who = make("p", "who", name);
         if (emotion) who.append(" ", written("span", "emotion", `emotion:${emotion}`, emotion));
-        return [who, text];
+        return [who, text, ...room];
       }
       case "picked": {
         const choice = block(event.scene, event.block);
         if (choice?.type !== "choice") return [];
         const option = choice.options.find((o) => o.id === event.option);
-        return [
-          ...(choice.prompt ? [said("p", "line", choice.id, choice.prompt, event.values)] : []),
-          said("p", "picked", event.option, option?.text || "…", event.values),
-        ];
+        const prompt = choice.prompt && said("p", "line", choice.id, choice.prompt, event.values);
+        const picked = said("p", "picked", event.option, option?.text || "…", event.values);
+        return [...(prompt ? [prompt] : []), picked, ...noting(event.scene, choice.id, moved, prompt || picked)];
       }
       default:
         // What the story remembers is not for the reader.
@@ -252,11 +283,13 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
         const choice = block(at.scene, at.block);
         if (choice?.type !== "choice") return [];
         const options = choice.options.filter((o) => at.options.includes(o.id));
+        const prompt = choice.prompt && said("p", "line", choice.id, choice.prompt, at.values);
         return [
-          ...(choice.prompt ? [said("p", "line", choice.id, choice.prompt, at.values)] : []),
+          ...(prompt ? [prompt] : []),
           ...options.map((o) =>
             button({ type: "pick", option: o.id }, said("span", "", o.id, o.text || "…", at.values)),
           ),
+          ...noting(at.scene, choice.id, moves.length, prompt || undefined),
         ];
       }
       case "roaming":
@@ -272,9 +305,12 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
           }),
         ];
       case "ended":
-        return [own("h2", "end", "end")];
+        return [own("h2", "end", "end"), ...(notes?.ending() ?? []), ...noting(at.scene, undefined, moves.length)];
       default:
-        return [own("p", "aside", "stuck")];
+        return [
+          own("p", "aside", "stuck"),
+          ...("scene" in at ? noting(at.scene, "block" in at ? at.block : undefined, moves.length) : []),
+        ];
     }
   }
 
@@ -331,12 +367,20 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
       shown = 0;
     }
     const from = Math.max(0, shown - eventsLeftOut);
-    const added = events.slice(from).flatMap((event, i) => tell(event, events[from + i - 1]));
+    const isWaiting = ["line", "roaming"].includes(played.now.type);
+    // How many moves were made before each event, counted back from now when the beginning is left out.
+    let moved = eventsLeftOut === 0 ? 0 : moves.length + Number(isWaiting) - events.filter(isStop).length;
+    const added = events.flatMap((event, i) => {
+      const before = moved;
+      if (isStop(event)) moved++;
+      return i < from ? [] : tell(event, events[i - 1], before);
+    });
     told.append(...added);
     shown = total;
 
     hasEnded = played.now.type === "ended";
     now.replaceChildren(...ask(played.now));
+    if (notes && last && played.now.type !== "roaming") now.append(notes.leave(last));
     const hasActed = moves.some(isReaders);
     back.hidden = again.hidden = !hasActed;
     keep();

@@ -16,6 +16,7 @@ export function readProject(folder: string): Project {
     return Object.fromEntries(files.map((file) => [basename(file, ".json"), read(`${dir}/${file}`, null)]));
   };
   const translations = all("translations");
+  const readerNotes = read("reader-notes.json", undefined);
   return {
     settings: read("continuit.json", null),
     world: Object.fromEntries(
@@ -24,6 +25,7 @@ export function readProject(folder: string): Project {
     scenes: all("scenes"),
     layout: read("layout.json", { scenes: {} }),
     ...(Object.keys(translations).length > 0 && { translations }),
+    ...(readerNotes && { readerNotes }),
   };
 }
 

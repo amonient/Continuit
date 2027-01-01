@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 /// The format version this build reads and writes.
-pub const FORMAT_VERSION: u32 = 4;
+pub const FORMAT_VERSION: u32 = 5;
 
 /// The whole project in one piece is how the app and its interface exchange it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,6 +22,9 @@ pub struct Project {
     pub layout: Layout,
     #[serde(default, skip_serializing_if = "is_default")]
     pub translations: BTreeMap<Language, Translation>,
+    /// What readers of the web page said, in the order it came in.
+    #[serde(default, rename = "readerNotes", skip_serializing_if = "is_default")]
+    pub reader_notes: Vec<ReaderNote>,
 }
 
 impl Project {
@@ -40,6 +43,7 @@ impl Project {
             scenes: BTreeMap::new(),
             layout: Layout::default(),
             translations: BTreeMap::new(),
+            reader_notes: Vec::new(),
         }
     }
 }
@@ -81,6 +85,45 @@ pub struct Translated {
     pub to: String,
 }
 
+/// What someone wrote while playing the web page. It can be about something
+/// that is not in the story any more.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReaderNote {
+    pub id: NoteId,
+    /// What they are called, if they said.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub reader: String,
+    pub scene: SceneId,
+    /// The line or choice. Left out when it is about the scene, such as its end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block: Option<BlockId>,
+    pub text: String,
+    /// What the author's text was. By now it can be another.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub about: String,
+    /// The translation they were reading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<Language>,
+    /// What they did to get there from the beginning.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub path: Vec<PathStep>,
+    /// Whether the author has dealt with it.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub done: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum PathStep {
+    /// So many lines were read.
+    Lines(u32),
+    Picked(OptionId),
+    /// How chance turned out.
+    Came(OutcomeId),
+    Entered(SceneId),
+}
+
 /// What the story looks like as a web page.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -95,6 +138,9 @@ pub struct PageLook {
     /// Shown above the title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cover: Option<Picture>,
+    /// Lets readers write notes for the author.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub notes: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

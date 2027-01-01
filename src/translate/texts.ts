@@ -1,6 +1,6 @@
 /** Everything in a story that players read, and how far its translations are. */
 
-import { pageWords } from "../page/words";
+import { noteWords, pageWords } from "../page/words";
 import { script } from "../script/script";
 import type { Picture, Project, Translated } from "../story/model";
 import { valuesIn } from "../story/text";
@@ -95,7 +95,7 @@ function otherTexts({ settings, world, scenes }: Project): Original[] {
   const pictures = new Map<string, Picture | undefined>([["cover", settings.page?.cover]]);
   for (const [id, { picture }] of Object.entries(scenes)) pictures.set(id, picture);
   for (const [of, picture] of pictures) add(`picture:${of}`, picture?.description, "Picture", page);
-  for (const [word, text] of Object.entries(pageWords)) add(`page:${word}`, text, "Page", page);
+  for (const [word, text] of Object.entries({ ...pageWords, ...(settings.page?.notes && noteWords) })) add(`page:${word}`, text, "Page", page);
   return found;
 }
 
@@ -127,8 +127,8 @@ export function countStates(project: Project, language: string): Record<State, n
   return count;
 }
 
-/** Leaves out translations of what is no longer in the story, which nobody should be sent. */
-export function forPlayers(project: Project): Project {
+/** Leaves out what nobody should be sent: what readers said, and translations of what is gone. */
+export function forPlayers({ readerNotes: _, ...project }: Project): Project {
   if (!project.translations) return project;
   const keys = new Set(originals(project).map(({ key }) => key));
   const translations = Object.entries(project.translations).map(([language, { texts }]) => [

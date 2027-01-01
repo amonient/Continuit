@@ -96,8 +96,8 @@ export function showReleases(): Promise<void> {
 
 /** Checks a draft, and stops trying routes for the one before. */
 export function checkStory(project: Project): Promise<{ number: number; alerts: Alert[] }> {
-  // What a translation says changes nothing about where a story can go.
-  const { translations: _, ...story } = project;
+  // What a translation or a reader says changes nothing about where a story can go.
+  const { translations: _, readerNotes: _notes, ...story } = project;
   return invoke("check_story", pack({}, story));
 }
 

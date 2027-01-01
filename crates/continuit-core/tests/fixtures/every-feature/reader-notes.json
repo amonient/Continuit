@@ -1,0 +1,23 @@
+[
+  {
+    "id": "not_rope",
+    "reader": "Ann",
+    "scene": "scn_dawn",
+    "block": "blk_3",
+    "text": "Which bell?",
+    "about": "Do not ring it.",
+    "language": "fr",
+    "path": [
+      2,
+      "opt_dive",
+      "out_a",
+      "scn_vault"
+    ],
+    "done": true
+  },
+  {
+    "id": "not_end",
+    "scene": "scn_gone",
+    "text": "I got stuck here."
+  }
+]

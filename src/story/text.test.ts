@@ -18,7 +18,7 @@ test.each(list.texts)("shows $text like the engine and Unity do", ({ text, runs:
 
 const named = (names: [string, string][]): Project => ({
   ...readProject(samples.linear),
-  settings: { format: 4, name: "", lastDay: 3 },
+  settings: { format: 5, name: "", lastDay: 3 },
   world: {
     chapters: [], quests: [], npcs: [], factions: [], areas: [], flags: [],
     items: names.filter(([id]) => id.startsWith("itm")).map(([id, name]) => ({ id, name, max: 1 })),

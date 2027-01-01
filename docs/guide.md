@@ -13,6 +13,7 @@ would get stuck, or meet someone who should not be there.
 - [Alerts](#alerts)
 - [The simulator](#the-simulator)
 - [Share as a web page](#share-as-a-web-page)
+- [Notes from readers](#notes-from-readers)
 - [Translate the story](#translate-the-story)
 - [Export the script](#export-the-script)
 - [Export to Unity](#export-to-unity)
@@ -341,10 +342,34 @@ each picture, so that players who cannot see it know what it shows.
   send a newer version, they may go on from as far as it is still the same.
 - Options that are ruled out are not shown. In free roam, readers see the names of the
   scenes and areas they can go to.
-- Your notes and the map are left out. Everything else is in the file, so someone who looks
+- Your notes, what readers said and the map are left out. Everything else is in the file, so someone who looks
   inside it can find the parts they have not played.
 - If something is broken, the window says so first. A reader who gets stuck is told that it
   is a gap in the story, and can go back.
+
+## Notes from readers
+
+Whoever plays the web page can tell you what they think, on the very line it is about.
+
+1. Press **Export**, pick **Web page** and switch on **Let readers leave notes**. Export the
+   page and send it to them.
+2. They press **Leave a note** under what they are reading, or the pencil beside an earlier line.
+3. When they are done, they press **Your notes** at the top, then **Save the file**, and send you
+   that file any way they like.
+4. Press the project's name at the top, then **Notes from readers**, then **Load notes**. You can
+   pick the files of several readers at once.
+
+Each note is listed under its scene, with the line as it was when they read it. **Play to here**
+opens the simulator where the reader was, after the same choices. Press **Done** when you have
+dealt with a note. Those that are left are also shown with their scene, and counted at the bottom
+of the window.
+
+- Notes stay in the reader's browser until they send the file. The page sends nothing by itself.
+- A reader can go on and send a new file later. Only what is new or changed is added.
+- When you have changed a line since, its note says so. If you changed the way there,
+  **Play to here** goes as far as it still can.
+- The file says what they did to get to each note, and their name if they gave it.
+- Switch it off before you share the finished story. The page then has no notes at all.
 
 ## Translate the story
 

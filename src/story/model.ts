@@ -5,6 +5,8 @@
  * field that may be missing is at its default.
  */
 
+import type { PathStep } from "../readers/path";
+
 export interface Project {
   settings: Settings;
   world: World;
@@ -12,6 +14,23 @@ export interface Project {
   layout: { scenes: Record<string, { x: number; y: number }> };
   /** By language, such as `fr` or `pt-BR`. */
   translations?: Record<string, Translation>;
+  readerNotes?: ReaderNote[];
+}
+
+/** What someone wrote while playing the web page. */
+export interface ReaderNote {
+  id: string;
+  reader?: string;
+  scene: string;
+  /** The line or choice. Left out when it is about the scene, such as its end. */
+  block?: string;
+  text: string;
+  /** What the author's text was. */
+  about?: string;
+  /** The translation they were reading. */
+  language?: string;
+  path?: PathStep[];
+  done?: boolean;
 }
 
 export interface Translation {
@@ -43,6 +62,8 @@ export interface PageLook {
   accent?: string;
   lettering?: Lettering;
   cover?: Picture;
+  /** Lets readers write notes for the author. */
+  notes?: boolean;
 }
 
 export interface Picture {

@@ -12,6 +12,7 @@ import {
   gameWithoutPlayer,
   type GameEngine,
 } from "../platform";
+import { NotesToggle } from "../readers/ReaderNotes";
 import { languageName, usual } from "../translate/languages";
 import { countStates } from "../translate/texts";
 import { Button, Dialog, PrimaryButton, Titled } from "./fields";
@@ -165,6 +166,11 @@ function ExportAs({ kind, onClose }: { kind: Kind; onClose: () => void }) {
           </div>
         </Titled>
       </div>
+      {kind === "page" && (
+        <div className="mt-4">
+          <NotesToggle />
+        </div>
+      )}
       {isGame && to && <Player key={to} engine={kind} file={to} />}
       {(kind === "page" || isGame) && <Untranslated onShow={onClose} />}
       <Faults onShow={onClose} />

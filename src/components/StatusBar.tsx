@@ -4,6 +4,7 @@ import { useAlerts, type AlertState } from "../alerts/alerts";
 import { editor, useEditor, type SaveState } from "../editor/editor";
 import { save } from "../editor/session";
 import type { EngineStatus } from "../engine";
+import { NotesStatus } from "../readers/ReaderNotes";
 import { UpdateCheck } from "./UpdateCheck";
 
 export function StatusBar({ engine }: { engine: EngineStatus }) {
@@ -19,6 +20,7 @@ export function StatusBar({ engine }: { engine: EngineStatus }) {
           </span>
           <SaveStatus save={saving} />
           <AlertStatus />
+          <NotesStatus />
         </>
       )}
       {scenes === null && engine.state === "ready" && <UpdateCheck version={engine.info.version} />}

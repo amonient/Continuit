@@ -17,6 +17,7 @@ const prefixes = {
   options: "opt",
   branches: "brn",
   outcomes: "out",
+  notes: "not",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

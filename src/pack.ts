@@ -8,14 +8,14 @@ const packed = new WeakMap<Scene | Translation, string>();
  * do in a big story that typing does not falter.
  */
 export function pack(args: object, project: Project): Uint8Array {
-  const { settings, world, scenes, layout, translations } = project;
+  const { settings, world, scenes, layout, translations, readerNotes } = project;
   const all = (things: Record<string, Scene | Translation>) =>
     Object.entries(things).map(([id, thing]) => {
       let text = packed.get(thing);
       if (!text) packed.set(thing, (text = JSON.stringify(thing)));
       return `${JSON.stringify(id)}:${text}`;
     });
-  const rest = JSON.stringify({ settings, world, layout }).slice(0, -1);
+  const rest = JSON.stringify({ settings, world, layout, readerNotes }).slice(0, -1);
   const last = translations ? `,"translations":{${all(translations).join()}}` : "";
   const whole = `${rest},"scenes":{${all(scenes).join()}}${last}}`;
   const start = JSON.stringify({ ...args, project: null }).slice(0, -"null}".length);

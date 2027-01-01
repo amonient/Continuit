@@ -56,7 +56,7 @@ function story(blocks: Block[], change: Partial<Project> = {}): Project {
     stats: [{ id: "stt_luck", name: "Luck", min: 0, start: 0, max: 9 }],
   };
   return {
-    settings: { format: 4, name: "Mill" },
+    settings: { format: 5, name: "Mill" },
     world,
     scenes: { scn_a: { name: "Yard", blocks } },
     layout: { scenes: {} },
@@ -88,6 +88,12 @@ test("everything that players read is there once, and nothing else", () => {
   );
   expect(all.some(({ text }) => text.includes("Lost at sea"))).toBe(false);
   // Nothing in these needs translating.
+  // What readers need for notes is only there when they can write some.
+  const withNotes = (notes?: boolean) =>
+    originals({ ...every, settings: { ...every.settings, page: { notes } } }).map(({ key }) => key);
+  expect(withNotes(true)).toContain("page:saveNotes");
+  expect(withNotes()).not.toContain("page:saveNotes");
+
   const signs = originals(story([say("blk_a", "…"), say("blk_b", "{itm_gold}!"), say("blk_c", "おはよう")]));
   expect(signs.map(({ key }) => key).filter((key) => key.startsWith("blk"))).toEqual(["blk_c"]);
 });

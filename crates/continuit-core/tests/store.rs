@@ -117,6 +117,14 @@ fn deleting_a_scene_removes_its_file_and_position() {
 }
 
 #[test]
+fn what_readers_said_has_a_file_of_its_own() {
+    let done = files_changed_by(|p| p.reader_notes[1].done = true);
+    assert_eq!(done, ["reader-notes.json"]);
+    let gone = files_changed_by(|p| p.reader_notes.clear());
+    assert_eq!(gone, ["reader-notes.json"]);
+}
+
+#[test]
 fn a_translation_has_a_file_of_its_own() {
     let german = files_changed_by(|p| {
         let none = Translation::default();
@@ -309,7 +317,7 @@ fn a_project_that_would_not_reopen_is_never_written() {
 #[test]
 fn an_older_project_becomes_a_new_one_when_it_is_saved() {
     let dir = copy();
-    edit(&dir, "continuit.json", "\"format\": 4", "\"format\": 1");
+    edit(&dir, "continuit.json", "\"format\": 5", "\"format\": 1");
     let before = snapshot(dir.path());
     let (mut store, project) = Store::open(dir.path()).unwrap();
     assert_eq!(snapshot(dir.path()), before, "opening must change nothing");
@@ -323,12 +331,12 @@ fn newer_and_missing_projects_are_told_apart() {
     edit(
         &dir,
         "continuit.json",
-        "\"format\": 4",
-        "\"format\": 5, \"future\": true",
+        "\"format\": 5",
+        "\"format\": 6, \"future\": true",
     );
     assert!(matches!(
         Store::open(dir.path()),
-        Err(StoreError::NewerFormat { found: 5 })
+        Err(StoreError::NewerFormat { found: 6 })
     ));
     let empty = tempfile::tempdir().unwrap();
     assert!(matches!(

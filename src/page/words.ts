@@ -16,4 +16,21 @@ export const pageWords = {
     "The story cannot go on from here. That is a gap in the story, and not something you did wrong. You can go back and try another way.",
 };
 
-export type PageWord = keyof typeof pageWords;
+/** Only there when readers can write notes. */
+export const noteWords = {
+  note: "Leave a note",
+  changeNote: "Change your note",
+  yourNote: "Your note for the author",
+  noteHint: "Only you can see this until you send it.",
+  noteDone: "Done",
+  removeNote: "Remove",
+  notes: "Your notes",
+  sendNotes: "Send your notes",
+  notesHow: "Save your notes as a file, and send that to whoever shared this story with you.",
+  notesName: "Your name, if you want to give it",
+  saveNotes: "Save the file",
+  notesSaved: "Saved. The file is where your browser puts downloads.",
+  close: "Close",
+};
+
+export type PageWord = keyof typeof pageWords | keyof typeof noteWords;

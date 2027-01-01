@@ -1,6 +1,6 @@
 # What changed
 
-## Not released yet
+## 1.3.0
 
 - Export a story to Godot, with a player for your game and a sample scene
 - Find and replace in the whole story, with a look at each change first

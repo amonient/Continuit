@@ -4,6 +4,7 @@ import { useAlerts, type AlertState } from "../alerts/alerts";
 import { editor, useEditor, type SaveState } from "../editor/editor";
 import { save } from "../editor/session";
 import type { EngineStatus } from "../engine";
+import { UpdateCheck } from "./UpdateCheck";
 
 export function StatusBar({ engine }: { engine: EngineStatus }) {
   const scenes = useEditor((s) => (s.project ? Object.keys(s.project.scenes).length : null));
@@ -20,6 +21,7 @@ export function StatusBar({ engine }: { engine: EngineStatus }) {
           <AlertStatus />
         </>
       )}
+      {scenes === null && engine.state === "ready" && <UpdateCheck version={engine.info.version} />}
       <span role="status" className="ml-auto shrink-0">
         {describe(engine)}
       </span>

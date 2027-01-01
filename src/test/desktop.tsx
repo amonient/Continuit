@@ -127,6 +127,10 @@ beforeEach(() => {
       case "show_guide":
         desktop.asked.push("guide");
         return null;
+      case "show_releases":
+        if (desktop.failure) throw desktop.failure;
+        desktop.asked.push("releases");
+        return null;
       case "copy_sample":
         desktop.asked.push(args.sample);
         return `${args.parent}\\${args.sample}`;

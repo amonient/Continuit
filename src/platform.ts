@@ -86,6 +86,11 @@ export function showGuide(): Promise<void> {
   return invoke("show_guide");
 }
 
+/** Opens the page with the newest version, in the browser. */
+export function showReleases(): Promise<void> {
+  return invoke("show_releases");
+}
+
 /** Checks a draft, and stops trying routes for the one before. */
 export function checkStory(project: Project): Promise<{ number: number; alerts: Alert[] }> {
   // What a translation says changes nothing about where a story can go.

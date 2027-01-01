@@ -8,6 +8,15 @@ use std::path::{Path, PathBuf};
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
+/// Opens the page to get the newest version from. The address is fixed here, so
+/// that nothing in the interface can open another.
+#[tauri::command]
+pub fn show_releases() -> Result<(), Failure> {
+    let page = "https://github.com/amonient/Continuit/releases/latest";
+    open::that_detached(page)
+        .map_err(|error| Failure::new(format!("Could not open {page}: {error}")))
+}
+
 /// Shows the guide in a window of its own, to read beside the story.
 // Making a window in a command that is not async hangs on Windows.
 #[tauri::command(async)]

@@ -16,6 +16,7 @@ would get stuck, or meet someone who should not be there.
 - [Export the script](#export-the-script)
 - [Export to Unity](#export-to-unity)
 - [Your files](#your-files)
+- [Updates](#updates)
 
 ## Your first story
 
@@ -365,3 +366,10 @@ with others: every scene is a small text file of its own. Pictures are copied in
 
 Continuit works without the internet. It does not send your story, or anything about
 you, anywhere.
+
+## Updates
+
+**Check for updates**, at the bottom of the first screen, asks GitHub which version is the
+newest. That is the only time Continuit goes online, and it never does so by itself. GitHub sees
+your internet address then, as any website does. If there is a newer version, a button opens the
+page to download it from. Install it over the old one. Your projects stay as they are.

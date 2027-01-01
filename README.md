@@ -31,7 +31,8 @@ or never reach what you wrote.
 - **Script export** to Word for proofreading and recording, and to Excel.
 - **Unity export**, with a player that follows the same rules.
 - **Your files stay yours**: a story is a folder of small text files on your computer.
-  Continuit works without the internet and sends nothing anywhere.
+  Continuit works without the internet and sends nothing anywhere. It only goes online when you
+  press **Check for updates**, to ask GitHub for the newest version.
 
 ## Install it
 

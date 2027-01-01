@@ -43,6 +43,7 @@ pub fn run() {
             checks::quest_effects,
             checks::stop_checks,
             extras::show_guide,
+            extras::show_releases,
             extras::copy_sample,
             extras::game_without_player,
             extras::add_player

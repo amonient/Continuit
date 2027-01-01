@@ -50,6 +50,26 @@ namespace Continuit.Tests
         }
 
         [Test]
+        public void SaysHowLongThereIsForAChoice()
+        {
+            Choice Timed(string option, string flag = null)
+            {
+                var limit = $@"""prompt"": ""Well?"", ""timeLimit"": {{""seconds"": 8, ""option"": ""{option}""}}";
+                var play = new Playthrough(Story.Parse(Bundle(Scenes.Replace(@"""prompt"": ""Well?""", limit))));
+                if (flag != null) play.SetFlag(flag, true);
+                play.Continue();
+                play.Continue();
+                return (Choice)play.Now;
+            }
+            var choice = Timed("opt_yes");
+            Assert.That((choice.TimeLimit, choice.TimeUp), Is.EqualTo((8, choice.Options[0])));
+            // Time never picks what is ruled out, or not there.
+            Assert.That((Timed("opt_no").TimeLimit, Timed("opt_no").TimeUp), Is.EqualTo((0, (Option)null)));
+            Assert.That(Timed("opt_no", "flg_a").TimeUp.Id, Is.EqualTo("opt_no"));
+            Assert.That(Timed("opt_gone").TimeLimit, Is.EqualTo(0));
+        }
+
+        [Test]
         public void PutsValuesAndTheNameInWhatIsSaid()
         {
             var scenes = Scenes.Replace("Then we walk.", "**{player}**: {itm_rope} < 2 on day {day}, {itm_gone}.")

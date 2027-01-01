@@ -57,6 +57,8 @@ namespace Continuit
             RichPrompt = Continuit.Text.Rich(step.Prompt, shown);
             Options = options;
             RuledOut = ruledOut;
+            if (step.TimeLimit > 0) TimeUp = options.Find(o => o.Id == step.TimeUp);
+            if (TimeUp != null) TimeLimit = step.TimeLimit;
         }
 
         public string Id { get; }
@@ -66,6 +68,13 @@ namespace Continuit
         public IReadOnlyList<Option> Options { get; }
         /// <summary>Options whose condition does not hold, for games that show them greyed out.</summary>
         public IReadOnlyList<Option> RuledOut { get; }
+        /// <summary>
+        /// How many seconds the player has, or 0 when they have all the time they want. Your game
+        /// keeps the time, and picks <see cref="TimeUp"/> when it is over.
+        /// </summary>
+        public int TimeLimit { get; }
+        /// <summary>The one of <see cref="Options"/> to pick when time is up. Null without a limit.</summary>
+        public Option TimeUp { get; }
     }
 
     public sealed class Option

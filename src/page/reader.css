@@ -147,6 +147,26 @@ button:hover {
   text-align: start;
 }
 
+/* How long there still is for a choice. */
+.limit {
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.left {
+  height: 0.25rem;
+  margin-top: 0.25rem;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+[dir="rtl"] .left {
+  transform-origin: right;
+}
+
 .area {
   color: var(--muted);
   font-size: 1rem;

@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 /// The format version this build reads and writes.
-pub const FORMAT_VERSION: u32 = 6;
+pub const FORMAT_VERSION: u32 = 7;
 
 /// The whole project in one piece is how the app and its interface exchange it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -635,6 +635,8 @@ pub enum Block {
         #[serde(default, skip_serializing_if = "is_default")]
         prompt: String,
         options: Vec<ChoiceOption>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        time_limit: Option<TimeLimit>,
     },
     Trigger {
         id: BlockId,
@@ -685,6 +687,16 @@ pub enum Speaker {
     Narrator,
     Player,
     Npc(NpcId),
+}
+
+/// How long the player has for a choice. The checks do not need it, as the
+/// option that time picks is one the player could pick too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimeLimit {
+    pub seconds: NonZeroU32,
+    /// Picked when time is up. While it is ruled out, there is no limit.
+    pub option: OptionId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

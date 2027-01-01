@@ -39,4 +39,15 @@ export const soundWords = {
   soundOn: "Turn sound on",
 };
 
-export type PageWord = keyof typeof pageWords | keyof typeof noteWords | keyof typeof soundWords;
+/** Only there when a choice has a time limit. */
+export const limitWords = {
+  timeLeft: "Seconds left",
+  limitsOff: "Turn time limits off",
+  limitsOn: "Turn time limits on",
+};
+
+export type PageWord =
+  | keyof typeof pageWords
+  | keyof typeof noteWords
+  | keyof typeof soundWords
+  | keyof typeof limitWords;

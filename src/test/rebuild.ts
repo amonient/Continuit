@@ -274,6 +274,13 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
         for (let i = block.options.length; i < 2; i++) {
           await click(at.getByLabelText(`Remove option ${block.options.length + 1}`));
         }
+        if (block.timeLimit) {
+          const { seconds, option } = block.timeLimit;
+          await press(at, "Add a time limit");
+          await type(at.getByLabelText("Seconds"), seconds);
+          const limit = at.getByLabelText<HTMLSelectElement>("When time is up, pick");
+          await type(limit, limit.options[block.options.findIndex((o) => o.id === option)]!.value);
+        }
         break;
       case "check":
         for (const [index, branch] of block.branches.entries()) {

@@ -9,12 +9,16 @@ const SAVE := "user://continuit_story_player.save"
 
 var _story: ContinuitStory
 var _play: ContinuitPlaythrough
+## The choice that time is running out for, and how many seconds are left.
+var _timed: ContinuitMoment
+var _left := 0.0
 
 @onready var _title: Label = %Title
 @onready var _load: Button = %Load
 @onready var _where: Label = %Where
 @onready var _speaker: Label = %Speaker
 @onready var _text: RichTextLabel = %Text
+@onready var _time: Label = %Time
 @onready var _actions: VBoxContainer = %Actions
 
 
@@ -38,6 +42,7 @@ func _begin(play: ContinuitPlaythrough) -> void:
 	if _play:
 		_play.changed.disconnect(_show_now)
 	_play = play
+	_timed = null
 	# Tells of every step, and of changes your game makes, such as
 	# play.give_item("itm_rope") when the player picks one up.
 	_play.changed.connect(_show_now)
@@ -57,6 +62,27 @@ func _load_game() -> void:
 	_begin(ContinuitPlaythrough.from_save(_story, FileAccess.get_file_as_string(SAVE)))
 
 
+func _process(delta: float) -> void:
+	if _timed == null:
+		return
+	# Stands still while your game is paused.
+	_left -= delta
+	if _left <= 0:
+		_pick(_timed.time_up.id)
+	else:
+		_show_time()
+
+
+func _pick(option_id: String) -> void:
+	_timed = null
+	_play.pick(option_id)
+
+
+func _show_time() -> void:
+	_time.visible = _timed != null
+	_time.text = "Seconds left: %d" % ceili(_left)
+
+
 func _show_now() -> void:
 	_load.disabled = not FileAccess.file_exists(SAVE)
 	for old in _actions.get_children():
@@ -64,6 +90,12 @@ func _show_now() -> void:
 		old.queue_free()
 	var now := _play.now
 	var scene := now.scene.name if now.scene else ""
+	# The same choice is shown again after saving, and goes on with the time it had.
+	var before := _timed.id if _timed else ""
+	_timed = now if now.time_limit > 0 else null
+	if _timed and _timed.id != before:
+		_left = _timed.time_limit
+	_show_time()
 	match now.kind:
 		ContinuitMoment.Kind.LINE:
 			var speaker := now.npc.name if now.npc else ""
@@ -78,7 +110,7 @@ func _show_now() -> void:
 			if now.text != "" or _where.text != scene:
 				_show(scene, "", now.rich_text)
 			for option in now.options:
-				_add_action(option.text, _play.pick.bind(option.id))
+				_add_action(option.text, _pick.bind(option.id))
 			for option in now.ruled_out:
 				_add_action(option.text)
 		ContinuitMoment.Kind.ROAMING:

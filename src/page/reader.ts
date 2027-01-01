@@ -2,13 +2,15 @@
 
 import type { Move, Now, Played, PlayEvent, Values } from "../simulator/model";
 import { newSeed, roll } from "../story/chance";
-import type { Music, Picture, Scene, World } from "../story/model";
+import { limitOf } from "../story/limits";
+import type { ChoiceBlock, Music, Picture, Scene, World } from "../story/model";
 import { runs, valuesIn, wordsOf } from "../story/text";
+import { countDown } from "./clock";
 import type { Play } from "./engine";
 import type { Look } from "./look";
 import { notebook, type Slot, type Spot } from "./notes";
 import { soundsOf } from "./sounds";
-import { noteWords, pageWords, soundWords, type PageWord } from "./words";
+import { limitWords, noteWords, pageWords, soundWords, type PageWord } from "./words";
 
 /** The parts of a story bundle that a reader gets to see. */
 export interface Bundle {
@@ -60,9 +62,16 @@ const mostRolls = 1000;
 const isStop = ({ type }: PlayEvent) => ["line", "picked", "chanced", "roaming"].includes(type);
 
 export function read(story: Bundle, playWith: Play, look: Look = {}) {
-  const [title, back, again, sound, cover, told, now] = ["title", "back", "again", "sound", "cover", "told", "now"].map(
-    (id) => document.getElementById(id)!,
-  );
+  const [title, back, again, sound, limits, cover, told, now] = [
+    "title",
+    "back",
+    "again",
+    "sound",
+    "limits",
+    "cover",
+    "told",
+    "now",
+  ].map((id) => document.getElementById(id)!);
   const picker = document.getElementById("language") as HTMLSelectElement;
   const scenes = new Map(story.scenes.map((scene) => [scene.id, scene]));
   const { npcs = [], areas = [], wordings = [] } = story.world;
@@ -76,10 +85,11 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
       }),
     ) || wordings.some(({ text, cases = [] }) => hasName(text) || cases.some((one) => hasName(one.text)));
 
+  const hasLimits = story.scenes.some(({ blocks }) => blocks.some((b) => b.type === "choice" && limitOf(b)));
   const isRandom = wordings.some(({ varies }) => varies === "random");
 
   /** What the reader did, what they are called, and the language they picked. */
-  let { moves, name, picked, isQuiet, seed } = kept();
+  let { moves, name, picked, isQuiet, isUnhurried, seed } = kept();
   const play = (moves: Move[]) => playWith(moves, seed);
   /** What the story is written in. The others are translations of it. */
   const languages = [story.language ?? "en", ...Object.keys(story.translations ?? {})];
@@ -93,30 +103,40 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
    */
   let isToBegin = (usesName && name === null) || (sounds !== undefined && moves.length === 0);
   let hasEnded = false;
+  /** Stops the time that is running out. */
+  let stopClock = () => {};
   /** How many events are on the page already. */
   let shown = 0;
 
   // ---- The reader's place ----
 
   // Some browsers keep nothing for a file, and some fail when asked.
-  function kept(): { moves: Move[]; name: string | null; picked?: string; isQuiet: boolean; seed?: number } {
+  function kept(): { moves: Move[]; name: string | null; picked?: string; isQuiet: boolean; isUnhurried: boolean; seed?: number } {
     try {
-      const { moves, name, language, isQuiet, seed } = JSON.parse(localStorage.getItem(place) ?? "{}");
+      const { moves, name, language, isQuiet, isUnhurried, seed } = JSON.parse(localStorage.getItem(place) ?? "{}");
       return {
         moves: Array.isArray(moves) ? moves : [],
         name: typeof name === "string" ? name : null,
         picked: language,
         isQuiet: isQuiet === true,
+        isUnhurried: isUnhurried === true,
         seed: Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32 ? seed : undefined,
       };
     } catch {
-      return { moves: [], name: null, isQuiet: false };
+      return { moves: [], name: null, isQuiet: false, isUnhurried: false };
     }
   }
 
   function keep() {
     try {
-      const kept = { moves, name: isToBegin && usesName ? null : name, language: picked, isQuiet: isQuiet || undefined, seed };
+      const kept = {
+        moves,
+        name: isToBegin && usesName ? null : name,
+        language: picked,
+        isQuiet: isQuiet || undefined,
+        isUnhurried: isUnhurried || undefined,
+        seed,
+      };
       localStorage.setItem(place, JSON.stringify(kept));
     } catch {
       // The story can be played without.
@@ -135,7 +155,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     return element;
   }
 
-  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords, ...soundWords }[name];
+  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords, ...soundWords, ...limitWords }[name];
 
   /** Something from Continuit, which is in English until it is translated. */
   function own<K extends "p" | "span" | "h2" | "label" | "button">(tag: K, className: string, name: PageWord) {
@@ -163,6 +183,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
       speak(button, `page:${name}`, "en");
     }
     labelSound();
+    labelLimits();
     notes?.label();
     picker.ariaLabel = word("language");
     cover.replaceChildren(...show(look.cover, "cover"));
@@ -203,6 +224,36 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     const name = isQuiet ? "soundOn" : "soundOff";
     sound.textContent = word(name);
     speak(sound, `page:${name}`, "en");
+  }
+
+  // ---- Time limits ----
+
+  function labelLimits() {
+    const name = isUnhurried ? "limitsOn" : "limitsOff";
+    limits.textContent = word(name);
+    speak(limits, `page:${name}`, "en");
+  }
+
+  /** Shows how long there is for a choice, and picks for the reader after that. */
+  function hurry(choice: ChoiceBlock, offered: string[]): Child[] {
+    const limit = limitOf(choice, offered);
+    if (!limit || isUnhurried) return [];
+    const count = make("span", "", String(limit.seconds));
+    const bar = make("div", "left");
+    const element = make("div", "limit", own("span", "", "timeLeft"), " ", count, bar);
+    element.role = "timer";
+    stopClock = countDown(
+      limit.seconds,
+      // Nobody has to choose while they write a note, or look at another page.
+      () => document.hidden || document.querySelector(".noting.open, dialog[open]") !== null,
+      (left) => {
+        const shown = String(Math.ceil(left));
+        if (count.textContent !== shown) count.textContent = shown;
+        bar.style.transform = `scaleX(${left / limit.seconds})`;
+      },
+      () => go([...moves, { type: "pick", option: limit.option.id }]),
+    );
+    return [element];
   }
 
   // ---- Notes for the author ----
@@ -335,6 +386,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
         const prompt = choice.prompt && said("p", "line", choice.id, choice.prompt, at.values);
         return [
           ...(prompt ? [prompt] : []),
+          ...hurry(choice, at.options),
           ...options.map((o) =>
             button({ type: "pick", option: o.id }, said("span", "", o.id, o.text || "…", at.values)),
           ),
@@ -398,6 +450,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   const isReaders = (move: Move) => move.type !== "chance";
 
   function go(next: Move[], isFirst = false) {
+    stopClock();
     if (isToBegin) return askToBegin();
     const isOn = next.length > moves.length;
     // Each new game has other words where those vary at random.
@@ -484,6 +537,13 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     sounds?.quiet(isQuiet);
     labelSound();
     keep();
+  };
+  limits.hidden = !hasLimits;
+  limits.onclick = () => {
+    isUnhurried = !isUnhurried;
+    labelLimits();
+    go(moves, true);
+    limits.focus({ preventScroll: true });
   };
   // What chance decided since is undone with it, and can turn out otherwise.
   back.onclick = () => go(moves.slice(0, moves.findLastIndex(isReaders)));

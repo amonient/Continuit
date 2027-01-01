@@ -3,6 +3,8 @@
 import { arrange } from "../story/arrange";
 import { share } from "../story/chance";
 import { describe, describeEffect } from "../story/describe";
+import { inSeconds, limitOf } from "../story/limits";
+import { inShort } from "../story/text";
 import type { Block, Destination, Next, Project, Scene, Speaker, Varies } from "../story/model";
 
 export interface Part {
@@ -119,7 +121,8 @@ function rowsOf(block: Block, project: Project): Row[] {
           text: block.text,
         },
       ];
-    case "choice":
+    case "choice": {
+      const limit = limitOf(block);
       return [
         ...(block.prompt ? [{ type: "prompt" as const, id: block.id, text: block.prompt }] : []),
         ...block.options.map((option) => ({
@@ -130,7 +133,16 @@ function rowsOf(block: Block, project: Project): Row[] {
           then: effects(option.effects),
           to: placeOf(option.to, project),
         })),
+        ...(limit
+          ? [
+              {
+                type: "aside" as const,
+                text: `After ${inSeconds(limit.seconds)}, this is picked: ${inShort(limit.option.text, project.world) || "Untitled option"}`,
+              },
+            ]
+          : []),
       ];
+    }
     case "trigger": {
       const text = effects(block.effects);
       if (!text) return [];

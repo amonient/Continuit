@@ -87,6 +87,26 @@ func test_shows_all_there_is_to_a_line() -> void:
 			[ContinuitMoment.Speaker.PLAYER, null, "", ContinuitMoment.Presence.FLASHBACK])
 
 
+func _timed(option: String, flag := "") -> ContinuitMoment:
+	var limit := "\"prompt\": \"Well?\", \"timeLimit\": {\"seconds\": 8, \"option\": \"%s\"}" % option
+	var play := begin(bundle(SCENES.replace("\"prompt\": \"Well?\"", limit)))
+	if flag:
+		play.set_flag(flag, true)
+	play.go_on()
+	play.go_on()
+	return play.now
+
+
+func test_says_how_long_there_is_for_a_choice() -> void:
+	var choice := _timed("opt_yes")
+	_same([choice.time_limit, choice.time_up], [8, choice.options[0]])
+	# Time never picks what is ruled out, or not there.
+	choice = _timed("opt_no")
+	_same([choice.time_limit, choice.time_up], [0, null])
+	_same(_timed("opt_no", "flg_a").time_up.id, "opt_no")
+	_same(_timed("opt_gone").time_limit, 0)
+
+
 ## Goes around until the rope is gone, which three in four times takes longer.
 const DICE := """
 	{"id": "scn_a", "name": "Quay", "next": {"scene": "scn_a"}, "blocks": [
@@ -409,3 +429,24 @@ func test_the_sample_can_be_played_to_an_end() -> void:
 	_same(sample.get_node("%Text").get_parsed_text(), first)
 	sample.queue_free()
 	DirAccess.remove_absolute(SAVE)
+
+
+func test_the_sample_picks_when_time_is_up() -> void:
+	var sample: Control = load("res://addons/continuit/sample/story_player.tscn").instantiate()
+	root.add_child(sample)
+	var timed := SCENES.replace("\"prompt\": \"Well?\"",
+			"\"prompt\": \"Well?\", \"timeLimit\": {\"seconds\": 8, \"option\": \"opt_yes\"}")
+	sample._begin(begin(bundle(timed)))
+	var play: ContinuitPlaythrough = sample._play
+	play.go_on()
+	sample._process(60)
+	_same(sample.get_node("%Time").visible, false)
+	play.go_on()
+	_same([sample.get_node("%Time").visible, sample.get_node("%Time").text], [true, "Seconds left: 8"])
+	sample._process(3)
+	# Showing it again does not give more time.
+	play.set_flag("flg_a", true)
+	_same([play.now.kind, sample.get_node("%Time").text], [ContinuitMoment.Kind.CHOICE, "Seconds left: 5"])
+	sample._process(5)
+	_same([play.now.kind == ContinuitMoment.Kind.CHOICE, sample.get_node("%Time").visible], [false, false])
+	sample.queue_free()

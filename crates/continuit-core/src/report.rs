@@ -14,6 +14,7 @@ use crate::story::*;
 use crate::text::only_shown;
 use serde::Serialize;
 use std::collections::HashSet;
+use std::num::NonZeroU32;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -573,8 +574,14 @@ pub fn without_words(mut project: Project) -> Project {
                 *text = only_shown(text);
             }
             Block::Choice {
-                prompt, options, ..
+                prompt,
+                options,
+                time_limit,
+                ..
             } => {
+                if let Some(limit) = time_limit {
+                    limit.seconds = NonZeroU32::MIN;
+                }
                 *prompt = only_shown(prompt);
                 for option in options {
                     option.text = only_shown(&option.text);

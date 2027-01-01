@@ -76,7 +76,7 @@ expires if unfinished.
 | Type | Holds |
 | --- | --- |
 | `dialogue` | `speaker` (`"narrator"`, `"player"` or `{ "npc": "npc_x" }`), `emotion`, `text`, `when` |
-| `choice` | `prompt` and `options`, each with `text`, `when`, `effects` and `to` |
+| `choice` | `prompt` and `options`, each with `text`, `when`, `effects` and `to`; and an optional `timeLimit` |
 | `trigger` | `effects`, and an optional `when` |
 | `check` | `branches`, tried in order, each with `when` and `to`; then `otherwise` |
 | `chance` | `outcomes`, each with `weight`, `effects` and `to`; and an optional `when` |
@@ -84,6 +84,9 @@ expires if unfinished.
 
 `to` and `otherwise` are `{ "scene": "scn_x" }`, `"continue"` (the next block),
 `"leave"` or `"return"`. Leaving them out means not decided yet.
+
+`timeLimit` is `{ "seconds": 8, "option": "opt_x" }`: how long the player has, in whole seconds from 1,
+and which of the options is picked when time is up. While that option is ruled out, there is no limit.
 
 `weight` is a whole number from 1. An outcome comes up as often as its `weight` is a part of all of
 them together, so 30 and 70 mean the same as 3 and 7.

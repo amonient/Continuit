@@ -195,6 +195,19 @@ the outcomes simply happens.
   still one that some player will not get to.
 - On a web page, going **Back** and on again can turn out differently.
 
+### Give the player little time
+
+Under the options of a choice, press **Add a time limit** to make the player think fast. Say how many
+seconds there are, and which option is picked when time is up. For someone who says nothing at all,
+add an option such as `Say nothing`.
+
+- On a web page a bar gets shorter while time runs out. It waits while the reader writes a note or looks
+  at another tab. **Back** gives them all of the time again.
+- Not everyone reads fast. Readers can turn time limits off at the top of the page.
+- If the option is not offered because of its condition, there is no limit that time.
+- In the simulator time stands still, and the option says when it would be picked.
+- In Unity and Godot your game keeps the time. The player's `README.md` shows how.
+
 ### Play a scene from several places
 
 A shop, a campfire talk or a fight can be one scene that others visit. Add a **Visit** block where it

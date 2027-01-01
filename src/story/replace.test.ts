@@ -7,7 +7,7 @@ const plain: Wanted = { find: "", with: "", matchCase: false, wholeWords: false,
 
 function story(...lines: string[]): Project {
   return {
-    settings: { format: 6, name: "The harbour", start: "scn_a", playerName: "Harbour" },
+    settings: { format: 7, name: "The harbour", start: "scn_a", playerName: "Harbour" },
     world: {
       chapters: [], factions: [], stats: [], flags: [], rules: [], wordings: [], tags: [], npcs: [{ id: "npc_m", name: "Mara", notes: "Harbour master", details: [{ name: "Home", text: "By the harbour" }] }],
       quests: [{ id: "qst_a", name: "Q", stages: [{ id: "stg_a", name: "To the harbour" }] }],
@@ -79,7 +79,7 @@ test("leaves out what has nothing left in it", () => {
   const project = story();
   Object.assign(project.scenes.scn_a!.blocks[0]!, { prompt: "Harbour" });
   replace(project, search(places(project), { ...plain, find: "harbour" }, project.world));
-  expect(project.settings).toEqual({ format: 6, name: "The ", start: "scn_a" });
+  expect(project.settings).toEqual({ format: 7, name: "The ", start: "scn_a" });
   expect(project.scenes.scn_a!.blocks[0]).toEqual({ type: "choice", id: "blk_c", options: [{ id: "opt_a", text: "" }] });
 });
 

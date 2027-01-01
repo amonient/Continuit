@@ -11,6 +11,7 @@
       <ui:Label name="where" class="where" enable-rich-text="false" />
       <ui:Label name="speaker" class="speaker" enable-rich-text="false" />
       <ui:Label name="text" class="text" />
+      <ui:Label name="time" class="time" enable-rich-text="false" />
       <ui:ScrollView name="actions" class="actions" horizontal-scroller-visibility="Hidden" />
     </ui:VisualElement>
   </ui:VisualElement>

@@ -1,5 +1,5 @@
 import { freeSpot } from "./arrange";
-import { newId } from "./create";
+import { newId, unsetId } from "./create";
 import type { Block, Project, Scene } from "./model";
 
 /** The same blocks, with IDs of their own. */
@@ -7,8 +7,15 @@ export function copyBlocks(blocks: Block[]): Block[] {
   return blocks.map((block) => {
     const id = newId("blocks");
     switch (block.type) {
-      case "choice":
-        return { ...block, id, options: block.options.map((o) => ({ ...o, id: newId("options") })) };
+      case "choice": {
+        const options = block.options.map((o) => ({ ...o, id: newId("options") }));
+        const copy = { ...block, id, options };
+        if (block.timeLimit) {
+          const index = block.options.findIndex((o) => o.id === block.timeLimit!.option);
+          copy.timeLimit = { ...block.timeLimit, option: options[index]?.id ?? unsetId("options") };
+        }
+        return copy;
+      }
       case "check":
         return { ...block, id, branches: block.branches.map((b) => ({ ...b, id: newId("branches") })) };
       case "chance":

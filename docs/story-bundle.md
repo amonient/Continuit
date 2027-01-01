@@ -62,6 +62,7 @@ A field is left out when it has its usual value.
 | `start` of an item or flag | 0, or off |
 | `repeatable` | no |
 | `emotion`, `prompt` | empty |
+| `timeLimit` | the player has all the time they want |
 
 ## Playing it
 
@@ -103,6 +104,10 @@ as well:
 - **Chance.** Roll when play gets there, not before, and do it evenly: with weights 30 and 70, the
   first comes up in 30 of 100 rolls. The weights together can be more than 2,147,483,647. Games may
   want to show dice of their own, so let them take over the roll if they ask for it.
+- **Time limits.** When the `seconds` of a [`timeLimit`](story-format.md#blocks) are over, pick its
+  `option`, as if the player had. If that is ruled out or does not exist, there is no limit. Let time
+  stand still while the game is paused. Not everyone can choose that fast, so let players turn limits
+  off.
 - **Visits.** Work out which scenes [can return](story-rules.md#visits) once, when the story is
   read. Leaving a scene marks it and everything that stops waiting as played, and only then is every
   `until` looked at. Put the places that wait in a saved game too. If one is gone when the save is
@@ -123,7 +128,7 @@ Version 4 added `wordings`. A story without them is still written as version 3 o
 no list of them. Version 3 added the `chance` and `visit` blocks, and `"return"`. A story without any of these is
 written as version 2, so that older players can go on with it. Version 2 added values and styles in text, and `playerName`. `language`
 and `translations` came later, and a player that does not know them plays the story as it was
-written.
+written. So did `timeLimit`, without which players have all the time they want.
 
 ## Testing a player
 

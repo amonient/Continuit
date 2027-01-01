@@ -66,6 +66,16 @@ describe("The simulator", () => {
     expect(asked[0]).toEqual({ scene: null, setup: [], moves: [] });
   });
 
+  it("says what happens when nobody picks in time", async () => {
+    const project = structuredClone(linear);
+    const answer = project.scenes["scn_carriage"]!.blocks[1]!;
+    if (answer.type === "choice") answer.timeLimit = { seconds: 1, option: "opt_lie" };
+    stayAt({ now: choice });
+    show(project);
+    await click(screen.getByRole("button", { name: "Play" }));
+    expect(await pane().findByRole("button", { name: /Picked by itself after 1 second$/ })).toBeTruthy();
+  });
+
   it("starts at any scene, and shows which options are ruled out and why", async () => {
     const project = structuredClone(linear);
     const answer = project.scenes["scn_carriage"]!.blocks[1]!;

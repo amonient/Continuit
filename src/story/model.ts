@@ -245,6 +245,13 @@ export interface ChoiceBlock {
   id: string;
   prompt?: string;
   options: ChoiceOption[];
+  timeLimit?: TimeLimit;
+}
+
+/** How long the player has, and the option that is picked when time is up. */
+export interface TimeLimit {
+  seconds: number;
+  option: string;
 }
 
 export interface ChoiceOption {

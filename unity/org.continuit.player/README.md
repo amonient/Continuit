@@ -61,6 +61,23 @@ if (play.Now is Roaming roaming)
         if (scene.Area?.Id == "are_harbour") play.Enter(scene);
 ```
 
+## Choices with a time limit
+
+`choice.TimeLimit` is how many seconds the player has, or 0 when they have all the time they want.
+Your game keeps the time, as only it knows when it is paused. When time is up, pick
+`choice.TimeUp`:
+
+```csharp
+void Update()
+{
+    if (!(play.Now is Choice choice) || choice.TimeLimit == 0) return;
+    waited += Time.deltaTime; // Set it to 0 when a choice comes up.
+    if (waited >= choice.TimeLimit) play.Pick(choice.TimeUp);
+}
+```
+
+Not everyone can read or press a button in time, so let players turn time limits off.
+
 ## Chance
 
 What the author left to chance is rolled by the player, and your game does not notice. To show dice

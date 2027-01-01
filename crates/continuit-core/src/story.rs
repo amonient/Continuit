@@ -591,9 +591,17 @@ impl<'a> Compiler<'a> {
                 }
             }
             Block::Choice {
-                options, prompt, ..
+                options,
+                prompt,
+                time_limit,
+                ..
             } => Step::Choice({
                 self.text(prompt, true);
+                if let Some(TimeLimit { option, .. }) = time_limit
+                    && !options.iter().any(|o| o.id == *option)
+                {
+                    self.missing(option.as_str());
+                }
                 options
                     .iter()
                     .map(|option| {

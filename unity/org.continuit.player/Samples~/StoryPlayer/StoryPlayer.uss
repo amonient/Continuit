@@ -70,9 +70,15 @@
   white-space: normal;
 }
 
+.time {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 22px;
+}
+
 .actions {
   flex-shrink: 1;
-  margin-top: 40px;
+  margin-top: 12px;
 }
 
 .action {

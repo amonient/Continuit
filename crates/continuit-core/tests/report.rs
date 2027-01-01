@@ -153,6 +153,28 @@ fn a_story_that_cannot_end_is_broken_once_every_link_is_decided() {
 }
 
 #[test]
+fn what_time_picks_has_to_be_an_option() {
+    let problems = |option: &str| {
+        let mut blocks = choice(json!([{"id": "opt_1", "text": "", "to": {"scene": "scn_end"}}]));
+        blocks[0]["timeLimit"] = json!({"seconds": 5, "option": option});
+        let project = scenes(json!({
+            "scn_a": {"name": "", "blocks": blocks},
+            "scn_end": {"name": "", "next": "ending"}
+        }));
+        let (instant, routes) = all(&project);
+        assert_eq!(routes.alerts, []);
+        instant
+            .iter()
+            .map(|a| a.problem.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(problems("opt_1"), []);
+    assert_eq!(problems("opt_unset"), [Problem::NotChosen]);
+    let id = "opt_gone".to_owned();
+    assert_eq!(problems("opt_gone"), [Problem::Missing { id }]);
+}
+
+#[test]
 fn one_mistake_is_one_alert() {
     // The condition can never hold, so of course the option is out of reach.
     let never = json!({"type": "all", "of": [

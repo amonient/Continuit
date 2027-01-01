@@ -141,6 +141,10 @@ namespace Continuit
     internal sealed class ChoiceStep : Step
     {
         public string Prompt;
+        /// <summary>In seconds, or 0 without a time limit.</summary>
+        public int TimeLimit;
+        /// <summary>The ID of the option that is picked when time is up.</summary>
+        public string TimeUp;
         public readonly List<OptionStep> Options = new List<OptionStep>();
     }
 
@@ -467,6 +471,12 @@ namespace Continuit
                     return line;
                 case "choice":
                     var choice = new ChoiceStep { Prompt = Translated(json.Text("id"), json.Text("prompt") ?? "") };
+                    var limit = json.Object("timeLimit");
+                    if (limit != null)
+                    {
+                        choice.TimeLimit = limit.Number("seconds");
+                        choice.TimeUp = limit.Text("option");
+                    }
                     foreach (var option in json.Objects("options"))
                         choice.Options.Add(new OptionStep
                         {

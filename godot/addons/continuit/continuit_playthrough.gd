@@ -503,6 +503,9 @@ func _look() -> ContinuitMoment:
 				option.text = Text.plain(runs)
 				option.rich_text = Text.rich(runs)
 				(moment.options if _holds(each.when) else moment.ruled_out).append(option)
+				if step.time_limit > 0 and option.id == step.time_up and moment.options.has(option):
+					moment.time_up = option
+					moment.time_limit = step.time_limit
 			if moment.options.is_empty():
 				return _stuck(ContinuitMoment.Reason.NO_OPTION, moment.scene)
 		_At.ROAMING:

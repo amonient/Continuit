@@ -91,6 +91,11 @@ var presence := Presence.HERE
 var options: Array[Option] = []
 ## Options whose condition does not hold, for games that show them greyed out.
 var ruled_out: Array[Option] = []
+## How many seconds the player has, or 0 when they have all the time they want. Your game keeps
+## the time, and picks [member time_up] when it is over.
+var time_limit := 0
+## The one of [member options] to pick when time is up. [code]null[/code] without a limit.
+var time_up: Option
 
 ## Of chance: what can come up, in the author's order.
 var outcomes: Array[Outcome] = []

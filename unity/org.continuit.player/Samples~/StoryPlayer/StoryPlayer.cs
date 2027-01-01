@@ -16,9 +16,13 @@ public sealed class StoryPlayer : MonoBehaviour
 
     Story loaded;
     Playthrough play;
-    Label where, speaker, text;
+    Label where, speaker, text, time;
     ScrollView actions;
     Button load;
+
+    /// <summary>The choice that time is running out for, and how many seconds are left.</summary>
+    Choice timed;
+    float left;
 
     void OnEnable()
     {
@@ -26,6 +30,7 @@ public sealed class StoryPlayer : MonoBehaviour
         where = root.Q<Label>("where");
         speaker = root.Q<Label>("speaker");
         text = root.Q<Label>("text");
+        time = root.Q<Label>("time");
         actions = root.Q<ScrollView>("actions");
         load = root.Q<Button>("load");
         load.clicked += Load;
@@ -45,6 +50,7 @@ public sealed class StoryPlayer : MonoBehaviour
     void Begin(Playthrough next)
     {
         play = next;
+        timed = null;
         // Tells of every step, and of changes your game makes, such as
         // play.GiveItem("itm_rope") when the player picks one up.
         play.Changed += ShowNow;
@@ -60,8 +66,30 @@ public sealed class StoryPlayer : MonoBehaviour
 
     void Load() => Begin(Playthrough.Load(loaded, PlayerPrefs.GetString(SaveKey)));
 
+    void Update()
+    {
+        if (timed == null) return;
+        // Stands still while your game is paused with Time.timeScale.
+        left -= Time.deltaTime;
+        if (left <= 0) Pick(timed.TimeUp);
+        else ShowTime();
+    }
+
+    void Pick(Option option)
+    {
+        timed = null;
+        play.Pick(option);
+    }
+
+    void ShowTime() => time.text = timed == null ? "" : $"Seconds left: {Mathf.CeilToInt(left)}";
+
     void ShowNow()
     {
+        // The same choice is shown again after saving, and goes on with the time it had.
+        var before = timed;
+        timed = play.Now is Choice now && now.TimeLimit > 0 ? now : null;
+        if (timed != null && before?.Id != timed.Id) left = timed.TimeLimit;
+        ShowTime();
         load.SetEnabled(PlayerPrefs.HasKey(SaveKey));
         actions.Clear();
         var scene = play.Now.Scene?.Name ?? "";
@@ -75,7 +103,7 @@ public sealed class StoryPlayer : MonoBehaviour
             case Choice choice:
                 // Without a question, it answers the line before it.
                 if (choice.Prompt != "" || where.text != scene) Show(scene, "", choice.RichPrompt);
-                foreach (var option in choice.Options) AddAction(option.RichText, () => play.Pick(option));
+                foreach (var option in choice.Options) AddAction(option.RichText, () => Pick(option));
                 foreach (var option in choice.RuledOut) AddAction(option.RichText, null);
                 break;
             case Roaming roaming:

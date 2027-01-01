@@ -60,6 +60,23 @@ if play.now.kind == ContinuitMoment.Kind.ROAMING:
 
 Everything is described in Godot's own help too. Press F1 and search for `Continuit`.
 
+## Choices with a time limit
+
+`play.now.time_limit` is how many seconds the player has for a choice, or 0 when they have all the
+time they want. Your game keeps the time, as only it knows when it is paused. When time is up, pick
+`time_up`:
+
+```gdscript
+func _process(delta: float) -> void:
+	if play.now.time_limit == 0:
+		return
+	waited += delta # Set it to 0 when a choice comes up.
+	if waited >= play.now.time_limit:
+		play.pick(play.now.time_up.id)
+```
+
+Not everyone can read or press a button in time, so let players turn time limits off.
+
 ## Chance
 
 What the author left to chance is rolled by the player, and your game does not notice. To show dice

@@ -197,6 +197,10 @@ class _Step:
 	var text: String
 	var presence := ContinuitMoment.Presence.HERE
 	var options: Array[_Option] = []
+	## In seconds, or 0 without a time limit.
+	var time_limit := 0
+	## The ID of the option that is picked when time is up.
+	var time_up: String
 	var changes: Array[_Change] = []
 	var branches: Array[_Branch] = []
 	var otherwise: int
@@ -612,6 +616,10 @@ func _read_block(json: Dictionary, presence: int) -> _Step:
 		"choice":
 			step.does = _Does.CHOICE
 			step.text = _translated(step.id, _text(json, "prompt"))
+			var limit: Variant = json.get("timeLimit")
+			if limit is Dictionary:
+				step.time_limit = _number(limit, "seconds")
+				step.time_up = _text(limit, "option")
 			for each in _objects(json, "options"):
 				var option := _Option.new()
 				option.id = _text(each, "id")

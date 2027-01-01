@@ -442,6 +442,7 @@ impl Log<'_> {
                     id: block,
                     options,
                     prompt,
+                    ..
                 } = &self.project.scenes[id].blocks[block]
                 else {
                     unreachable!("only choices have options");

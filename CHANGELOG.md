@@ -1,5 +1,13 @@
 # What changed
 
+## Not released yet
+
+- Choices with a time limit: say how many seconds the player has, and which option is picked when time
+  is up. It works on web pages, where readers can turn time limits off, and in Unity and Godot
+
+Projects are saved in a newer format, which 1.5.0 cannot open. Games need the new player for Unity or
+Godot to have time limits. In the older one, players have all the time they want.
+
 ## 1.5.0
 
 - Rules of your own: say what must never happen, must always be true or must be possible, such as

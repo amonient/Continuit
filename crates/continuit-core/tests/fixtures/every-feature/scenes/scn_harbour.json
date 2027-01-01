@@ -159,7 +159,11 @@
           "id": "opt_todo",
           "text": "Something else"
         }
-      ]
+      ],
+      "timeLimit": {
+        "seconds": 8,
+        "option": "opt_todo"
+      }
     }
   ],
   "next": "leave"

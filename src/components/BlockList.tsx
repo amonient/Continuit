@@ -6,9 +6,11 @@ import { copy, useCopied } from "../editor/clipboard";
 import { editor, useProject } from "../editor/editor";
 import { copyBlocks } from "../story/copy";
 import { arePercentages, share } from "../story/chance";
-import { newBlock, newBranch, newOption, newOutcome } from "../story/create";
+import { newBlock, newBranch, newOption, newOutcome, unsetId } from "../story/create";
+import { limitOf } from "../story/limits";
 import { canReturn, reachesEnd } from "../story/links";
 import type { Block, ChanceBlock, CheckBlock, ChoiceBlock, DialogueBlock, Presence, VisitBlock } from "../story/model";
+import { inShort } from "../story/text";
 import { ConditionField, OptionalCondition } from "./ConditionEditor";
 import { EffectList } from "./EffectList";
 import {
@@ -329,7 +331,7 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
                 mark={marks.get(option.id)}
                 index={index}
                 list={options}
-                onChange={(options) => onChange({ ...block, options })}
+                onChange={(options) => onChange(withOptions(block, options))}
               />
               <div className="space-y-2">
                 <Writing
@@ -365,7 +367,67 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
       <AddButton onClick={() => onChange({ ...block, options: [...options, newOption()] })}>
         Add option
       </AddButton>
+      <TimeLimit block={block} onChange={onChange} />
     </>
+  );
+}
+
+/** What time picks has to be chosen again when that option is removed. */
+function withOptions(block: ChoiceBlock, options: ChoiceBlock["options"]): ChoiceBlock {
+  const { timeLimit } = block;
+  if (!timeLimit || options.some((o) => o.id === timeLimit.option)) return { ...block, options };
+  return { ...block, options, timeLimit: { ...timeLimit, option: unsetId("options") } };
+}
+
+function TimeLimit({ block, onChange }: { block: ChoiceBlock; onChange: Change<Block> }) {
+  const world = useProject((p) => p.world);
+  const { options, timeLimit } = block;
+  if (!timeLimit) {
+    if (options.length === 0) return null;
+    return (
+      // The last option is often the one that says or does nothing.
+      <AddButton onClick={() => onChange({ ...block, timeLimit: { seconds: 10, option: options.at(-1)!.id } })}>
+        Add a time limit
+      </AddButton>
+    );
+  }
+  const isChosen = options.some((o) => o.id === timeLimit.option);
+  const names = options.map((option, index): [string, string] => [
+    option.id,
+    `${index + 1}. ${inShort(option.text, world) || "Untitled option"}`,
+  ]);
+  return (
+    <fieldset className="space-y-2 border-t border-line pt-2.5">
+      <legend className="sr-only">Time limit</legend>
+      <div className="flex items-center gap-2">
+        <p className="flex-1 font-medium">Time limit</p>
+        <NumberInput
+          label="Seconds"
+          className="w-20"
+          min={1}
+          value={timeLimit.seconds}
+          onChange={(seconds, merge) => onChange({ ...block, timeLimit: { ...timeLimit, seconds } }, merge)}
+        />
+        <span>{timeLimit.seconds === 1 ? "second" : "seconds"}</span>
+        <IconButton
+          icon="remove"
+          label="Remove time limit"
+          onClick={() => onChange({ ...block, timeLimit: undefined })}
+        />
+      </div>
+      <Titled title="When time is up, pick">
+        <Select
+          label="When time is up, pick"
+          value={isChosen ? timeLimit.option : unsetId("options")}
+          unfinished={!isChosen}
+          options={isChosen ? names : [[unsetId("options"), "Choose an option"], ...names]}
+          onChange={(option) => onChange({ ...block, timeLimit: { ...timeLimit, option } })}
+        />
+      </Titled>
+      {limitOf(block)?.option.when && (
+        <p className="text-muted">When that option is not offered, the player has all the time they want.</p>
+      )}
+    </fieldset>
   );
 }
 

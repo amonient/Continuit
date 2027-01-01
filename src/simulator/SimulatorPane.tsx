@@ -9,6 +9,7 @@ import { Said } from "../components/Writing";
 import { editor, useProject } from "../editor/editor";
 import { roll } from "../story/chance";
 import { describe, describeEffect } from "../story/describe";
+import { inSeconds, limitOf } from "../story/limits";
 import type { Block, ChoiceBlock, DialogueBlock, Project } from "../story/model";
 import { playerName, wordsOf, type Fill } from "../story/text";
 import type { Fact, Now, PlayEvent, SpeakerProblem, Values } from "./model";
@@ -373,6 +374,7 @@ function Options({ now, project }: { now: Now & { type: "choice" | "noOption" };
   const block = blockOf(project, now);
   if (block?.type !== "choice") return null;
   const open = now.type === "choice" ? now.options : [];
+  const limit = limitOf(block, open);
   return (
     <div className="mb-3">
       {block.prompt && (
@@ -395,6 +397,11 @@ function Options({ now, project }: { now: Now & { type: "choice" | "noOption" };
                 <span className="font-medium">
                   {option.text ? <Spoken text={option.text} values={now.values} project={project} /> : "Untitled option"}
                 </span>
+                {limit?.option === option && (
+                  <span className="block text-[15px] text-muted">
+                    Picked by itself after {inSeconds(limit.seconds)}
+                  </span>
+                )}
                 {!isOpen && option.when && (
                   <span className="block text-[15px]">Needs: {describe(option.when, project)}</span>
                 )}

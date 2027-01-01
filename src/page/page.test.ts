@@ -1,5 +1,5 @@
 import page from "virtual:story-page";
-import { beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Move } from "../simulator/model";
 import type { Block, Scene } from "../story/model";
 // The hub sample, exported by the engine.
@@ -142,6 +142,86 @@ test("plays a story to its end", async () => {
   ]);
   expect(id("now").textContent).toBe("The end");
   expect(document.body.querySelector("main")!.textContent).not.toContain("Secret ending");
+});
+
+describe("A choice with a time limit", () => {
+  const timed = (option = "opt_swim") =>
+    lamp(({ jetty }) => {
+      const choice = jetty.blocks[1]!;
+      if (choice.type === "choice") choice.timeLimit = { seconds: 5, option };
+    });
+  const timer = () => id("now").querySelector('[role="timer"]');
+  const wait = (seconds: number) => vi.advanceTimersByTime(seconds * 1000);
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    wait(60);
+    vi.useRealTimers();
+  });
+
+  test("is made for the reader when time is up, and not before", async () => {
+    await open(timed());
+    wait(60);
+    press("Continue");
+    expect(timer()!.textContent).toBe("Seconds left 5");
+    wait(2.1);
+    expect(timer()!.textContent).toBe("Seconds left 3");
+    wait(2.5);
+    expect(said()).toHaveLength(1);
+    wait(1);
+    expect(said().slice(0, 3)).toEqual(["<b>Dark</b> water.", "What now?", "Swim"]);
+    expect(timer()).toBeNull();
+    // The next line has all the time there is.
+    const before = said();
+    wait(60);
+    expect(said()).toEqual(before);
+    // Back gives all of the time again, and choosing in time ends it.
+    id("back").click();
+    expect(timer()!.textContent).toBe("Seconds left 5");
+    wait(4);
+    press("Swim");
+    wait(60);
+    expect(said()).toEqual(before);
+  });
+
+  test("waits while the page cannot be seen, or a note is written", async () => {
+    await open(timed(), { notes: true });
+    press("Continue");
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    wait(60);
+    hidden.mockReturnValue(false);
+    press("Leave a note");
+    wait(60);
+    expect(timer()!.textContent).toBe("Seconds left 5");
+    press("Done");
+    wait(5.5);
+    expect(said()).toContain("Swim");
+  });
+
+  test("can be had without, which the page remembers", async () => {
+    await open(timed());
+    press("Continue");
+    wait(3);
+    expect(id("limits").textContent).toBe("Turn time limits off");
+    id("limits").click();
+    wait(60);
+    expect([timer(), buttons().map((b) => b.textContent)]).toEqual([null, ["Swim"]]);
+    await open(timed());
+    expect(timer()).toBeNull();
+    id("limits").click();
+    expect(timer()!.textContent).toBe("Seconds left 5");
+  });
+
+  test("has no limit while time would pick what is ruled out", async () => {
+    await open(timed("opt_light"));
+    press("Continue");
+    wait(60);
+    expect([timer(), buttons().map((b) => b.textContent)]).toEqual([null, ["Swim"]]);
+  });
+
+  test("is the only thing that brings up time limits", async () => {
+    await open(lamp());
+    expect(id("limits").hidden).toBe(true);
+  });
 });
 
 test("goes back, and to the beginning only when sure", async () => {

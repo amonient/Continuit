@@ -8,7 +8,9 @@ use continuit_core::bundle;
 use continuit_core::id::*;
 use continuit_core::model::*;
 use continuit_core::play::{Action, Moment, State, Stuck};
+use continuit_core::simulator;
 use continuit_core::story::{Story, Subject};
+use continuit_core::variety::Variety;
 use planted::*;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -154,28 +156,44 @@ fn other_files_are_not_mistaken_for_a_bundle() {
 // ---- What players are compared with ----
 
 /// Every situation play can get to, in the order they are found, with what each
-/// action leads to: a place in the list, or null when that is past `most`.
+/// action leads to: a place in the list, or null when that is past `most`. Words that
+/// vary by themselves go on along the way that found each situation. Where another way
+/// there has other words, those come third.
 fn walk(project: &Project, most: usize) -> Value {
     let story = Story::new(project);
     let start = story.start();
     let mut known = HashMap::from([(start.clone(), 0)]);
-    let mut states = vec![start];
+    let seed = project.scenes.len() as u32 * 2_654_435;
+    let mut states = vec![(start, Variety::new(project, seed))];
     let mut walked = Vec::new();
     while walked.len() < most.min(states.len()) {
-        let state = states[walked.len()].clone();
+        let (state, variety) = states[walked.len()].clone();
         let mut next = Vec::new();
         for (name, action) in actions(project, &story, &state) {
             let after = story.act(&state, action).unwrap();
+            let mut varied = variety.clone();
+            if let Moment::Line { scene, block } | Moment::Choice { scene, block, .. } =
+                story.moment(&state)
+            {
+                let left = &project.scenes[story.scene_id(scene)].blocks[block];
+                varied.go_on(project, simulator::texts(left));
+            }
+            let text = says(project, &story, &varied, &after);
             let index = *known.entry(after.clone()).or_insert_with(|| {
-                states.push(after);
+                states.push((after, varied));
                 states.len() - 1
             });
-            next.push(json!([name, (index < most).then_some(index)]));
+            let (found, usual) = &states[index];
+            if says(project, &story, usual, found) == text {
+                next.push(json!([name, (index < most).then_some(index)]));
+            } else {
+                next.push(json!([name, (index < most).then_some(index), text]));
+            }
         }
         let values = (0..story.variables().len()).map(|v| state.value(v));
         walked.push(json!({
             "now": describe(project, &story, &state),
-            "says": says(project, &story, &state),
+            "says": says(project, &story, &variety, &state),
             "values": values.collect::<Vec<_>>(),
             "next": next,
         }));
@@ -184,6 +202,7 @@ fn walk(project: &Project, most: usize) -> Value {
     json!({
         "story": bundle::render(project),
         "variables": variables.collect::<Vec<_>>(),
+        "seed": seed,
         "isWhole": walked.len() == states.len(),
         "states": walked,
     })
@@ -251,7 +270,7 @@ fn describe(project: &Project, story: &Story, state: &State) -> String {
 
 /// What the player gets to read, with the values in it. The stars in these
 /// stories are all for styling. Options are sorted by ID.
-fn says(project: &Project, story: &Story, state: &State) -> Vec<String> {
+fn says(project: &Project, story: &Story, variety: &Variety, state: &State) -> Vec<String> {
     let texts = match story.moment(state) {
         Moment::Line { scene, block } | Moment::Choice { scene, block, .. } => {
             match &project.scenes[story.scene_id(scene)].blocks[block] {
@@ -273,7 +292,8 @@ fn says(project: &Project, story: &Story, state: &State) -> Vec<String> {
     let fill = |text: &String| {
         let mut text = text.clone();
         for (index, wording) in project.world.wordings.iter().enumerate() {
-            let words = wording.says(story.case_of(index, state));
+            let case = variety.case_of(project, index);
+            let words = wording.says(case.unwrap_or_else(|| story.case_of(index, state)));
             text = text.replace(&format!("{{{}}}", wording.id), words);
         }
         text = text.replace('*', "").replace("{player}", player);
@@ -326,6 +346,8 @@ fn stretched(seed: u64) -> Project {
         "{itm_i} {itm_big} {fac_f}{fac_big}",
         "{flg_x} {Name} {",
         "{wrd_a}, *{wrd_b}* {wrd_gone}",
+        "{wrd_c}",
+        "{wrd_d}-{wrd_c}",
     ];
     if rng.u8(..3) > 0 {
         let scenes = project.scenes.len();
@@ -335,6 +357,16 @@ fn stretched(seed: u64) -> Project {
                 {"id": "cas_2", "when": random::condition(rng, scenes, 1)}]},
             {"id": "wrd_b", "name": "", "cases": [
                 {"id": "cas_3", "when": random::condition(rng, scenes, 2), "text": "{wrd_gone}!"}]}]));
+        for id in ["wrd_c", "wrd_d"] {
+            let varies = ["inOrder", "around", "random", "random"][rng.usize(..4)];
+            let texts = ["first", "*day* {day}", "", "{stt_n}", "fifth"];
+            let cases: Vec<_> = (0..rng.usize(..6))
+                .map(|i| json!({"id": format!("cas_{id}{i}"), "text": texts[i]}))
+                .collect();
+            let wording =
+                json!({"id": id, "name": "", "varies": varies, "cases": cases, "text": "none"});
+            project.world.wordings.push(from(wording));
+        }
     }
     project.settings.player_name = rng.bool().then(|| "Wren".into());
     for block in project.scenes.values_mut().flat_map(|s| &mut s.blocks) {

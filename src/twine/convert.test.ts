@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Condition } from "../story/model";
 import { outline } from "../test/outline";
 import { importTwine } from "./convert";
 import { readTwine } from "./file";
@@ -175,14 +176,73 @@ describe("Values", () => {
 });
 
 describe("Conditions", () => {
-  it("writes a sentence once for each way it can go", () => {
+  /** The lines of a passage that has only text. */
+  const says = (text: string) => sugarcube(`:: Start\n${text}`).filter((line) => line.startsWith('"'));
+
+  it("makes words that vary of what depends on something in a sentence", () => {
     expect(harlowe(":: Start\nThe door is (if: $open)[open](else:)[shut].")).toEqual([
       "flag open",
       "# Start (start)",
-      '"The door is open." if open',
-      '"The door is shut." if not open',
+      '"The door is {open if open | shut}."',
       "-> ending",
     ]);
+    expect(says("It is <<if $a>>one<<elseif $b>>''two''<<else>>''three''<</if>> now.")).toEqual([
+      '"It is {one if a | **two** if b | **three**} now."',
+    ]);
+    expect(says("You <<if $a>>see <<if $b>>two<<else>>one<</if>> <</if>>go.")).toEqual([
+      '"You {see two  if (a and b) | see one  if a | }go."',
+    ]);
+  });
+
+  it("leaves no double spaces where there is nothing to say", () => {
+    expect(says("You have <<if $a>>old<</if>> boots.")).toEqual(['"You have {old  if a | }boots."']);
+    expect(says("You wait <<if $a>>again<</if>>")).toEqual(['"You wait{ again if a | }"']);
+    expect(says("<<if $a>>Well,<</if>> come in.")).toEqual(['"{Well,  if a | }come in."']);
+  });
+
+  it("says the same as Twine, whatever holds", () => {
+    const parts = ["", " ", "<<if $a>>x<</if>>", "<<if $b>>y <</if>>", "<<if $a>> z<<else>>w<</if>>", "<<if $b>><<if $a>>u<</if>> <</if>>", ", and"];
+    let compared = 0;
+    for (const one of parts) for (const two of parts) for (const three of parts) for (const end of ["go", " go", ""]) {
+      const text = `You ${one}${two}${three}${end}`;
+      const { project } = imported("SugarCube", `:: Start\n${text}`);
+      const flag = (name: string) => project.world.flags.find((f) => f.name === name)?.id;
+      for (const a of [true, false]) for (const b of [true, false]) {
+        const on = new Map([[flag("a"), a], [flag("b"), b]]);
+        const holds = (when?: Condition): boolean => {
+          if (!when) return true;
+          if (when.type === "all") return when.of.every(holds);
+          if (when.type === "flag") return on.get(when.flag) === when.is;
+          throw Error(when.type);
+        };
+        const said = Object.values(project.scenes)[0]!.blocks.flatMap((block) => {
+          if (block.type !== "dialogue" || !holds(block.when)) return [];
+          return block.text.replace(/\{(\w+)\}/g, (_, id: string) => {
+            const wording = project.world.wordings.find((w) => w.id === id)!;
+            return (wording.cases!.find((c) => holds(c.when)) ?? wording).text ?? "";
+          });
+        });
+        const inTwine = text
+          .replaceAll("<<if $b>><<if $a>>u<</if>> <</if>>", b ? `${a ? "u" : ""} ` : "")
+          .replaceAll("<<if $a>> z<<else>>w<</if>>", a ? " z" : "w")
+          .replaceAll("<<if $a>>x<</if>>", a ? "x" : "")
+          .replaceAll("<<if $b>>y <</if>>", b ? "y " : "");
+        // Twine has two spaces in a row too where conditions next to each other say nothing.
+        const tidy = (words: string) => words.replace(/ {2,}/g, " ").trim();
+        expect(tidy(said.join("")), text).toBe(tidy(inTwine));
+        compared++;
+      }
+    }
+    expect(compared).toBe(4116);
+  });
+
+  it("uses the same words again, and names them by what they say", () => {
+    const { project } = imported("SugarCube", ":: Start\nA <<if $a>>b<<else>>c<</if>> d.\n\nE <<if $a>>b<<else>>c<</if>> f.");
+    expect(project.world.wordings.map(({ name }) => name)).toEqual(["b or c"]);
+  });
+
+  it("writes a sentence once for each way it can go when all of it depends on something", () => {
+    expect(says("<<if $a>>she waves<<else>>she leaves<</if>>")).toEqual(['"she waves" if a', '"she leaves" if not a']);
   });
 
   it("keeps whole sentences apart", () => {
@@ -296,18 +356,24 @@ describe("Chance", () => {
     expect(lines.slice(at, at + 4)).toEqual(["# Start: Run", "% chance", "% 50 -> A", "% 50 -> B"]);
   });
 
-  it("writes a sentence once for each text that can come up", () => {
-    expect(harlowe(':: Start\nIt is (either: "hot","cold","wet").')).toEqual([
+  it("makes random words of texts that are as likely as each other", () => {
+    expect(harlowe(':: Start\nIt is (either: "hot","*cold*","wet").')).toEqual([
+      "# Start (start)",
+      '"It is {random: hot | \\*cold\\* | wet}."',
+      "-> ending",
+    ]);
+  });
+
+  it("remembers what came up when some texts come up more often", () => {
+    expect(harlowe(':: Start\nIt is (either: "hot","hot","cold","wet").')).toEqual([
       "flag Start: hot",
       "flag Start: cold",
       "# Start (start)",
       "% chance",
-      "% 1 -> continue (Start: hot = true, Start: cold = false)",
-      "% 1 -> continue (Start: hot = false, Start: cold = true)",
-      "% 1 -> continue (Start: hot = false, Start: cold = false)",
-      '"It is hot." if Start: hot',
-      '"It is cold." if (not Start: hot and Start: cold)',
-      '"It is wet." if (not Start: hot and not Start: cold)',
+      "% 50 -> continue (Start: hot = true, Start: cold = false)",
+      "% 25 -> continue (Start: hot = false, Start: cold = true)",
+      "% 25 -> continue (Start: hot = false, Start: cold = false)",
+      '"It is {hot if Start: hot | cold if Start: cold | wet}."',
       "-> ending",
     ]);
     expect(sugarcube(":: Start\nYou see <<= random(1, 50)>> birds.")).toContain("left: random, random(1, 50)");

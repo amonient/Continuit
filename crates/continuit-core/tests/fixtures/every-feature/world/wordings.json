@@ -29,5 +29,23 @@
   {
     "id": "wrd_never",
     "name": "Nothing yet"
+  },
+  {
+    "id": "wrd_gulls",
+    "name": "What gulls do",
+    "varies": "random",
+    "cases": [
+      {
+        "id": "cas_cry",
+        "text": "cry"
+      },
+      {
+        "id": "cas_wheel",
+        "text": "wheel over *you*"
+      },
+      {
+        "id": "cas_gone"
+      }
+    ]
   }
 ]

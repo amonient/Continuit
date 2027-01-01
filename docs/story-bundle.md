@@ -74,6 +74,11 @@ as well:
 - **Wordings.** Read what a [wording](story-format.md#wordings) says for values and styles on its
   own, in the language that is shown, and then put it in its place. Styles around it are added to its
   own. A wording in another one stays as it is written, and so does one that does not exist.
+- **Wordings that vary.** Keep the place of each in the saved game, by the ID of its case. They go on
+  when the player continues from a line or picks an option, before anything else happens. An option
+  that is ruled out counts as shown. Any dice will do for the random ones. Continuit's own players use
+  the same in all of them, to be tested against each other: see
+  [`variety.rs`](../crates/continuit-core/src/variety.rs).
 - **Languages.** Show a text from `translations` in its place where there is one. Without one, or
   for an empty one, show the author's. It changes nothing about how the story plays.
 - **Start values.** Items, stats and factions begin at `start`, within their

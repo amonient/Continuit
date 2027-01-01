@@ -211,6 +211,12 @@ Words that depend on what happened, for any [text](#text) to show. They change n
   can be left out, and then there is nothing in its place.
 - The words can have values and styles of their own. A style around `{wrd_mara_calls_you}` goes for
   all of them too, and one that begins in the wording has to end there.
+- With `varies`, it goes through its `cases` by itself, whatever their `when`, and `text` only counts
+  when there are none. `"inOrder"` begins at the first and stays at the last, `"around"` begins again
+  after the last, and `"random"` picks any. Each goes on when the player leaves a line or choice that
+  shows it, by one step however often it is in there. With three cases or more, `"random"` never picks
+  the same one twice in a row.
+- A case without a `when` always holds.
 - A wording in another wording is shown as it is written, and is worth a look to the checks.
 
 ## Tags and sticky notes

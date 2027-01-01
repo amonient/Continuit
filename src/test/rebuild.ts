@@ -442,14 +442,21 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     await link(inspector(), "After the last block", scene.next);
   }
 
-  for (const { name, cases = [], text = "" } of world.wordings) {
+  for (const { name, varies, cases = [], text = "" } of world.wordings) {
     await go("wordings", name);
+    if (varies) {
+      await type(inspector().getByLabelText("It changes"), varies);
+      // Those that were there are its first two texts.
+      for (let i = 2; i < cases.length; i++) await press(inspector(), "Add another text");
+      for (const [i, one] of cases.entries()) await type(inspector().getByLabelText(`Text ${i + 1}`), one.text ?? "");
+      continue;
+    }
     // There is one to begin with.
     for (let i = 1; i < cases.length; i++) await press(inspector(), "Add another case");
     if (cases.length === 0) await click(inspector().getByLabelText("Remove case 1"));
     const list = () => within(inspector().getByLabelText("Cases")).queryAllByRole("listitem");
     for (const [i, one] of cases.entries()) {
-      await condition(underLegend(part(list()[i]!), "If"), one.when);
+      await condition(underLegend(part(list()[i]!), "If"), one.when!);
       await type(part(list()[i]!).getByLabelText("It says"), one.text ?? "");
     }
     await type(inspector().getByLabelText(cases.length > 0 ? "Otherwise it says" : "It always says"), text);

@@ -16,6 +16,7 @@ pub mod simulator;
 pub mod store;
 pub mod story;
 pub mod text;
+pub mod variety;
 
 use serde::Serialize;
 

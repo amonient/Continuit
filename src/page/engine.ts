@@ -11,7 +11,7 @@ interface Exports {
 }
 
 /** Plays the moves from the start of the story. */
-export type Play = (moves: Move[]) => Played;
+export type Play = (moves: Move[], seed?: number) => Played;
 
 /** `engine` is WebAssembly in base64, and `story` is a story bundle. */
 export async function load(engine: string, story: string): Promise<Play> {
@@ -27,8 +27,8 @@ export async function load(engine: string, story: string): Promise<Play> {
 
   ask(story);
   if (!open()) throw Error("The story cannot be read.");
-  return (moves) => {
-    ask(JSON.stringify({ scene: null, setup: [], moves }));
+  return (moves, seed) => {
+    ask(JSON.stringify({ scene: null, setup: [], moves, seed }));
     const length = play();
     if (!length) throw Error("The moves cannot be read.");
     return JSON.parse(new TextDecoder().decode(new Uint8Array(memory.buffer, answer(), length)));

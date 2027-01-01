@@ -7,6 +7,10 @@
   to where a rule is broken
 - Words that depend on what happened: select a few words in a line, press **Vary**, and say what they
   are instead and when. Use the same words in as many lines as you like
+- Words that are others each time they come up: in order, over and over, or at random. For small talk,
+  weather, and someone who is asked the same thing again
+- Twine stories come in tidier: a few words inside an `if` become words that change, in one line,
+  where there used to be a copy of the whole line for each
 - Coloured tags for scenes, such as "draft" or "needs art". They show on the map, and choosing one
   points out its scenes. Tags from Twine come along when you import a story
 - Sticky notes on the map, for plans and reminders

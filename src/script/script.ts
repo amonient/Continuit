@@ -3,7 +3,7 @@
 import { arrange } from "../story/arrange";
 import { share } from "../story/chance";
 import { describe, describeEffect } from "../story/describe";
-import type { Block, Destination, Next, Project, Scene, Speaker } from "../story/model";
+import type { Block, Destination, Next, Project, Scene, Speaker, Varies } from "../story/model";
 
 export interface Part {
   /** A chapter or side quest. Nothing when the story has no parts. */
@@ -23,8 +23,8 @@ export type Row =
   | { type: "line"; id: string; speaker: string | null; emotion: string; onlyIf: string; text: string }
   | { type: "prompt"; id: string; text: string }
   | { type: "option"; id: string; onlyIf: string; text: string; then: string; to: Place }
-  /** What a wording says in one case. */
-  | { type: "words"; id: string; onlyIf: string; text: string }
+  /** What a wording says in one case. With `isTurn`, `onlyIf` is when its turn comes, as in "Time 2". */
+  | { type: "words"; id: string; onlyIf: string; isTurn?: boolean; text: string }
   /** What players do not get to see happen. */
   | { type: "aside"; text: string; to?: Place };
 
@@ -50,15 +50,32 @@ export function script(project: Project): Part[] {
     const part = parts.get(scene.quest ?? "") ?? parts.get(scene.chapter ?? "") ?? others;
     part.scenes.push(readScene(project, id, scene));
   }
-  const wordings = world.wordings.map(({ id, name, cases = [], text = "" }) => {
-    const rows = cases.map((one) => ({ id: one.id, onlyIf: describe(one.when, project), text: one.text ?? "" }));
-    const all = [...rows, { id, onlyIf: "", text }].map((row) => ({ type: "words" as const, ...row }));
+  const wordings = world.wordings.map(({ id, name, varies, cases = [], text = "" }) => {
+    const rows = cases.map((one, index) => ({
+      id: one.id,
+      onlyIf: varies ? turnOf(varies, index, cases.length) : one.when ? describe(one.when, project) : "",
+      text: one.text ?? "",
+    }));
+    const isTurn = !!varies && rows.length > 0;
+    const all = [...rows, ...(isTurn ? [] : [{ id, onlyIf: "", text }])].map((row) => ({
+      type: "words" as const,
+      ...row,
+      ...(isTurn && { isTurn }),
+    }));
     return { id, name: name || "Untitled", about: [], rows: all };
   });
   parts.set("wordings", { title: "Wordings", scenes: wordings });
   const found = [...parts.values()].filter((part) => part.scenes.length > 0);
   if (found.length === 1 && found[0] === others) others.title = null;
   return found;
+}
+
+/** When a wording that varies by itself says this. */
+function turnOf(varies: Varies, index: number, count: number): string {
+  if (varies === "random") return "at random";
+  const isLast = index === count - 1 && count > 1;
+  if (!isLast) return `time ${index + 1}`;
+  return varies === "inOrder" ? `time ${count} and after` : `time ${count}, then from the top`;
 }
 
 export function speakerName(speaker: Speaker, project: Project): string {

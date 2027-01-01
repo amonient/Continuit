@@ -129,8 +129,9 @@ the links and simple values do.
 | Variable with one of a few words | A flag for each word |
 | List, such as what the player carries | An item or flag for each thing in it |
 | Text or link inside an `if` | The same, under **When** |
+| A few words inside an `if`, in the middle of a sentence | [Words that depend on what happened](#words-that-depend-on-what-happened) |
 | Passage shown inside others | A copy in each of them. To have it once, make it a scene and use [visits](#play-a-scene-from-several-places) |
-| `random`, `either` and the like | A **Chance** block, with a flag or stat for what came up when something depends on it |
+| `random`, `either` and the like | A **Chance** block, with a flag or stat for what came up when something depends on it. Words that are only shown become a wording that changes at random |
 | Passage without a way on | Ending |
 | Tag | Tag |
 
@@ -242,6 +243,16 @@ One line can say different things, without a copy of it for each. Mara can call 
 The line now has the wording's name in braces, such as `Hello, {friend}.` Put the same name in any
 other text, by typing it or from **Insert a value**, and it changes there too. All of them are in the
 list on the left, under **Wordings**.
+
+It can also say something else each time it is shown, whatever happened. Under **It changes**, pick:
+
+- **Each time, in order, then stay on the last**, for someone who is asked the same thing again
+- **Each time, in order, over and over**, for a clock or a ferry
+- **Each time, at random**, for weather, birds and small talk. With three texts or more, the same one
+  never comes up twice in a row
+
+To see another turn, play on until the words come up again. A game keeps its place in them when the
+player saves.
 
 A wording can be empty, and can have values and styles in it, but no other wording. It only changes
 what is said. To change what happens, use an *only if* or a check.

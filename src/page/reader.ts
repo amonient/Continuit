@@ -1,7 +1,7 @@
 /** What a reader sees and does in an exported page. */
 
 import type { Move, Now, Played, PlayEvent, Values } from "../simulator/model";
-import { roll } from "../story/chance";
+import { newSeed, roll } from "../story/chance";
 import type { Music, Picture, Scene, World } from "../story/model";
 import { runs, valuesIn, wordsOf } from "../story/text";
 import type { Play } from "./engine";
@@ -59,7 +59,7 @@ const mostRolls = 1000;
 /** What takes the reader, or chance, to get past. */
 const isStop = ({ type }: PlayEvent) => ["line", "picked", "chanced", "roaming"].includes(type);
 
-export function read(story: Bundle, play: Play, look: Look = {}) {
+export function read(story: Bundle, playWith: Play, look: Look = {}) {
   const [title, back, again, sound, cover, told, now] = ["title", "back", "again", "sound", "cover", "told", "now"].map(
     (id) => document.getElementById(id)!,
   );
@@ -76,8 +76,11 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
       }),
     ) || wordings.some(({ text, cases = [] }) => hasName(text) || cases.some((one) => hasName(one.text)));
 
+  const isRandom = wordings.some(({ varies }) => varies === "random");
+
   /** What the reader did, what they are called, and the language they picked. */
-  let { moves, name, picked, isQuiet } = kept();
+  let { moves, name, picked, isQuiet, seed } = kept();
+  const play = (moves: Move[]) => playWith(moves, seed);
   /** What the story is written in. The others are translations of it. */
   const languages = [story.language ?? "en", ...Object.keys(story.translations ?? {})];
   /** Nothing when the author never said. */
@@ -96,14 +99,15 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
   // ---- The reader's place ----
 
   // Some browsers keep nothing for a file, and some fail when asked.
-  function kept(): { moves: Move[]; name: string | null; picked?: string; isQuiet: boolean } {
+  function kept(): { moves: Move[]; name: string | null; picked?: string; isQuiet: boolean; seed?: number } {
     try {
-      const { moves, name, language, isQuiet } = JSON.parse(localStorage.getItem(place) ?? "{}");
+      const { moves, name, language, isQuiet, seed } = JSON.parse(localStorage.getItem(place) ?? "{}");
       return {
         moves: Array.isArray(moves) ? moves : [],
         name: typeof name === "string" ? name : null,
         picked: language,
         isQuiet: isQuiet === true,
+        seed: Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32 ? seed : undefined,
       };
     } catch {
       return { moves: [], name: null, isQuiet: false };
@@ -112,7 +116,7 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
 
   function keep() {
     try {
-      const kept = { moves, name: isToBegin && usesName ? null : name, language: picked, isQuiet: isQuiet || undefined };
+      const kept = { moves, name: isToBegin && usesName ? null : name, language: picked, isQuiet: isQuiet || undefined, seed };
       localStorage.setItem(place, JSON.stringify(kept));
     } catch {
       // The story can be played without.
@@ -396,6 +400,8 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
   function go(next: Move[], isFirst = false) {
     if (isToBegin) return askToBegin();
     const isOn = next.length > moves.length;
+    // Each new game has other words where those vary at random.
+    if (isRandom && (seed === undefined || (next.length === 0 && !isFirst))) seed = newSeed();
     let played = play(next);
     // The story may be a newer one, in which some of the moves are gone.
     moves = next.slice(0, played.moves);

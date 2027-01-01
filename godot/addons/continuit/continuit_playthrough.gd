@@ -52,6 +52,9 @@ var _asks_chance := false
 # The blocks that visit another scene and wait for it to return, as scene and block, the
 # last on top.
 var _waiting: Array[Vector2i] = []
+# The place of the case that each wording is at. Always 0 for those that do not vary.
+var _turns: PackedInt64Array = []
+var _dice := 0
 
 
 ## Begins a new game. What is up to chance is rolled by itself. With [param asks_chance]
@@ -61,6 +64,7 @@ func _init(of_story: ContinuitStory, asks_chance := false) -> void:
 	_asks_chance = asks_chance
 	for variable in story._variables:
 		_values.append(variable.start)
+	_vary(randi())
 	_expire()
 	if story._start < 0:
 		_get_stuck(ContinuitMoment.Reason.NO_START, -1)
@@ -80,6 +84,8 @@ func copy() -> ContinuitPlaythrough:
 	other._reason = _reason
 	other._player_name = _player_name
 	other._waiting = _waiting.duplicate()
+	other._turns = _turns.duplicate()
+	other._dice = _dice
 	other.now = now
 	return other
 
@@ -89,6 +95,7 @@ func go_on() -> void:
 	if now.kind != ContinuitMoment.Kind.LINE:
 		push_error("There is no line to go on from.")
 		return
+	_go_on_wordings()
 	_block += 1
 	_proceed()
 
@@ -98,6 +105,7 @@ func pick(option_id: String) -> void:
 	if now.kind == ContinuitMoment.Kind.CHOICE:
 		for option in story._scenes[_scene].steps[_block].options:
 			if option.id == option_id and _holds(option.when):
+				_go_on_wordings()
 				_apply(option.changes)
 				_follow(option.to)
 				_proceed()
@@ -285,6 +293,14 @@ func save() -> String:
 				return {"scene": story.scenes[at.x].id, "block": story._scenes[at.x].steps[at.y].id})
 	if _player_name != "":
 		saved["player"] = _player_name
+	var wordings := {}
+	for i in _turns.size():
+		var wording := story._wordings[i]
+		if wording.varies != ContinuitStory._Varies.NO and wording.cases[0].id != wording.id:
+			wordings[wording.id] = wording.cases[_turns[i]].id
+	if wordings:
+		saved["dice"] = str(_dice)
+		saved["wordings"] = wordings
 	saved["values"] = values
 	return JSON.stringify(saved, "", false)
 
@@ -322,6 +338,15 @@ func _restore(saved: Dictionary) -> void:
 			_values[i] = int(clamp(value, variable.least, variable.most))
 	_expire()
 	_player_name = str(saved.get("player", ""))
+	if str(saved.get("dice", "")).is_valid_int():
+		_dice = int(saved["dice"]) & 0xffffffff
+	var wordings: Variant = saved.get("wordings")
+	if wordings is Dictionary:
+		for i in _turns.size():
+			var cases := story._wordings[i].cases
+			for at in cases.size():
+				if story._wordings[i].varies != ContinuitStory._Varies.NO and cases[at].id == wordings.get(story._wordings[i].id):
+					_turns[i] = at
 	_waiting.clear()
 	var waiting: Variant = saved.get("waiting")
 	for visit: Variant in (waiting if waiting is Array else []):
@@ -363,7 +388,7 @@ func _restore(saved: Dictionary) -> void:
 
 
 func _runs(text: String) -> Array[Text.Run]:
-	return Text.runs(text, _shown, story._says.bind(_values))
+	return Text.runs(text, _shown, story._says.bind(_values, _turns))
 
 
 func _shown(name: String) -> Variant:
@@ -390,6 +415,53 @@ func _refresh() -> void:
 
 func _holds(condition: ContinuitStory._Condition) -> bool:
 	return condition == null or condition.holds(_values)
+
+
+# Words that are others each time they are shown decide nothing in the story, so they are
+# not among its values.
+
+func _vary(seed_value: int) -> void:
+	_dice = seed_value
+	_turns.clear()
+	for wording in story._wordings:
+		var count := wording.cases.size()
+		_turns.append(_next(count) if wording.varies == ContinuitStory._Varies.RANDOM and count > 1 else 0)
+	# In a new playthrough there is nothing to look at yet.
+	if now != null:
+		_refresh()
+
+
+## Goes on with every wording that the player has seen in the block they leave.
+func _go_on_wordings() -> void:
+	if not story._wordings.any(func(wording: ContinuitStory._Wording) -> bool: return wording.varies != ContinuitStory._Varies.NO):
+		return
+	var seen := {}
+	var see := func(id: String) -> Variant:
+		seen[id] = true
+		return null
+	var step := story._scenes[_scene].steps[_block]
+	Text.runs(step.text, func(_name: String) -> Variant: return null, see)
+	for option in step.options:
+		Text.runs(option.text, func(_name: String) -> Variant: return null, see)
+	for i in _turns.size():
+		var wording := story._wordings[i]
+		var count := wording.cases.size()
+		if count < 2 or not seen.has(wording.id):
+			continue
+		match wording.varies:
+			ContinuitStory._Varies.IN_ORDER:
+				_turns[i] = mini(_turns[i] + 1, count - 1)
+			ContinuitStory._Varies.AROUND:
+				_turns[i] = (_turns[i] + 1) % count
+			ContinuitStory._Varies.RANDOM:
+				# With only two, never the same twice would be taking turns.
+				_turns[i] = _next(2) if count == 2 else (_turns[i] + 1 + _next(count - 1)) % count
+
+
+## A roll that comes out the same in every player of Continuit's stories.
+func _next(among: int) -> int:
+	_dice = (_dice * 1664525 + 1013904223) & 0xffffffff
+	return (_dice >> 16) % among
 
 
 ## Whether a block can wait for the player or the game.

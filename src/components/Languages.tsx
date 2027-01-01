@@ -186,11 +186,11 @@ interface TextProps {
 
 function Text({ original, language, translated }: TextProps) {
   const world = useProject((p) => p.world);
-  const { key, text, isScript, scene, speaker, emotion, type, onlyIf } = original;
+  const { key, text, isScript, scene, speaker, emotion, type, onlyIf, isTurn } = original;
   const names = (text: string) => (isScript ? withNames(text, world) : text);
   const state = stateOf(original, translated);
   const label = `${languageName(language)} for ${names(text)}`;
-  const about = [type === "Line" ? speaker : type, emotion, onlyIf && `only if ${onlyIf}`].filter(Boolean).join(", ");
+  const about = [type === "Line" ? speaker : type, emotion, isTurn ? onlyIf : onlyIf && `only if ${onlyIf}`].filter(Boolean).join(", ");
 
   const change = (to: string, merge?: string) =>
     editor.edit(

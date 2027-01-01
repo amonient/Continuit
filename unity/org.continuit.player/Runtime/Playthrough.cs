@@ -40,6 +40,7 @@ namespace Continuit
             Story = story ?? throw new ArgumentNullException(nameof(story));
             values = new int[story.Variables.Count];
             for (var i = 0; i < values.Length; i++) values[i] = story.Variables[i].Start;
+            lock (Dice) Vary((uint)Dice.Next());
             Expire();
             if (story.Start < 0) GetStuck(StuckReason.NoStart, -1);
             else
@@ -54,6 +55,8 @@ namespace Continuit
         {
             Story = other.Story;
             values = (int[])other.values.Clone();
+            turns = (int[])other.turns.Clone();
+            dice = other.dice;
             asksChance = other.asksChance;
             waiting.AddRange(other.waiting);
             place = other.place;
@@ -93,7 +96,7 @@ namespace Continuit
         public string Fill(string text, bool rich = false) =>
             rich ? Text.Rich(text, Shown) : Text.Plain(text, Shown);
 
-        Text.Shown Shown => new Text.Shown { Value = ValueOf, Words = name => Story.Says(name, values) };
+        Text.Shown Shown => new Text.Shown { Value = ValueOf, Words = name => Story.Says(name, values, turns) };
 
         string ValueOf(string name)
         {
@@ -111,6 +114,7 @@ namespace Continuit
         public void Continue()
         {
             if (!(Now is Line)) throw new InvalidOperationException("There is no line to go on from.");
+            GoOn();
             block++;
             Proceed();
         }
@@ -124,6 +128,7 @@ namespace Continuit
                 foreach (var open in choice.Options)
                 {
                     if (open.Id != optionId) continue;
+                    GoOn();
                     var step = ((ChoiceStep)Story.Steps[scene].Steps[block]).Options.Find(o => o.Id == open.Id);
                     Apply(step.Changes);
                     Follow(step.To);

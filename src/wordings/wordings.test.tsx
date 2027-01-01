@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { explain, stillThere } from "../alerts/words";
 import { editor } from "../editor/editor";
+import { playAgain, playFrom } from "../simulator/simulator";
+import type { Playthrough } from "../simulator/model";
 import type { Project } from "../story/model";
 import { places } from "../story/replace";
 import { findUses } from "../story/uses";
@@ -100,6 +102,47 @@ test("the simulator says what the engine picked", async () => {
   const pane = within(screen.getByRole("complementary", { name: "Simulator" }));
   expect((await pane.findByText("glad")).tagName).toBe("EM");
   expect(pane.getByText("She is wary.")).toBeTruthy();
+});
+
+test("its words can be others each time instead", async () => {
+  show(withMood());
+  await select("wordings", "wrd_mood");
+  const way = () => inspector().getByLabelText("It changes");
+  await userEvent.selectOptions(way(), "Each time, at random");
+  const mood = () => project().world.wordings[0]!;
+  expect(mood()).toMatchObject({ varies: "random", cases: [{ id: "cas_met", text: "*glad*" }, { text: "wary" }] });
+  expect(JSON.stringify(mood())).not.toContain("when");
+  expect(mood().text).toBeUndefined();
+  expect(inspector().queryByText(/twice in a row/)).toBeNull();
+  await userEvent.click(inspector().getByRole("button", { name: "Add another text" }));
+  await userEvent.type(inspector().getByLabelText("Text 3"), "tired");
+  expect(inspector().getByText(/twice in a row/)).toBeTruthy();
+  await userEvent.selectOptions(way(), "Each time, in order, then stay on the last");
+  expect(originals(project()).filter((t) => t.type === "Wording")).toMatchObject([
+    { text: "*glad*", onlyIf: "time 1", isTurn: true },
+    { text: "wary", onlyIf: "time 2" },
+    { text: "tired", onlyIf: "time 3 and after" },
+  ]);
+  await userEvent.selectOptions(way(), "Depending on what happened");
+  expect(mood()).toMatchObject({ cases: [{ text: "*glad*", when: { type: "flag" } }, { text: "wary" }], text: "tired" });
+  expect(mood().varies).toBeUndefined();
+});
+
+test("only random words need a seed, and a new game gets a new one", async () => {
+  const asked: Playthrough[] = [];
+  desktop.play = (playthrough) => {
+    asked.push(playthrough);
+    return { moves: playthrough.moves.length, events: [], eventsLeftOut: 0, now: { type: "ended", scene: "scn_first" }, facts: [] };
+  };
+  const random = withMood();
+  random.world.wordings[0]!.varies = "random";
+  show(random);
+  await act(async () => playFrom(null));
+  await act(async () => playAgain());
+  // The engine can be asked more than once for the same game.
+  const seeds = new Set(asked.map(({ seed }) => seed));
+  expect([...seeds].every(Number.isInteger)).toBe(true);
+  expect(seeds.size).toBe(2);
 });
 
 test("they count as used, and are found, translated and explained", () => {

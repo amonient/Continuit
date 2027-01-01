@@ -40,6 +40,20 @@ namespace Continuit
                 text.Append(",\"player\":");
                 Json.Write(text, playerName);
             }
+            var varying = Story.Wordings.FindAll(w => w.Varies != Varies.No && w.Cases[0].Id != null);
+            if (varying.Count > 0)
+            {
+                text.Append(",\"dice\":\"").Append(dice.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                    .Append("\",\"wordings\":{");
+                foreach (var wording in varying)
+                {
+                    if (wording != varying[0]) text.Append(',');
+                    Json.Write(text, wording.Id);
+                    text.Append(':');
+                    Json.Write(text, wording.Cases[turns[Story.Wordings.IndexOf(wording)]].Id);
+                }
+                text.Append('}');
+            }
             text.Append(",\"values\":{");
             for (var i = 0; i < values.Length; i++)
             {
@@ -94,6 +108,13 @@ namespace Continuit
             }
             Expire();
             playerName = json.Text("player");
+            if (uint.TryParse(json.Text("dice"), out var rolled)) dice = rolled;
+            for (var i = 0; i < turns.Length; i++)
+            {
+                var id = json.Object("wordings")?.Text(Story.Wordings[i].Id);
+                var at = id == null ? -1 : Story.Wordings[i].Cases.FindIndex(one => one.Id == id);
+                if (at >= 0 && Story.Wordings[i].Varies != Varies.No) turns[i] = at;
+            }
             waiting.Clear();
             foreach (var visit in json.Objects("waiting"))
             {

@@ -18,6 +18,8 @@ export interface Original {
   speaker: string;
   emotion: string;
   onlyIf: string;
+  /** Whether that is a turn, such as "time 2", and not a condition. */
+  isTurn?: boolean;
 }
 
 /** Lines, questions and options, in the order of the script. */
@@ -29,7 +31,7 @@ export function scriptTexts(project: Project): Original[] {
         const about =
           row.type === "line"
             ? { speaker: row.speaker ?? "Narrator", emotion: row.emotion, onlyIf: row.onlyIf }
-            : { speaker: "", emotion: "", onlyIf: row.type === "prompt" ? "" : row.onlyIf };
+            : { speaker: "", emotion: "", onlyIf: row.type === "prompt" ? "" : row.onlyIf, ...(row.type === "words" && row.isTurn && { isTurn: true }) };
         return {
           key: row.id,
           text: row.text,

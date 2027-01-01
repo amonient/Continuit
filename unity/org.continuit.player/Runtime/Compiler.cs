@@ -237,18 +237,27 @@ namespace Continuit
         public int QuestStatus;
     }
 
-    /// <summary>Words that depend on what happened. Without a condition they always do.</summary>
+    internal enum Varies { No, InOrder, Around, Random }
+
+    /// <summary>Words that depend on what happened, or that are others each time.</summary>
+    internal sealed class Wording
+    {
+        public string Id;
+        public Varies Varies;
+        public readonly List<WordingCase> Cases = new List<WordingCase>();
+    }
+
     internal sealed class WordingCase
     {
+        public string Id;
+        /// <summary>Null always holds.</summary>
         public Condition When;
         public string Text;
     }
 
     public sealed partial class Story
     {
-        readonly Dictionary<string, List<WordingCase>> wordings =
-            new Dictionary<string, List<WordingCase>>(StringComparer.Ordinal);
-
+        internal readonly List<Wording> Wordings = new List<Wording>();
         internal readonly List<Variable> Variables = new List<Variable>();
         internal readonly List<SceneSteps> Steps = new List<SceneSteps>();
         internal readonly List<Expiry> Expiries = new List<Expiry>();
@@ -317,23 +326,33 @@ namespace Continuit
 
             foreach (var json in world.Objects("wordings"))
             {
-                var cases = new List<WordingCase>();
+                var wording = new Wording { Id = json.Text("id") ?? "" };
+                Enum.TryParse(json.Text("varies"), true, out wording.Varies);
                 foreach (var one in json.Objects("cases"))
-                    cases.Add(new WordingCase
+                    wording.Cases.Add(new WordingCase
                     {
-                        When = ReadCondition(one.Object("when")),
+                        Id = one.Text("id"),
+                        When = ReadOptionalCondition(one, "when"),
                         Text = Translated(one.Text("id"), one.Text("text") ?? ""),
                     });
-                cases.Add(new WordingCase { Text = Translated(json.Text("id"), json.Text("text") ?? "") });
-                wordings[json.Text("id") ?? ""] = cases;
+                // For when none of them holds. Those that vary only say it without cases.
+                if (wording.Varies == Varies.No || wording.Cases.Count == 0)
+                    wording.Cases.Add(new WordingCase { Text = Translated(wording.Id, json.Text("text") ?? "") });
+                Wordings.Add(wording);
             }
         }
 
         /// <summary>What a wording says now, or null for anything that is not one.</summary>
-        internal string Says(string id, int[] values) =>
-            wordings.TryGetValue(id, out var cases)
-                ? cases.Find(one => Condition.HoldsOrNone(one.When, values)).Text
-                : null;
+        /// <param name="turns">The place of the case that each wording that varies is at.</param>
+        internal string Says(string id, int[] values, int[] turns)
+        {
+            var index = Wordings.FindIndex(w => w.Id == id);
+            if (index < 0) return null;
+            var wording = Wordings[index];
+            return wording.Varies == Varies.No
+                ? wording.Cases.Find(one => Condition.HoldsOrNone(one.When, values)).Text
+                : wording.Cases[turns[index]].Text;
+        }
 
         string Translated(string key, string text)
         {

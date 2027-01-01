@@ -32,7 +32,16 @@ export function outline(project: Project): string {
     }
   };
   const when = (of: Condition | undefined) => (of ? ` if ${test(of)}` : "");
-  const words = (text: string) => text.replace(/\{(\w+)\}/g, (_, id: string) => `{${name(id)}}`).replaceAll("\n", " / ");
+  /** A wording as "{a, if this | b}", or "{random: a | b}". */
+  const wording = (id: string) => {
+    const found = world.wordings.find((one) => one.id === id);
+    if (!found) return undefined;
+    const { varies, cases = [], text = "" } = found;
+    const all = [...cases.map((one) => `${one.text ?? ""}${when(one.when)}`), ...(varies ? [] : [text])];
+    return `{${varies ? `${varies}: ` : ""}${all.join(" | ")}}`;
+  };
+  const words = (text: string): string =>
+    text.replace(/\{(\w+)\}/g, (_, id: string) => wording(id) ?? `{${name(id)}}`).replaceAll("\n", " / ");
 
   const lines = [
     ...world.flags.map((flag) => `flag ${flag.name}${flag.start ? ", on" : ""}`),

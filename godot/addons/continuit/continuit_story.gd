@@ -241,8 +241,19 @@ class _Scene:
 		return found
 
 
-## What a wording says when this holds. The last has no condition.
+enum _Varies { NO, IN_ORDER, AROUND, RANDOM }
+
+
+## Words that depend on what happened, or that are others each time.
+class _Wording:
+	var id: String
+	var varies := _Varies.NO
+	var cases: Array[_Case] = []
+
+
+## Without a condition it always holds.
 class _Case:
+	var id: String
 	var when: _Condition
 	var text: String
 
@@ -257,8 +268,7 @@ class _Expiry:
 var _variables: Array[_Variable] = []
 var _scenes: Array[_Scene] = []
 var _expiries: Array[_Expiry] = []
-## The cases of each wording, by its ID.
-var _wordings := {}
+var _wordings: Array[_Wording] = []
 ## Position of the start scene, or -1.
 var _start := -1
 
@@ -343,20 +353,33 @@ func _read_all(bundle: Dictionary, in_language: String) -> void:
 	_find_returning()
 
 	for json in _objects(world, "wordings"):
-		var cases: Array[_Case] = []
-		for each: Dictionary in _objects(json, "cases") + [json]:
+		var wording := _Wording.new()
+		wording.id = _text(json, "id")
+		wording.varies = maxi(0, ["", "inOrder", "around", "random"].find(_text(json, "varies"))) as _Varies
+		var cases := _objects(json, "cases")
+		# The last is for when none of them holds. Those that vary only say it without cases.
+		if wording.varies == _Varies.NO or cases.is_empty():
+			cases.append(json)
+		for each: Dictionary in cases:
 			var made := _Case.new()
-			made.when = null if each == json else _read_condition(each, "when")
-			made.text = _translated(_text(each, "id"), _text(each, "text"))
-			cases.append(made)
-		_wordings[_text(json, "id")] = cases
+			made.id = _text(each, "id")
+			made.when = _optional_condition(each, "when")
+			made.text = _translated(made.id, _text(each, "text"))
+			wording.cases.append(made)
+		_wordings.append(wording)
 
 
-## What a wording says now, or null for anything that is not one.
-func _says(id: String, values: PackedInt64Array) -> Variant:
-	for each: _Case in _wordings.get(id, []):
-		if each.when == null or each.when.holds(values):
-			return each.text
+## What a wording says now, or null for anything that is not one. [param turns] has the
+## place of the case that each wording that varies is at.
+func _says(id: String, values: PackedInt64Array, turns: PackedInt64Array) -> Variant:
+	for i in _wordings.size():
+		if _wordings[i].id != id:
+			continue
+		if _wordings[i].varies != _Varies.NO:
+			return _wordings[i].cases[turns[i]].text
+		for each in _wordings[i].cases:
+			if each.when == null or each.when.holds(values):
+				return each.text
 	return null
 
 

@@ -113,6 +113,94 @@ fn only_their_conditions_and_values_matter_to_the_checks() {
     assert_ne!(one, report::without_words(wordings("so {itm_coin}", 2)));
 }
 
+/// What "{wrd_mood}" is at each of the first lines of a scene that repeats it.
+fn in_turn(varies: &str, count: usize, seed: u32) -> Vec<i64> {
+    let cases: Vec<_> = (0..count)
+        .map(|i| json!({"id": format!("cas_{i}"), "text": format!("{i}")}))
+        .collect();
+    let mut project = story(json!([
+        {"id": "wrd_mood", "name": "", "varies": varies, "cases": cases}]));
+    let scene = project.scenes.values_mut().next().unwrap();
+    scene.next = from(json!({"scene": "scn_0"}));
+    let moves = vec![json!({"type": "continue"}); 60];
+    let playthrough: Playthrough =
+        from(json!({"scene": null, "setup": [], "moves": moves, "seed": seed}));
+    let played = simulator::play(&project, &Story::new(&project), &playthrough);
+    let events = serde_json::to_value(played.events).unwrap();
+    let lines = events.as_array().unwrap().iter();
+    let found = lines.filter(|event| event["type"] == "line");
+    found
+        .map(|event| event["values"]["wrd_mood"].as_i64().unwrap())
+        .collect()
+}
+
+#[test]
+fn some_go_on_each_time_they_are_shown() {
+    assert_eq!(in_turn("inOrder", 3, 0)[..5], [0, 1, 2, 2, 2]);
+    assert_eq!(in_turn("around", 3, 0)[..5], [0, 1, 2, 0, 1]);
+    for varies in ["inOrder", "around", "random"] {
+        assert!(in_turn(varies, 1, 7).iter().all(|&at| at == 0));
+        assert!(in_turn(varies, 0, 7).iter().all(|&at| at == 0));
+    }
+    let mut times = [[0; 4]; 2];
+    for seed in 0..500u32 {
+        let seed = seed.wrapping_mul(2_654_435_761);
+        let of_four = in_turn("random", 4, seed);
+        assert_eq!(of_four, in_turn("random", 4, seed));
+        assert!(of_four.windows(2).all(|two| two[0] != two[1]));
+        of_four.iter().for_each(|&at| times[0][at as usize] += 1);
+        let of_two = in_turn("random", 2, seed);
+        of_two.iter().for_each(|&at| times[1][at as usize] += 1);
+    }
+    // 30500 each, in equal parts.
+    assert!(
+        times[0].iter().all(|n| (7000..8250).contains(n)),
+        "{times:?}"
+    );
+    assert!(
+        times[1][..2].iter().all(|n| (14500..16000).contains(n)),
+        "{times:?}"
+    );
+}
+
+#[test]
+fn a_choice_goes_on_when_it_is_made_and_conditions_no_longer_count() {
+    let mut project = story(
+        json!([{"id": "wrd_mood", "name": "", "varies": "around", "cases": [
+        {"id": "cas_1", "when": {"type": "flag", "flag": "flg_gone", "is": true}, "text": "a {itm_coin}"},
+        {"id": "cas_2", "text": "b"}]}]),
+    );
+    let scene = project.scenes.values_mut().next().unwrap();
+    scene.blocks = from(json!([{"type": "choice", "id": "blk_1", "options": [
+        {"id": "opt_1", "text": "{wrd_mood} {wrd_mood}", "to": {"scene": "scn_0"}}]}]));
+    let compiled = Story::new(&project);
+    let played = |moves: usize| {
+        let moves = vec![json!({"type": "pick", "option": "opt_1"}); moves];
+        let playthrough: Playthrough = from(json!({"scene": null, "setup": [], "moves": moves}));
+        serde_json::to_value(simulator::play(&project, &compiled, &playthrough)).unwrap()
+    };
+    assert_eq!(
+        played(0)["now"]["values"],
+        json!({"wrd_mood": 0, "itm_coin": 0})
+    );
+    assert_eq!(played(1)["now"]["values"], json!({"wrd_mood": 1}));
+    // What was picked stays as it was.
+    assert_eq!(
+        played(1)["events"][1]["values"],
+        json!({"wrd_mood": 0, "itm_coin": 0})
+    );
+    assert_eq!(
+        played(2)["now"]["values"],
+        json!({"wrd_mood": 0, "itm_coin": 0})
+    );
+    let alerts = checks::check(&project, &compiled);
+    assert!(
+        !alerts
+            .iter()
+            .any(|a| matches!(a.kind, AlertKind::Missing(_)))
+    );
+}
+
 /// Random conditions, in every situation that some route gets to.
 #[test]
 fn random_cases_hold_when_they_should() {
@@ -129,7 +217,9 @@ fn random_cases_hold_when_they_should() {
         let cases = &project.world.wordings[0].cases;
         let mut state = story.start();
         for _ in 0..20 {
-            let holds = |c: &WordingCase| oracle::is_true(&project, &story, &state, &c.when);
+            let holds = |c: &WordingCase| {
+                oracle::is_true(&project, &story, &state, c.when.as_ref().unwrap())
+            };
             let expected = cases.iter().position(holds).unwrap_or(3);
             assert_eq!(story.case_of(0, &state), expected, "story {seed}");
             met[expected] += 1;

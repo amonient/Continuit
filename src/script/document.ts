@@ -61,7 +61,7 @@ export function documentParts(project: Project): FilePart[] {
       case "words":
         return paragraph(
           "Line",
-          run(row.onlyIf ? `If ${row.onlyIf}  ` : "Otherwise  ", muted),
+          run(row.isTurn ? `${row.onlyIf[0]!.toUpperCase()}${row.onlyIf.slice(1)}  ` : row.onlyIf ? `If ${row.onlyIf}  ` : "Otherwise  ", muted),
           row.text ? said(row.text) : run("Nothing", muted),
         );
       case "aside":

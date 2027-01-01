@@ -371,6 +371,9 @@ pub struct Wording {
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: String,
+    /// Set when it goes through its cases by itself, whatever their conditions.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub varies: Option<Varies>,
     /// The first whose condition holds says what it is.
     #[serde(default, skip_serializing_if = "is_default")]
     pub cases: Vec<WordingCase>,
@@ -379,11 +382,24 @@ pub struct Wording {
     pub text: String,
 }
 
+/// How a wording goes on each time it was shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Varies {
+    /// Through its cases, and then it stays at the last.
+    InOrder,
+    /// Through its cases, over and over.
+    Around,
+    Random,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WordingCase {
     pub id: CaseId,
-    pub when: Condition,
+    /// Without one it always holds.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub when: Option<Condition>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub text: String,
 }

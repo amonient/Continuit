@@ -95,6 +95,28 @@ test("needs nothing from anywhere else", () => {
   expect(page.split("<!-- story -->")).toHaveLength(2);
 });
 
+test("keeps the words that vary at random, and has others in a new game", async () => {
+  const story = lamp(({ jetty }) => {
+    jetty.blocks = [line("blk_a", "{wrd_birds}"), line("blk_b", "{wrd_birds}"), line("blk_c", "{wrd_birds}")];
+    jetty.next = { scene: "scn_jetty" };
+  });
+  const cases = Array.from({ length: 50 }, (_, n) => ({ id: `cas_${n}`, text: `Bird ${n}` }));
+  story.world.wordings = [{ id: "wrd_birds", name: "Birds", varies: "random", cases }];
+  await open(story);
+  for (let i = 0; i < 8; i++) press("Continue");
+  const before = said();
+  expect(new Set(before).size).toBeGreaterThan(4);
+  // The page is closed and opened again.
+  await open(story);
+  expect(said()).toEqual(before);
+  id("back").click();
+  expect(said()).toEqual(before.slice(0, -1));
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  id("again").click();
+  for (let i = 0; i < 8; i++) press("Continue");
+  expect(said()).not.toEqual(before);
+});
+
 test("plays a story to its end", async () => {
   await open(lamp());
   expect(id("title").textContent).toBe("Night ferry");

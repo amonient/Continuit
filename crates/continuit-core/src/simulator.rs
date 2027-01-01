@@ -9,6 +9,7 @@ use crate::model::*;
 use crate::play::*;
 use crate::story::*;
 use crate::text::{self, Shown};
+use crate::variety::Variety;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -20,6 +21,9 @@ pub struct Playthrough {
     /// What the author changed before play began.
     pub setup: Vec<Fact>,
     pub moves: Vec<Move>,
+    /// What the words that vary at random depend on.
+    #[serde(default)]
+    pub seed: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -254,6 +258,7 @@ pub fn play(project: &Project, story: &Story, playthrough: &Playthrough) -> Play
     let mut log = Log {
         project,
         story,
+        variety: Variety::new(project, playthrough.seed),
         events: Vec::new(),
         known: state.values.clone(),
     };
@@ -280,6 +285,7 @@ pub fn play(project: &Project, story: &Story, playthrough: &Playthrough) -> Play
         }
     }
 
+    let now = now(project, story, &log.variety, &state);
     let mut events = log.events;
     let events_left_out = events.len().saturating_sub(MOST_EVENTS);
     events.drain(..events_left_out);
@@ -288,7 +294,7 @@ pub fn play(project: &Project, story: &Story, playthrough: &Playthrough) -> Play
         moves,
         events,
         events_left_out,
-        now: now(project, story, &state),
+        now,
         facts: changed
             .map(|v| story.fact(project, v, state.values[v]))
             .collect(),
@@ -327,7 +333,7 @@ pub(crate) fn to_move(project: &Project, story: &Story, state: &State, action: A
     }
 }
 
-fn now(project: &Project, story: &Story, state: &State) -> Now {
+fn now(project: &Project, story: &Story, variety: &Variety, state: &State) -> Now {
     let id = |scene: usize| story.scene_id(scene).clone();
     let block_of =
         |scene: usize, block: usize| &project.scenes[story.scene_id(scene)].blocks[block];
@@ -348,7 +354,7 @@ fn now(project: &Project, story: &Story, state: &State) -> Now {
                 scene: id(scene),
                 block: block.clone(),
                 options: open.into_iter().map(|i| options[i].id.clone()).collect(),
-                values: story.values(project, texts(block_of(scene, index)), state),
+                values: story.values(project, variety, texts(block_of(scene, index)), state),
             },
             _ => unreachable!("only choices have options"),
         },
@@ -367,7 +373,7 @@ fn now(project: &Project, story: &Story, state: &State) -> Now {
             Stuck::NoOption { scene, block } => Now::NoOption {
                 scene: id(scene),
                 block: block_of(scene, block).id().clone(),
-                values: story.values(project, texts(block_of(scene, block)), state),
+                values: story.values(project, variety, texts(block_of(scene, block)), state),
             },
             Stuck::NothingOpen => Now::NothingOpen,
             Stuck::Loop { scene } => Now::Loop { scene: id(scene) },
@@ -375,22 +381,25 @@ fn now(project: &Project, story: &Story, state: &State) -> Now {
     }
 }
 
-/// What a choice says.
-fn texts(block: &Block) -> Vec<&String> {
-    let Block::Choice {
-        prompt, options, ..
-    } = block
-    else {
-        return Vec::new();
-    };
-    let options = options.iter().map(|option| &option.text);
-    [prompt].into_iter().chain(options).collect()
+/// What a line or choice says.
+pub fn texts(block: &Block) -> Vec<&String> {
+    match block {
+        Block::Dialogue { text, .. } => vec![text],
+        Block::Choice {
+            prompt, options, ..
+        } => {
+            let options = options.iter().map(|option| &option.text);
+            [prompt].into_iter().chain(options).collect()
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// Writes down what happens.
 struct Log<'a> {
     project: &'a Project,
     story: &'a Story,
+    variety: Variety,
     events: Vec<Event>,
     /// The values as they were last written down.
     known: Box<[i32]>,
@@ -445,9 +454,12 @@ impl Log<'_> {
                     scene: id.clone(),
                     block: block.clone(),
                     option: option.clone(),
-                    values: self
-                        .story
-                        .values(self.project, [prompt, &options[index].text], state),
+                    values: self.story.values(
+                        self.project,
+                        &self.variety,
+                        [prompt, &options[index].text],
+                        state,
+                    ),
                 });
                 self.perform(Action::Pick(index), state);
             }
@@ -507,6 +519,10 @@ impl Log<'_> {
 
     fn perform(&mut self, action: Action, state: &mut State) {
         let story = self.story;
+        if let At::Block { scene, block } = state.at {
+            let left = &self.project.scenes[story.scene_id(scene)].blocks[block];
+            self.variety.go_on(self.project, texts(left));
+        }
         story.perform(state, action, &mut |passed, state| {
             self.passed(passed, state)
         });
@@ -534,7 +550,9 @@ impl Log<'_> {
                         scene: id(scene),
                         block: block.clone(),
                         problem: self.story.speaker_problem(state),
-                        values: self.story.values(self.project, [text], state),
+                        values: self
+                            .story
+                            .values(self.project, &self.variety, [text], state),
                     });
                 }
             }
@@ -598,6 +616,7 @@ impl Story {
     fn values<'a>(
         &self,
         project: &Project,
+        variety: &Variety,
         texts: impl IntoIterator<Item = &'a String>,
         state: &State,
     ) -> Values {
@@ -609,7 +628,8 @@ impl Story {
             let Shown::Wording(id) = id else { continue };
             let wordings = &project.world.wordings;
             if let Some(index) = wordings.iter().position(|w| w.id == id) {
-                let case = self.case_of(index, state);
+                let case =
+                    (variety.case_of(project, index)).unwrap_or_else(|| self.case_of(index, state));
                 values.insert(id.to_string(), case as i32);
                 all.extend(text::shown(wordings[index].says(case)));
             }

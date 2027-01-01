@@ -59,6 +59,7 @@ namespace Continuit.Tests
             var states = walk.Objects("states").ToList();
             var reached = new Playthrough[states.Count];
             reached[0] = new Playthrough(story, asksChance: true);
+            reached[0].Vary((uint)(long)walk["seed"]);
             Check(reached[0], 0);
             for (var i = 0; i < states.Count; i++)
             {
@@ -75,18 +76,18 @@ namespace Continuit.Tests
                     moves++;
                     if (move[1] == null) continue;
                     var index = (int)(long)move[1];
-                    Check(play, index);
+                    Check(play, index, move.Count > 2 ? (List<object>)move[2] : null);
                     reached[index] = reached[index] ?? play;
                 }
             }
 
-            void Check(Playthrough play, int index)
+            void Check(Playthrough play, int index, List<object> says = null)
             {
                 var state = states[index];
                 var expected = (List<object>)state["values"];
                 if (Describe(play.Now) != state.Text("now"))
                     Assert.Fail($"{name}, situation {index}: {Describe(play.Now)} should be {state.Text("now")}");
-                Assert.That(Says(play.Now), Is.EqualTo((List<object>)state["says"]), $"{name}, situation {index}");
+                Assert.That(Says(play.Now), Is.EqualTo(says ?? (List<object>)state["says"]), $"{name}, situation {index}");
                 for (var v = 0; v < variables.Count; v++)
                     if (Value(play, variables[v]) != (long)expected[v])
                         Assert.Fail($"{name}, situation {index}: {variables[v]} is {Value(play, variables[v])}, not {expected[v]}");

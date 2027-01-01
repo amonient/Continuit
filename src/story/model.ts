@@ -145,15 +145,24 @@ export interface Tag extends Named {
 
 /** Words that depend on what happened, for texts to show by its ID in braces. */
 export interface Wording extends Named {
+  /** Set when it goes through its cases by itself, whatever their conditions. */
+  varies?: Varies;
   /** The first whose condition holds says what it is. */
   cases?: WordingCase[];
   /** What it is when none of them does. */
   text?: string;
 }
 
+/**
+ * How a wording goes on each time it was shown: through its cases until the
+ * last, through them over and over, or at random.
+ */
+export type Varies = "inOrder" | "around" | "random";
+
 export interface WordingCase {
   id: string;
-  when: Condition;
+  /** Without one it always holds. */
+  when?: Condition;
   text?: string;
 }
 

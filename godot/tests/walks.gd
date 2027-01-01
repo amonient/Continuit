@@ -65,6 +65,7 @@ func _compare(walk: Dictionary, name: String, total: PackedInt64Array) -> void:
 	var reached: Array[ContinuitPlaythrough] = []
 	reached.resize(states.size())
 	reached[0] = ContinuitPlaythrough.new(story, true)
+	reached[0]._vary(int(walk["seed"]))
 	_check(reached[0], walk, 0, name)
 	for i in states.size():
 		total[1] += 1
@@ -87,16 +88,16 @@ func _compare(walk: Dictionary, name: String, total: PackedInt64Array) -> void:
 			if move[1] == null:
 				continue
 			var index := int(move[1])
-			if not _check(play, walk, index, name):
+			if not _check(play, walk, index, name, move[2] if move.size() > 2 else null):
 				return
 			if reached[index] == null:
 				reached[index] = play
 
 
-func _check(play: ContinuitPlaythrough, walk: Dictionary, index: int, name: String) -> bool:
+func _check(play: ContinuitPlaythrough, walk: Dictionary, index: int, name: String, says: Variant = null) -> bool:
 	var state: Dictionary = walk["states"][index]
 	var found := [_describe(play.now), _says(play.now)]
-	var expected := [state["now"], state["says"]]
+	var expected := [state["now"], state["says"] if says == null else says]
 	for i in state["values"].size():
 		found.append(_value(play, walk["variables"][i]))
 		expected.append(int(state["values"][i]))

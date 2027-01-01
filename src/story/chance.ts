@@ -20,6 +20,11 @@ export function arePercentages(outcomes: readonly Odds[]): boolean {
   return sum(outcomes) === 100;
 }
 
+/** Any number, for the words that vary at random in one playthrough. */
+export function newSeed(): number {
+  return Math.floor(Math.random() * 2 ** 32);
+}
+
 /** Picks an outcome by its odds, or nothing when there are none. */
 export function roll<T extends Odds>(outcomes: readonly T[]): T | undefined {
   let left = Math.random() * sum(outcomes);

@@ -57,13 +57,17 @@ test("has each scene and text once, in the order of the story", () => {
 
 test("the document reads like a script", () => {
   const text = paragraphs(every);
-  expect(text.slice(-6)).toEqual([
+  expect(text.slice(-10)).toEqual([
     "The weather",
     "If Storm is coming off  flat water",
     expect.stringMatching(/^If Divers' guild .*  waves, and \{Divers' guild\} friends$/),
     "Otherwise  waves",
     "Nothing yet",
     "Otherwise  Nothing",
+    "What gulls do",
+    "At random  cry",
+    "At random  wheel over you",
+    "At random  Nothing",
   ]);
   expect(text[0]).toBe("The Drowned Bell");
   expect(text).toContain("Mara (wary)  Only if not (Met Mara on)");

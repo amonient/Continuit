@@ -273,7 +273,8 @@ pub struct Story {
     /// As many as the project has. `None` for one that refers to something
     /// that does not exist, since half a rule would say something else.
     pub(crate) rules: Vec<Option<CompiledRule>>,
-    /// When each case of each wording is what it says.
+    /// When each case of each wording is what it says. Empty for those that vary by
+    /// themselves.
     pub(crate) wordings: Vec<Vec<Cond>>,
     pub(crate) start: Option<usize>,
     /// Variables that the player gets to see in a text.
@@ -456,8 +457,16 @@ impl<'a> Compiler<'a> {
         for text in wording.cases.iter().map(|c| &c.text).chain([&wording.text]) {
             self.text(text, false);
         }
+        if wording.varies.is_some() {
+            return Vec::new();
+        }
         let whens = wording.cases.iter().map(|case| &case.when);
-        whens.map(|when| self.condition(when)).collect()
+        whens
+            .map(|when| match when {
+                Some(when) => self.condition(when),
+                None => Cond::All(Vec::new()),
+            })
+            .collect()
     }
 
     fn declare_variables(&mut self) {

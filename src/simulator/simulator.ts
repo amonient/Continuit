@@ -4,6 +4,7 @@ import type { Found } from "../alerts/model";
 import { editor } from "../editor/editor";
 import * as platform from "../platform";
 import { movesOf, type PathStep } from "../readers/path";
+import { newSeed } from "../story/chance";
 import type { Fact, Move, Played, Playthrough } from "./model";
 
 export interface SimulatorState {
@@ -59,13 +60,19 @@ export function sceneNow({ played }: SimulatorState): string | null {
 
 /** Starts at a scene, or a new game, with everything as it is at the start. */
 export function playFrom(scene: string | null) {
-  start({ scene, setup: [], moves: [] });
+  start({ scene, setup: [], moves: [], ...seed() });
 }
 
 /** Goes back to where play began, keeping what was changed before it. */
 export function playAgain() {
   const { playthrough } = state;
-  if (playthrough) start({ ...playthrough, moves: [] });
+  if (playthrough) start({ ...playthrough, moves: [], ...seed() });
+}
+
+/** Only a story with words that vary at random needs one. */
+function seed(): Pick<Playthrough, "seed"> {
+  const isRandom = editor.state.project?.world.wordings.some(({ varies }) => varies === "random");
+  return isRandom ? { seed: newSeed() } : {};
 }
 
 /** Goes to where a reader of the web page was. */

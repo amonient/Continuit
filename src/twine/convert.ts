@@ -10,14 +10,15 @@
 import { freeSpot } from "../story/arrange";
 import { addEntity, newId } from "../story/create";
 import { exits } from "../story/links";
-import type { Block, Condition, Destination, Effect, Project, Scene } from "../story/model";
+import type { Block, Condition, Destination, Effect, Project, Scene, Wording, WordingCase } from "../story/model";
+import { addNamed } from "../wordings/add";
 import { Chapbook, Snowman } from "./chapbook";
 import type { Expression } from "./expression";
 import type { TwinePassage, TwineStory } from "./file";
 import { Harlowe } from "./harlowe";
 import type { Branch, Node, Target, Why } from "./nodes";
 import type { Passage } from "./passage";
-import { isSame, linesOf, written, type Guard, type Held, type Piece } from "./prose";
+import { isSame, linesOf, written, type Guard, type Held, type Line, type Piece } from "./prose";
 import { isRandom, simplest, type Odds } from "./random";
 import { quietly, SugarCube } from "./sugarcube";
 import { all, eachNode, opposite, reads, short, Values, visits, type Places } from "./values";
@@ -446,12 +447,27 @@ class SceneMaker {
   }
 
   #flush() {
-    const lines = linesOf(this.#paragraph);
+    const lines = linesOf(this.#paragraph, (ways) => this.#wording(ways));
     this.#paragraph = [];
     for (const { held, text } of lines) {
       const when = conditionOf(held);
       this.#add({ type: "dialogue", id: newId("blocks"), speaker: "narrator", text, ...(when && { when }) });
     }
+  }
+
+  /** Words in a line that depend on conditions. Each way comes after those it rules out. */
+  #wording(ways: Line[]): string {
+    const cases: WordingCase[] = [];
+    let text = "";
+    for (const way of ways) {
+      const when = conditionOf(way.held.filter(({ is }) => is));
+      if (!when) {
+        text = way.text;
+        break;
+      }
+      cases.push({ id: newId("cases"), when, ...(way.text && { text: way.text }) });
+    }
+    return varied(this.#in.project, { cases, ...(text && { text }) });
   }
 
   #trigger(held: Held, effects: Effect[], also?: Condition) {
@@ -655,6 +671,16 @@ class SceneMaker {
   }
 }
 
+/** Adds words that vary, unless there are such already, and gives what shows them. */
+function varied(project: Project, says: Pick<Wording, "varies" | "cases" | "text">): string {
+  const key = ({ varies, cases = [], text }: typeof says) =>
+    JSON.stringify([varies, cases.map((one) => [one.when, one.text]), text]);
+  const same = project.world.wordings.find((wording) => key(wording) === key(says));
+  if (same) return `{${same.id}}`;
+  const texts = [...(says.cases ?? []).map((one) => one.text), says.text].flatMap((text) => text?.trim() || []);
+  return `{${addNamed(project, texts.join(" or "), says)}}`;
+}
+
 function addPart(project: Project, name: string): string {
   const id = newId("scenes");
   project.scenes[id] = { name, blocks: [] };
@@ -832,6 +858,12 @@ class Steps {
   /** Shows one of several texts, which takes a flag for each but the last. */
   #vary(odds: Odds, held: Held, code: string) {
     const texts = [...odds.keys()].map(String);
+    // Words that are as likely as each other need nothing to remember them by.
+    if (texts.length > 1 && new Set(odds.values()).size === 1 && [...odds.keys()].every((one) => typeof one === "string")) {
+      const cases = texts.map((text) => ({ id: newId("cases"), ...(text && { text: text.replace(/[*{]/g, "\\$&") }) }));
+      this.#piece(held, varied(this.#in.project, { varies: "random", cases }), { isValue: true, isVaried: true });
+      return;
+    }
     const flags = texts.slice(0, -1).map((text) => this.#in.values.helper(short(`${this.#name}: ${text || code}`)));
     const outcomes = [...odds.values()].map((weight, index) => ({
       weight,

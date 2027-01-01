@@ -8,6 +8,8 @@ export interface Playthrough {
   /** What the author changed before play began. */
   setup: Fact[];
   moves: Move[];
+  /** What the words that vary at random depend on. */
+  seed?: number;
 }
 
 export type Move =

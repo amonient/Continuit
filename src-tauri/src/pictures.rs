@@ -240,9 +240,11 @@ pub fn all(project: &Path, story: &Project) -> Result<Files, Failure> {
     let cover = story.settings.page.cover.iter();
     let scenes = story.scenes.values();
     let shown = scenes.clone().filter_map(|s| s.picture.as_ref());
-    let portraits = story.world.npcs.iter().filter_map(|n| n.portrait.as_ref());
-    for picture in cover.chain(shown).chain(portraits) {
-        let file = &picture.file;
+    let npcs = story.world.npcs.iter();
+    let portraits = npcs.clone().filter_map(|n| n.portrait.as_ref());
+    let moods = npcs.flat_map(|n| &n.moods).map(|mood| &mood.file);
+    let pictures = cover.chain(shown).chain(portraits);
+    for file in pictures.map(|picture| &picture.file).chain(moods) {
         if !files.pictures.contains_key(file) {
             let data = needed(PICTURES, file.as_str(), file.mime())?;
             files.pictures.insert(file.clone(), data);

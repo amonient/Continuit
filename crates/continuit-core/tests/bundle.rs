@@ -68,6 +68,7 @@ fn a_bundle_holds_the_whole_story_and_nothing_private() {
         for npc in &mut project.world.npcs {
             npc.notes.clear();
             npc.portrait = None;
+            npc.moods.clear();
         }
         assert_eq!(back.world.quests, project.world.quests, "{name}");
         assert_eq!(back.world.npcs, project.world.npcs, "{name}");

@@ -5,7 +5,7 @@
 
 use crate::bundle;
 use crate::id::{BlockId, NpcId, PictureFile, SceneId, SoundFile};
-use crate::model::{Block, Music, PageLook, Picture, Project};
+use crate::model::{Block, Mood, Music, PageLook, Picture, Project};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io;
@@ -26,6 +26,8 @@ struct Look<'a> {
     scenes: BTreeMap<&'a SceneId, &'a Picture>,
     /// Who says something, beside what they say.
     portraits: BTreeMap<&'a NpcId, &'a Picture>,
+    /// What they look like instead when they feel something.
+    moods: BTreeMap<&'a NpcId, &'a [Mood]>,
     /// What each scene sounds like from its beginning.
     music: BTreeMap<&'a SceneId, &'a Music>,
     /// What is played with each line.
@@ -79,6 +81,10 @@ pub fn render(page: &str, project: &Project, files: &Files) -> Option<String> {
             .collect(),
         portraits: (world.npcs.iter())
             .filter_map(|npc| Some((&npc.id, npc.portrait.as_ref()?)))
+            .collect(),
+        moods: (world.npcs.iter())
+            .filter(|npc| !npc.moods.is_empty())
+            .map(|npc| (&npc.id, npc.moods.as_slice()))
             .collect(),
         music: scenes
             .filter_map(|(id, scene)| Some((id, scene.music.as_ref()?)))
@@ -169,7 +175,10 @@ mod tests {
         let mut project = Project::new("x");
         project.settings.page.cover = Some(picture.clone());
         let mut scene = Scene::new("");
-        project.world.npcs = serde_json::from_str(r#"[{"id": "npc_a", "name": "A"}]"#).unwrap();
+        project.world.npcs = serde_json::from_str(
+            r#"[{"id": "npc_a", "name": "A", "moods": [{"emotion": "sad", "file": "sad.png"}]}]"#,
+        )
+        .unwrap();
         project.world.npcs[0].portrait = Some(picture.clone());
         scene.picture = Some(picture);
         let rain = SoundFile::try_from("rain.mp3".to_owned()).unwrap();
@@ -198,7 +207,9 @@ mod tests {
         let look: serde_json::Value = serde_json::from_str(look.0).unwrap();
         assert_eq!(look["cover"], look["scenes"]["scn_a"]);
         assert_eq!(look["cover"], look["portraits"]["npc_a"]);
-        assert!(!bundle::render(&project).contains("bell.png"));
+        assert_eq!(look["moods"]["npc_a"][0]["file"], "sad.png");
+        let bundle = bundle::render(&project);
+        assert!(!bundle.contains("bell.png") && !bundle.contains("sad.png"));
         assert_eq!(look["cover"]["description"], "A </p> bell");
         assert_eq!(look["pictures"]["bell.png"], "data:image/png;base64,AAAA");
         assert_eq!(look["music"]["scn_a"]["file"], "rain.mp3");

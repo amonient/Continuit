@@ -144,6 +144,8 @@ What players read, which is `text` and `prompt`, can have these in it:
 A scene can have a `picture`: `{ "file": "harbour.webp", "description": "Boats at dawn" }`.
 The file is in the `pictures` folder, and is a PNG, JPEG, WebP or GIF. Only the web page
 shows pictures. An NPC can have a `portrait` of the same kind, which is beside what they say.
+Its `moods` are other ones, for lines with that emotion: `[{ "emotion": "tired", "file": "mara-tired.webp" }]`.
+Capitals make no difference.
 
 A scene can also have `music`: `{ "file": "rain.mp3" }`, or `"silence"`. Without it, what was
 playing goes on. A line can have a `sound`: `"bell.ogg"`. Those files are in the `sounds`

@@ -484,7 +484,8 @@ cover. In a scene, **Picture** under **Details** is shown when that scene begins
 each picture, so that players who cannot see it know what it shows.
 
 An NPC can have a **Portrait**, which is shown beside everything they say. It is cut to a square, so a
-picture of their face works best.
+picture of their face works best. Under **Portraits for emotions** you can add another for each emotion in
+their lines, such as one where Mara looks tired. Lines with any other emotion show the usual portrait.
 
 Switch on **Show readers what they have** to give the page a button that lists the reader's items,
 stats and factions. Items show up once the reader has them. If something should stay a secret, such as

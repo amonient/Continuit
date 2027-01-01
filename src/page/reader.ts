@@ -8,7 +8,7 @@ import type { ChoiceBlock, Music, Picture, Scene, World } from "../story/model";
 import { filling, plain, runs, valuesIn, wordsOf } from "../story/text";
 import { countDown } from "./clock";
 import type { Play } from "./engine";
-import type { Look } from "./look";
+import { moodOf, type Look } from "./look";
 import { notebook, type Slot, type Spot } from "./notes";
 import { soundsOf } from "./sounds";
 import { showStatus } from "./status";
@@ -305,13 +305,14 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     return [image];
   }
 
-  function faceOf(npc: string): HTMLImageElement | undefined {
+  function faceOf(npc: string, emotion?: string): HTMLImageElement | undefined {
     const picture = look.portraits?.[npc];
-    const source = picture && look.pictures?.[picture.file];
+    const file = moodOf(look.moods?.[npc], emotion)?.file ?? picture?.file;
+    const source = file && look.pictures?.[file];
     if (!source) return undefined;
     const image = make("img", "portrait");
     // Their name is right beside it, so it can do without words.
-    image.alt = translated(`picture:${npc}`) || (picture.description ?? "");
+    image.alt = translated(`picture:${npc}`) || (picture?.description ?? "");
     image.src = source;
     return image;
   }
@@ -365,7 +366,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
             : own("span", "name", speaker === "player" ? "you" : "someone");
         const who = make("p", "who", name);
         if (emotion) who.append(" ", written("span", "emotion", `emotion:${emotion}`, emotion));
-        const portrait = npc && faceOf(npc.id);
+        const portrait = npc && faceOf(npc.id, emotion);
         return portrait ? [make("div", "talk", portrait, make("div", "", who, text, ...room))] : [who, text, ...room];
       }
       case "picked": {

@@ -305,6 +305,19 @@ pub struct Npc {
     /// Shown on the web page beside what they say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub portrait: Option<Picture>,
+    /// Shown instead of the portrait, on lines with that emotion.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub moods: Vec<Mood>,
+}
+
+/// What someone looks like when they feel something.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mood {
+    /// As in their lines. Capitals make no difference.
+    pub emotion: String,
+    /// A file in the project's `pictures` folder.
+    pub file: PictureFile,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

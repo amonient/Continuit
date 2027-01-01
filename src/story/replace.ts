@@ -74,7 +74,8 @@ export function places(project: Project): Place[] {
       const add = (path: Place["path"], text: string | undefined, type: string, part: Part) => {
         const at = { kind, id: entity.id } as const;
         if (text) {
-          found.push({ path: ["world", kind, i, ...path], text, part, hasValues: part === "script", at, title: entity.name || "Untitled", type });
+          const hasValues = part === "script" && path.at(-1) !== "emotion" && path.at(-1) !== "description";
+          found.push({ path: ["world", kind, i, ...path], text, part, hasValues, at, title: entity.name || "Untitled", type });
         }
       };
       add(["name"], entity.name, noun, "names");
@@ -82,6 +83,9 @@ export function places(project: Project): Place[] {
         world.quests[i]!.stages?.forEach((stage, s) => add(["stages", s, "name"], stage.name, "Stage", "names"));
       }
       if (kind === "npcs") add(["portrait", "description"], world.npcs[i]!.portrait?.description, "Portrait", "script");
+      if (kind === "npcs") {
+        world.npcs[i]!.moods?.forEach(({ emotion }, m) => add(["moods", m, "emotion"], emotion, "Portrait for an emotion", "script"));
+      }
       if (kind === "answers") add(["start"], world.answers[i]!.start, "Until it is answered", "script");
       if (kind === "wordings") {
         const { cases = [], text } = world.wordings[i]!;

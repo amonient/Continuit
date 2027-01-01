@@ -1,12 +1,14 @@
 /** How an exported page looks. The app uses this for its preview too. */
 
-import type { Lettering, Music, PageLook, Picture, Theme } from "../story/model";
+import type { Lettering, Mood, Music, PageLook, Picture, Theme } from "../story/model";
 
 /** What the page gets to know about its look. */
 export interface Look extends PageLook {
   scenes?: Record<string, Picture>;
   /** Who says something, by the NPC's ID. */
   portraits?: Record<string, Picture>;
+  /** What they look like instead when they feel something. */
+  moods?: Record<string, Mood[]>;
   /** Data URLs, by file. */
   pictures?: Record<string, string>;
   /** What each scene sounds like from its beginning. */
@@ -18,6 +20,12 @@ export interface Look extends PageLook {
   /** Data URLs, by file. */
   sounds?: Record<string, string>;
 }
+
+export const sameEmotion = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** What someone looks like when they feel that, if the author has a picture of it. */
+export const moodOf = (moods: readonly Mood[] | undefined, emotion = ""): Mood | undefined =>
+  moods?.find((mood) => sameEmotion(mood.emotion, emotion));
 
 export interface Colours {
   paper: string;

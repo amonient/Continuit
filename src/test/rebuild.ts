@@ -519,6 +519,21 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     const legend = { never: "What must never happen", always: "What must always be true", possible: "What must be possible" };
     await condition(underLegend(inspector(), legend[must]), when);
   }
+
+  // Only the emotions in their lines are offered.
+  for (const { name, moods = [] } of world.npcs) {
+    if (moods.length > 0) await go("npcs", name);
+    for (const { emotion, file } of moods) {
+      const input = inspector().getByLabelText<HTMLInputElement>(`Portrait for ${emotion}: file`);
+      Object.defineProperty(input, "files", { value: [new File([file], file, { type: "image/png" })], configurable: true });
+      fireEvent.change(input);
+      for (let tries = 0; !inspector().queryByLabelText(`Remove the portrait for ${emotion}`); tries++) {
+        if (tries === 100) throw new Error(`${file} was never added`);
+        await new Promise((done) => setTimeout(done, 5));
+        await settle();
+      }
+    }
+  }
 }
 
 /**

@@ -137,6 +137,15 @@ export interface Npc extends Kept {
   status?: NpcStatus;
   /** Shown on the web page beside what they say. */
   portrait?: Picture;
+  /** Shown instead of the portrait, on lines with that emotion. */
+  moods?: Mood[];
+}
+
+/** What someone looks like when they feel something. */
+export interface Mood {
+  /** As in their lines. Capitals make no difference. */
+  emotion: string;
+  file: string;
 }
 
 export interface Item extends Kept {

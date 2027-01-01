@@ -16,7 +16,13 @@
     "portrait": {
       "file": "mara.png",
       "description": "Mara in an oilskin coat"
-    }
+    },
+    "moods": [
+      {
+        "emotion": "wary",
+        "file": "mara-wary.png"
+      }
+    ]
   },
   {
     "id": "npc_tomas",

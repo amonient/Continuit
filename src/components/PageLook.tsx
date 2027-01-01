@@ -131,9 +131,9 @@ interface PictureFieldProps {
   onChange: Change<Picture | undefined>;
 }
 
-export function PictureField({ title, hint, value, onChange }: PictureFieldProps) {
-  const url = usePicture(value?.file);
-  const input = useRef<HTMLInputElement>(null);
+/** Copies a picture that the author chooses into the project. */
+export function usePictureInput(title: string, onPick: (file: string) => void) {
+  const field = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState("");
   const [isBusy, setIsBusy] = useState(false);
 
@@ -143,17 +143,17 @@ export function PictureField({ title, hint, value, onChange }: PictureFieldProps
     setProblem("");
     try {
       const file = await importPicture(source);
-      if (editor.state.path === path) onChange({ file });
+      if (editor.state.path === path) onPick(file);
     } catch (error) {
       setProblem(asFailure(error).message);
     }
     setIsBusy(false);
   }
 
-  return (
-    <Titled title={title}>
+  return {
+    input: (
       <input
-        ref={input}
+        ref={field}
         type="file"
         accept="image/*"
         hidden
@@ -165,6 +165,23 @@ export function PictureField({ title, hint, value, onChange }: PictureFieldProps
           if (file) void add(file);
         }}
       />
+    ),
+    open: () => field.current?.click(),
+    isBusy,
+    problem: problem && (
+      <p role="alert" className="mt-1 text-broken">
+        {problem}
+      </p>
+    ),
+  };
+}
+
+export function PictureField({ title, hint, value, onChange }: PictureFieldProps) {
+  const url = usePicture(value?.file);
+  const { input, open, problem, isBusy } = usePictureInput(title, (file) => onChange({ file }));
+  return (
+    <Titled title={title}>
+      {input}
       {value && (
         <div className="mb-2 space-y-2">
           {url && (
@@ -184,17 +201,13 @@ export function PictureField({ title, hint, value, onChange }: PictureFieldProps
         </div>
       )}
       <div className="flex items-center gap-2">
-        <Button disabled={isBusy} onClick={() => input.current?.click()}>
+        <Button disabled={isBusy} onClick={open}>
           {value ? "Replace" : "Choose a picture"}
         </Button>
         {value && <Button onClick={() => onChange(undefined)}>Remove</Button>}
         {!value && <p className="text-muted">{hint}</p>}
       </div>
-      {problem && (
-        <p role="alert" className="mt-1 text-broken">
-          {problem}
-        </p>
-      )}
+      {problem}
     </Titled>
   );
 }

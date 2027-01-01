@@ -298,6 +298,28 @@ describe("A portrait", () => {
   });
 });
 
+test("a portrait goes with the emotion of the line, if there is one for it", async () => {
+  const feels = (id: string, emotion?: string): Block => ({ type: "dialogue", id, speaker: { npc: "npc_m" }, emotion, text: id });
+  const story = lamp(({ jetty }) => {
+    jetty.blocks = [feels("blk_1", "Tired "), feels("blk_2", "angry"), feels("blk_3")];
+  });
+  const look: Look = {
+    portraits: { npc_m: { file: "mara.png", description: "Mara" } },
+    moods: { npc_m: [{ emotion: "tired", file: "tired.png" }] },
+    pictures: { "mara.png": "data:image/png;base64,AAAA", "tired.png": "data:image/png;base64,BBBB" },
+  };
+  const faces = () => [...document.querySelectorAll<HTMLImageElement>("#told img")].map((img) => img.src.slice(-4) + img.alt);
+  await open(story, look);
+  press("Continue");
+  press("Continue");
+  expect(faces()).toEqual(["BBBBMara", "AAAAMara", "AAAAMara"]);
+  // Without a usual portrait there is only the one.
+  await open({ ...story, name: "Other" }, { ...look, portraits: {} });
+  press("Continue");
+  press("Continue");
+  expect(faces()).toEqual(["BBBB"]);
+});
+
 describe("What the reader has", () => {
   const status = { status: true, hidden: ["stt_trust"] };
   const packed = () => {

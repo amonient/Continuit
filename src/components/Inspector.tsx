@@ -29,6 +29,7 @@ import {
   type Change,
 } from "./fields";
 import { NumbersSection, StoryNumbers } from "../numbers/Numbers";
+import { Moods } from "./Moods";
 import { PageLookEditor, PictureField } from "./PageLook";
 import { MusicField } from "./SoundFields";
 import { EntityPicker, NextPicker } from "./references";
@@ -449,6 +450,7 @@ function Specifics({ kind, entity, onChange }: SpecificsProps): ReactNode {
               )
             }
           />
+          <Moods npc={npc} />
         </>
       );
     }

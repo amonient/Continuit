@@ -161,7 +161,7 @@ class Inside extends Markdown {
     }
     if (/^(?:cycling link|dropdown menu|text input)/.test(name)) {
       const bound = inside.match(/\bfor\s*:?\s*(["'])([\w.]+)\1/)?.[2];
-      return [bound ? { type: "input", name: bound, code } : { type: "lost", why: "input", code }];
+      return [bound ? { type: "input", name: bound, isTyped: name.startsWith("text input"), code } : { type: "lost", why: "input", code }];
     }
     if (/^(?:embed|ambient|sound|no ambient|theme)/.test(name)) return [{ type: "lost", why: "media", code }];
     if (/^[\w ]+:/.test(inside)) return [{ type: "lost", why: "code", code }];

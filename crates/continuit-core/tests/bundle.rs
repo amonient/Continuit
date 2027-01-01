@@ -94,7 +94,7 @@ fn a_bundle_has_the_translations_without_what_they_were_made_from() {
 fn only_a_story_with_chance_or_visits_needs_a_newer_player() {
     for (name, project) in projects() {
         let bundle: Value = serde_json::from_str(&bundle::render(&project)).unwrap();
-        let version = if name == "every-feature" { 4 } else { 2 };
+        let version = if name == "every-feature" { 5 } else { 2 };
         assert_eq!(bundle["continuit"], version, "{name}");
     }
     for scene in [
@@ -114,7 +114,7 @@ fn only_a_story_with_chance_or_visits_needs_a_newer_player() {
 fn a_bundle_from_a_newer_version_is_not_guessed_at() {
     let text = bundle::render(&Project::new("x"));
     assert!(bundle::read(text.as_bytes()).is_some());
-    let newer = text.replace("\"continuit\": 2", "\"continuit\": 5");
+    let newer = text.replace("\"continuit\": 2", "\"continuit\": 6");
     assert_ne!(newer, text);
     assert!(bundle::read(newer.as_bytes()).is_none());
 }
@@ -491,6 +491,8 @@ fn write_walks() {
     let count: u64 = std::env::var("STORIES").map_or(3_000, |n| n.parse().unwrap());
     fs::create_dir_all(&folder).unwrap();
     fs::write(folder.join("text.list"), include_str!("fixtures/text.json")).unwrap();
+    let answers = include_str!("fixtures/answers.json");
+    fs::write(folder.join("answers.list"), answers).unwrap();
     let save = |name: &str, walks: &[Value]| {
         fs::write(folder.join(name), serde_json::to_string(walks).unwrap()).unwrap();
     };
@@ -525,7 +527,7 @@ fn write_walks() {
 }
 
 #[test]
-fn only_stories_with_wordings_need_the_newest_player() {
+fn only_stories_with_typed_answers_or_wordings_need_a_newer_player() {
     let (_, mut project) = projects().pop().unwrap();
     let head = |project: &Project| {
         let bundle: Value = serde_json::from_str(&bundle::render(project)).unwrap();
@@ -535,7 +537,15 @@ fn only_stories_with_wordings_need_the_newest_player() {
         )
     };
     let (version, wordings) = head(&project);
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
+    for scene in project.scenes.values_mut() {
+        for block in &mut scene.blocks {
+            if let Block::Choice { typed, .. } = block {
+                *typed = false;
+            }
+        }
+    }
+    assert_eq!(head(&project).0, 4);
     assert_eq!(wordings[0].get("notes"), None);
     project.world.wordings.clear();
     assert_eq!(head(&project), (json!(3), Value::Null));

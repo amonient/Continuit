@@ -57,6 +57,7 @@ namespace Continuit
             RichPrompt = Continuit.Text.Rich(step.Prompt, shown);
             Options = options;
             RuledOut = ruledOut;
+            IsTyped = step.IsTyped;
             if (step.TimeLimit > 0) TimeUp = options.Find(o => o.Id == step.TimeUp);
             if (TimeUp != null) TimeLimit = step.TimeLimit;
         }
@@ -65,6 +66,11 @@ namespace Continuit
         /// <summary>What the player is asked, or empty.</summary>
         public string Prompt { get; }
         public string RichPrompt { get; }
+        /// <summary>
+        /// Whether the player has to type an answer, which <see cref="Playthrough.Answer"/> takes.
+        /// <see cref="Options"/> are then the answers, so do not show them.
+        /// </summary>
+        public bool IsTyped { get; }
         public IReadOnlyList<Option> Options { get; }
         /// <summary>Options whose condition does not hold, for games that show them greyed out.</summary>
         public IReadOnlyList<Option> RuledOut { get; }

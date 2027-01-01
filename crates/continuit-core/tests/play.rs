@@ -136,6 +136,7 @@ fn the_sample_story_plays_from_start_to_ending() {
             "scn_harbour line 0",
             "scn_harbour line 1",
             "scn_harbour line 2",
+            "scn_harbour options [0, 1]",
             "scn_harbour options [0, 1, 2, 3]",
             "scn_vault line 1",
             "scn_vault chance 2",
@@ -160,6 +161,7 @@ fn the_sample_story_can_also_be_finished_by_exploring() {
     while let Moment::Line { .. } = story.moment(&state) {
         state = go(&story, &state, Action::Continue);
     }
+    state = go(&story, &state, Action::Pick(1)); // A wrong answer.
     state = go(&story, &state, Action::Pick(2)); // Walk away.
     assert_eq!(open(&story, &state), ["scn_harbour", "scn_vault"]);
     let Moment::Roaming { scenes } = story.moment(&state) else {

@@ -12,9 +12,10 @@ use std::io;
 use std::path::Path;
 
 /// Goes up when a player made for the last version could get a bundle wrong.
-pub const BUNDLE_VERSION: u32 = 4;
-/// What a story needs without wordings, and without chance and visits either,
-/// so that older players can still play it.
+pub const BUNDLE_VERSION: u32 = 5;
+/// What a story needs without typed answers, without wordings either, and
+/// without chance and visits either, so that older players can still play it.
+const WITHOUT_TYPED: u32 = 4;
 const WITHOUT_WORDINGS: u32 = 3;
 const SIMPLER: u32 = 2;
 
@@ -114,9 +115,13 @@ pub fn render(project: &Project) -> String {
                 Block::Dialogue { .. } | Block::Trigger { .. } => false,
             })
     });
+    let mut blocks = project.scenes.values().flat_map(|scene| &scene.blocks);
     let bundle = Bundle {
-        continuit: if !world.wordings.is_empty() {
+        continuit: if blocks.any(|block| matches!(block, Block::Choice { typed: true, .. })) {
+            // An older player would show the answers as options.
             BUNDLE_VERSION
+        } else if !world.wordings.is_empty() {
+            WITHOUT_TYPED
         } else if is_simple {
             SIMPLER
         } else {

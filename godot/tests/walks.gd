@@ -27,6 +27,11 @@ func _initialize() -> void:
 		if file == "text.list":
 			_compare_texts(read)
 			continue
+		if file == "answers.list":
+			for one: Dictionary in read:
+				if Text.accepts(one["answers"], one["typed"]) != one["is"]:
+					_fail("%s for %s should be %s" % [one["typed"], one["answers"], one["is"]])
+			continue
 		if read.is_empty():
 			_fail(file + " is empty")
 		for walk: Dictionary in read:

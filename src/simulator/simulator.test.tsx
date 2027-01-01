@@ -76,6 +76,27 @@ describe("The simulator", () => {
     expect(await pane().findByRole("button", { name: /Picked by itself after 1 second$/ })).toBeTruthy();
   });
 
+  it("takes a typed answer, or one of those that there are", async () => {
+    const project = structuredClone(linear);
+    const answer = project.scenes["scn_carriage"]!.blocks[1]!;
+    if (answer.type === "choice") answer.typed = true;
+    const asked = stayAt({ now: choice });
+    show(project);
+    await click(screen.getByRole("button", { name: "Play" }));
+    const input = await pane().findByLabelText("Your answer");
+    await userEvent.type(input, "No idea{Enter}");
+    expect(pane().getByText(/asked again/)).toBeTruthy();
+    await userEvent.clear(input);
+    await userEvent.type(input, "i had nothing better to do{Enter}");
+    await waitFor(() =>
+      expect(asked.at(-1)!.moves.at(-1)).toEqual({
+        type: "pick",
+        option: "opt_lie",
+        typed: "i had nothing better to do",
+      }),
+    );
+  });
+
   it("starts at any scene, and shows which options are ruled out and why", async () => {
     const project = structuredClone(linear);
     const answer = project.scenes["scn_carriage"]!.blocks[1]!;

@@ -205,6 +205,12 @@ fn script(project: &Project) -> (Vec<Vec<usize>>, Vec<Spoken>) {
                     by[index].words += words;
                     words
                 }
+                // Only the author sees the answers that there are.
+                Block::Choice {
+                    prompt,
+                    typed: true,
+                    ..
+                } => words(prompt),
                 Block::Choice {
                     prompt, options, ..
                 } => words(prompt) + options.iter().map(|o| words(&o.text)).sum::<usize>(),

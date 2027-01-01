@@ -2,16 +2,17 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertIcon } from "../alerts/AlertIcon";
 import { tints } from "../alerts/AlertList";
 import { explain, outcomeName } from "../alerts/words";
-import { Button, IconButton, PrimaryButton } from "../components/fields";
+import { box, Button, IconButton, PrimaryButton } from "../components/fields";
 import { Picker } from "../components/Picker";
 import { useOptions } from "../components/references";
 import { Said } from "../components/Writing";
 import { editor, useProject } from "../editor/editor";
+import { answered, anyOtherAnswer } from "../story/answers";
 import { roll } from "../story/chance";
 import { describe, describeEffect } from "../story/describe";
 import { inSeconds, limitOf } from "../story/limits";
 import type { Block, ChoiceBlock, DialogueBlock, Project } from "../story/model";
-import { playerName, wordsOf, type Fill } from "../story/text";
+import { plain, playerName, wordsOf, type Fill } from "../story/text";
 import type { Fact, Now, PlayEvent, SpeakerProblem, Values } from "./model";
 import {
   act,
@@ -217,7 +218,15 @@ function EventRow({ event, problem, project }: EventRowProps) {
             </p>
           )}
           <p className="ml-6 rounded-[3px] bg-field px-2.5 py-1.5 font-medium wrap-anywhere">
-            {option?.text ? <Spoken text={option.text} values={event.values} project={project} /> : "Untitled option"}
+            {event.typed !== undefined ? (
+              `“${event.typed}”`
+            ) : option?.anyOther ? (
+              anyOtherAnswer
+            ) : option?.text ? (
+              <Spoken text={option.text} values={event.values} project={project} />
+            ) : (
+              "Untitled option"
+            )}
           </p>
         </li>
       );
@@ -245,10 +254,14 @@ function EventRow({ event, problem, project }: EventRowProps) {
   }
 }
 
+const filling =
+  (values: Values | undefined, project: Project): Fill =>
+  (name) =>
+    name === "player" ? playerName(project.settings) : values?.[name]?.toString();
+
 /** A text with what it shows at some point in the story. */
 function Spoken({ text, values, project }: { text: string; values: Values | undefined; project: Project }) {
-  const fill: Fill = (name) => (name === "player" ? playerName(project.settings) : values?.[name]?.toString());
-  return <Said text={text} fill={fill} words={wordsOf(project.world.wordings, values)} />;
+  return <Said text={text} fill={filling(values, project)} words={wordsOf(project.world.wordings, values)} />;
 }
 
 function blockOf(project: Project, at: { scene: string; block: string }): Block | undefined {
@@ -382,6 +395,7 @@ function Options({ now, project }: { now: Now & { type: "choice" | "noOption" };
           <Spoken text={block.prompt} values={now.values} project={project} />
         </p>
       )}
+      {block.typed && open.length > 0 && <Answer block={block} open={open} values={now.values} project={project} />}
       <ul aria-label="Options" className="space-y-1.5">
         {block.options.map((option) => {
           const isOpen = open.includes(option.id);
@@ -395,7 +409,13 @@ function Options({ now, project }: { now: Now & { type: "choice" | "noOption" };
                 onClick={() => act({ type: "pick", option: option.id })}
               >
                 <span className="font-medium">
-                  {option.text ? <Spoken text={option.text} values={now.values} project={project} /> : "Untitled option"}
+                  {option.anyOther ? (
+                    anyOtherAnswer
+                  ) : option.text ? (
+                    <Spoken text={option.text} values={now.values} project={project} />
+                  ) : (
+                    "Untitled option"
+                  )}
                 </span>
                 {limit?.option === option && (
                   <span className="block text-[15px] text-muted">
@@ -411,6 +431,53 @@ function Options({ now, project }: { now: Now & { type: "choice" | "noOption" };
         })}
       </ul>
     </div>
+  );
+}
+
+interface AnswerProps {
+  block: ChoiceBlock;
+  open: string[];
+  values: Values | undefined;
+  project: Project;
+}
+
+/** Answers as a player does, who does not see what there is to pick from. */
+function Answer({ block, open, values, project }: AnswerProps) {
+  const [typed, setTyped] = useState("");
+  const [isWrong, setIsWrong] = useState(false);
+  return (
+    <form
+      className="mb-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const words = wordsOf(project.world.wordings, values);
+        const option = answered(block, open, typed, ({ text }) => plain(text, filling(values, project), words));
+        if (option) act({ type: "pick", option: option.id, typed: typed.trim() });
+        else setIsWrong(typed.trim() !== "");
+      }}
+    >
+      <div className="flex gap-2">
+        <input
+          data-act
+          type="text"
+          dir="auto"
+          aria-label="Your answer"
+          placeholder="Type an answer"
+          autoComplete="off"
+          className={`${box} h-9 flex-1`}
+          value={typed}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            setIsWrong(false);
+          }}
+        />
+        <PrimaryButton type="submit">Answer</PrimaryButton>
+      </div>
+      <p role="status" className={isWrong ? "mt-1.5" : ""}>
+        {isWrong && "Not one of the answers, so the player is asked again."}
+      </p>
+      <p className="mt-3 text-muted">Or pick what they answer. Players do not see these:</p>
+    </form>
   );
 }
 

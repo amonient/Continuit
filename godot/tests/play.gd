@@ -97,6 +97,49 @@ func _timed(option: String, flag := "") -> ContinuitMoment:
 	return play.now
 
 
+## With any other answer, that is the first option.
+func _asking(other := "") -> ContinuitPlaythrough:
+	var scenes := """
+		{"id": "scn_a", "name": "", "blocks": [{"type": "choice", "id": "blk_1", "typed": true, "options": [%s
+			{"id": "opt_rope", "text": "{itm_rope}, one rope", "to": {"scene": "scn_b"}},
+			{"id": "opt_flag", "text": "secret", "to": {"scene": "scn_b"},
+			 "when": {"type": "flag", "flag": "flg_a", "is": true}}]}]},
+		{"id": "scn_b", "name": "", "next": "ending"}, {"id": "scn_c", "name": "", "next": "leave"}""" % other
+	return begin(bundle(scenes))
+
+
+func test_takes_an_answer_that_is_typed() -> void:
+	var play := _asking()
+	_same(play.now.is_typed, true)
+	for wrong: String in ["", " ", "two", "secret"]:
+		_same(play.answer(wrong), false, wrong)
+	_same(play.now.kind, ContinuitMoment.Kind.CHOICE)
+	_same([play.answer(" One ROPE!"), play.now.kind], [true, ContinuitMoment.Kind.ENDED])
+	_same(play.answer("1"), false)
+	_errors(["There is no question to answer now."])
+	# What is right goes before any other answer, wherever that is in the list.
+	const OTHER := "{\"id\": \"opt_other\", \"text\": \"\", \"anyOther\": true, \"to\": {\"scene\": \"scn_c\"}},"
+	play = _asking(OTHER)
+	_same([play.answer("1"), play.now.kind], [true, ContinuitMoment.Kind.ENDED])
+	play = _asking(OTHER)
+	_same([play.answer(""), play.answer("two"), play.now.kind], [false, true, ContinuitMoment.Kind.STUCK])
+
+
+func test_the_sample_asks_until_the_answer_is_right() -> void:
+	var sample: Control = load("res://addons/continuit/sample/story_player.tscn").instantiate()
+	root.add_child(sample)
+	sample._begin(_asking())
+	var field: LineEdit = sample.get_node("%Actions").get_child(0)
+	_same(sample.get_node("%Actions").get_child_count(), 2)
+	field.text = "two"
+	sample.get_node("%Actions").get_child(1).pressed.emit()
+	_same([field.text, field.placeholder_text], ["", "That is not it. Try again."])
+	field.text = "one rope"
+	field.text_submitted.emit(field.text)
+	_same(sample.get_node("%Text").get_parsed_text(), "The end.")
+	sample.queue_free()
+
+
 func test_says_how_long_there_is_for_a_choice() -> void:
 	var choice := _timed("opt_yes")
 	_same([choice.time_limit, choice.time_up], [8, choice.options[0]])
@@ -393,7 +436,7 @@ func test_refuses_what_is_not_a_story_or_save() -> void:
 		_same(ContinuitStory.parse(text), null, text)
 		_same(_watch.take().size(), 1, text)
 	_same(ContinuitStory.read(null), null)
-	_same(ContinuitStory.parse("{\"continuit\": 5}"), null)
+	_same(ContinuitStory.parse("{\"continuit\": 6}"), null)
 	_same(ContinuitStory.parse(bundle(SCENES.replace("choice", "minigame"))), null)
 	_errors(["This is not a story exported from Continuit.",
 			"This story was exported by a newer version of Continuit. Update the Continuit player in this project to play it.",

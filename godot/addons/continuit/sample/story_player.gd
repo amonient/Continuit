@@ -109,6 +109,9 @@ func _show_now() -> void:
 			# Without a question, it answers the line before it.
 			if now.text != "" or _where.text != scene:
 				_show(scene, "", now.rich_text)
+			if now.is_typed:
+				_ask_for_answer()
+				return
 			for option in now.options:
 				_add_action(option.text, _pick.bind(option.id))
 			for option in now.ruled_out:
@@ -135,6 +138,21 @@ func _show(where: String, speaker: String, text: String) -> void:
 	_speaker.text = speaker
 	_speaker.visible = speaker != ""
 	_text.text = text
+
+
+## Adds a field to type in. What leads nowhere is asked for again.
+func _ask_for_answer() -> void:
+	var field := LineEdit.new()
+	field.max_length = 200
+	_actions.add_child(field)
+	var send := func() -> void:
+		if not _play.answer(field.text):
+			field.clear()
+			field.placeholder_text = "That is not it. Try again."
+			field.grab_focus()
+	field.text_submitted.connect(func(_typed: String) -> void: send.call())
+	_add_action("Answer", send)
+	field.grab_focus()
 
 
 ## Adds a button, which cannot be pressed without an action.

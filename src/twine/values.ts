@@ -3,6 +3,7 @@
  * counterpart: a flag, a stat, or a flag or item for every word it can hold.
  */
 
+import { accepts } from "../story/answers";
 import { addEntity } from "../story/create";
 import type { Condition, Effect, Project } from "../story/model";
 import type { Compare, Expression } from "./expression";
@@ -158,6 +159,25 @@ export class Values {
   /** How likely each value is, for something that depends only on chance. */
   odds(of: Expression): Odds | undefined {
     return oddsOf(of, (one) => this.literal(one));
+  }
+
+  /**
+   * What the player can type that matters for a variable, and last what anything
+   * else does. Null when it is not one that holds words.
+   */
+  answers(name: string): { text?: string; effects: Effect[] }[] | null {
+    const kind = this.#kinds.get(name);
+    if (kind?.type !== "word") return null;
+    const found: { text?: string; effects: Effect[] }[] = [];
+    const words = [...kind.flags].map(([word, flag]) => ({ flag, text: word.replace(/[*{,]/g, "\\$&") }));
+    for (const { text } of words) {
+      const typed = text.replaceAll("\\", "");
+      // Words that only differ in their capitals are one answer here.
+      if (found.some((other) => accepts(other.text!, typed))) continue;
+      const effects = words.map(({ text, flag }): Effect => ({ type: "setFlag", flag, value: accepts(text, typed) }));
+      found.push({ text, effects });
+    }
+    return [...found, { effects: words.map(({ flag }) => ({ type: "setFlag", flag, value: false })) }];
   }
 
   #numbers(uses: Uses): Literal[] {

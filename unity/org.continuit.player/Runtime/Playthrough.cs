@@ -138,6 +138,31 @@ namespace Continuit
             throw new InvalidOperationException($"\"{optionId}\" is not an option now.");
         }
 
+        /// <summary>
+        /// Goes on from a choice where the player types, with what they typed. Gives false when that
+        /// leads nowhere, and the player should be asked again.
+        /// </summary>
+        public bool Answer(string typed)
+        {
+            if (!(Now is Choice choice && choice.IsTyped))
+                throw new InvalidOperationException("There is no question to answer now.");
+            if (string.IsNullOrWhiteSpace(typed)) return false;
+            var steps = ((ChoiceStep)Story.Steps[scene].Steps[block]).Options;
+            string other = null;
+            foreach (var open in choice.Options)
+            {
+                if (steps.Find(o => o.Id == open.Id).AnyOther) other ??= open.Id;
+                else if (Answers.Accept(open.Text, typed))
+                {
+                    Pick(open.Id);
+                    return true;
+                }
+            }
+            if (other == null) return false;
+            Pick(other);
+            return true;
+        }
+
         /// <summary>Goes on from a <see cref="Chance"/> with the outcome that came up.</summary>
         public void Take(string outcomeId)
         {

@@ -15,7 +15,7 @@ export interface Playthrough {
 export type Move =
   | { type: "continue" }
   | { type: "skip" }
-  | { type: "pick"; option: string }
+  | { type: "pick"; option: string; typed?: string }
   | { type: "chance"; outcome: string }
   | { type: "enter"; scene: string }
   | { type: "jump"; scene: string }
@@ -58,7 +58,7 @@ export type PlayEvent =
   | { type: "back"; scene: string }
   | { type: "roaming" }
   | { type: "line"; scene: string; block: string; problem: SpeakerProblem | null; values?: Values }
-  | { type: "picked"; scene: string; block: string; option: string; values?: Values }
+  | { type: "picked"; scene: string; block: string; option: string; typed?: string; values?: Values }
   | { type: "checked"; scene: string; block: string; branch: string | null }
   | { type: "chanced"; scene: string; block: string; outcome: string }
   | { type: "changed"; facts: Fact[] }

@@ -5,8 +5,13 @@
 - Choices with a time limit: say how many seconds the player has, and which option is picked when time
   is up. It works on web pages, where readers can turn time limits off, and in Unity and Godot
 
+- Questions the player types an answer to, such as a password or a riddle. Say which answers are right,
+  and what any other does. They work on web pages and in Unity and Godot, and text boxes in Twine
+  stories become such questions when the story compares them with a few words
+
 Projects are saved in a newer format, which 1.5.0 cannot open. Games need the new player for Unity or
-Godot to have time limits. In the older one, players have all the time they want.
+Godot for both. The older one does not open a story with typed answers, and gives players all the time
+they want.
 
 ## 1.5.0
 

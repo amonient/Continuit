@@ -91,6 +91,7 @@ test("the spreadsheet has a row for every text", () => {
     "Do *not* ring it, {player}. {Rope} ropes, {Divers' guild} friends, day {day}.",
     "Do *not* ring it, {player}. {itm_rope} ropes, {fac_divers} friends, day {day}.",
   ]);
+  expect(rows.find((row) => row[0] === "opt_lantern")!.slice(3, 8)).toEqual(["Answers", "", "", "", "lantern, a lantern"]);
   expect(rows.find((row) => row[0] === "opt_dive")!.slice(3, 8)).toEqual(["Option", "", "", "Vault key ≥ 1", "Dive"]);
   // Without values there is nothing to put back.
   expect(spreadsheetRows(readProject(samples.linear))[0]).toHaveLength(8);

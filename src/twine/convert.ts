@@ -80,6 +80,8 @@ type Step =
   /** With `name`, it changes that variable. */
   | { type: "chance"; held: Held; name?: string; outcomes: { weight: number; effects?: Effect[]; to?: Destination }[] }
   | { type: "goto"; held: Held; to: Destination | "ending" }
+  /** The player types what a variable holds from then on. */
+  | { type: "ask"; name: string; answers: { text?: string; effects: Effect[] }[] }
   | { type: "way"; way: Way };
 
 class Import {
@@ -283,6 +285,7 @@ function beginning(nodes: Node[], known: Set<string>): [Extract<Node, { type: "s
     else rest.push(node);
     eachNode([node], (one) => {
       if (one.type === "set") for (const name of [one.name, ...reads(one.value)]) used.add(name);
+      if (one.type === "input") used.add(one.name);
       if (one.type === "value") for (const name of reads(one.of)) used.add(name);
       if (one.type === "if") {
         for (const { when } of one.branches) if (when?.of) for (const name of reads(when.of)) used.add(name);
@@ -435,6 +438,21 @@ class SceneMaker {
         if (goes && !when) this.#isOver = true;
         return;
       }
+      case "ask":
+        this.#flush();
+        this.#add({
+          type: "choice",
+          id: newId("blocks"),
+          typed: true,
+          options: step.answers.map(({ text, effects }) => ({
+            id: newId("options"),
+            text: text ?? "",
+            ...(text === undefined && { anyOther: true }),
+            effects,
+            to: "continue" as const,
+          })),
+        });
+        return;
       case "goto":
         this.#flush();
         this.#leave(step.held, step.to);
@@ -556,6 +574,7 @@ class SceneMaker {
       } else if (step.type === "piece") need(step.piece.held);
       else if (step.type === "goto") need(step.held);
       else if (step.type === "way") ways.push(step.way);
+      else if (step.type === "ask") change(step.name);
       else if (step.type === "change" || step.type === "chance") {
         need(step.held);
         if (step.name) change(step.name);
@@ -817,9 +836,13 @@ class Steps {
         this.#inside.pop();
         return;
       }
-      case "input":
-        this.#lose("input", node.code);
+      case "input": {
+        // A question cannot be left out, so one under a condition is not the same.
+        const answers = node.isTyped && held.length === 0 ? values.answers(node.name) : null;
+        if (answers) this.#steps.push({ type: "ask", name: node.name, answers });
+        else this.#lose("input", node.code);
         return;
+      }
       case "lost":
         this.#lose(node.why, node.code);
         if (node.why === "value") this.#piece(held, node.code);

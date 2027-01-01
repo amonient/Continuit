@@ -259,7 +259,9 @@ fn alerts_open_in_the_simulator_at_the_point_of_failure() {
                         assert_eq!(problem, Some(*because), "{name}");
                     }
                     Problem::SoftLock => match (moves.last().unwrap(), &place.part) {
-                        (Move::Pick { option }, Some(part)) => assert_eq!(option.as_str(), part),
+                        (Move::Pick { option, .. }, Some(part)) => {
+                            assert_eq!(option.as_str(), part)
+                        }
                         (Move::Enter { scene }, None) => assert_eq!(scene.as_str(), place.id),
                         (Move::Continue, None) => {}
                         other => panic!("{name}: {other:?}"),

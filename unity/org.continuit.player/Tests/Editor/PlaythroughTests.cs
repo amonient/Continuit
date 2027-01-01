@@ -50,6 +50,37 @@ namespace Continuit.Tests
         }
 
         [Test]
+        public void TakesAnAnswerThatIsTyped()
+        {
+            Playthrough Ask(string more)
+            {
+                var scene = @"{""id"": ""scn_a"", ""name"": """", ""blocks"": [{""type"": ""choice"", ""id"": ""blk_1"", ""typed"": true,
+                    ""options"": [" + more + @"{""id"": ""opt_rope"", ""text"": ""{itm_rope}, one rope"", ""to"": {""scene"": ""scn_b""}},
+                        {""id"": ""opt_flag"", ""text"": ""secret"", ""to"": {""scene"": ""scn_b""},
+                         ""when"": {""type"": ""flag"", ""flag"": ""flg_a"", ""is"": true}}]}]},
+                    {""id"": ""scn_b"", ""name"": """", ""next"": ""ending""}, {""id"": ""scn_c"", ""name"": """", ""next"": ""leave""}";
+                return new Playthrough(Story.Parse(Bundle(scene).Replace(@"""continuit"": 2", @"""continuit"": 5")));
+            }
+            var play = Ask("");
+            Assert.That(((Choice)play.Now).IsTyped);
+            foreach (var wrong in new[] { null, " ", "two", "secret" }) Assert.That(play.Answer(wrong), Is.False);
+            Assert.That(play.Now, Is.InstanceOf<Choice>());
+            Assert.That(play.Answer(" One ROPE!"));
+            Assert.That(play.Now, Is.InstanceOf<Ended>());
+            Assert.Throws<InvalidOperationException>(() => play.Answer("1"));
+            play = Ask("");
+            Assert.That(play.Answer("1") && play.Now is Ended);
+
+            // What is right goes before any other answer, wherever that is in the list.
+            const string other = @"{""id"": ""opt_other"", ""text"": """", ""anyOther"": true, ""to"": {""scene"": ""scn_c""}},";
+            play = Ask(other);
+            Assert.That(play.Answer("1") && play.Now is Ended);
+            play = Ask(other);
+            Assert.That(play.Answer(""), Is.False);
+            Assert.That(play.Answer("two") && play.Now is Stuck);
+        }
+
+        [Test]
         public void SaysHowLongThereIsForAChoice()
         {
             Choice Timed(string option, string flag = null)
@@ -366,7 +397,7 @@ namespace Continuit.Tests
         {
             foreach (var text in new[] { "", "{}", "[1", "{\"continuit\": 1.5}", "{\"continuit\": 1} x", "{\"format\": 1}" })
                 Assert.Throws<FormatException>(() => Story.Parse(text), text);
-            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 5}")).Message,
+            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 6}")).Message,
                 Does.Contain("newer version"));
             Assert.That(Assert.Throws<FormatException>(() => Story.Parse(Bundle(Scenes.Replace("choice", "minigame")))).Message,
                 Is.EqualTo("This player does not know the block \"minigame\"."));

@@ -56,7 +56,7 @@ export function outline(project: Project): string {
       if (block.type === "choice") {
         for (const option of block.options) {
           const effects = option.effects ? ` (${option.effects.map(effect).join(", ")})` : "";
-          lines.push(`* ${words(option.text)} ${to(option.to)}${effects}${when(option.when)}`);
+          lines.push(`* ${block.typed ? "types " : ""}${option.anyOther ? "anything else" : words(option.text)} ${to(option.to)}${effects}${when(option.when)}`);
         }
       }
       if (block.type === "check") {

@@ -1,3 +1,4 @@
+import { anyOtherAnswer } from "./answers";
 import { share } from "./chance";
 import type { Block, Condition, Destination, Next, Project, Scene } from "./model";
 
@@ -30,8 +31,8 @@ function list(scene: Scene): Exit[] {
   const found: Exit[] = [];
   for (const block of scene.blocks) {
     if (block.type === "choice") {
-      for (const { id, text, to = "unset" } of block.options) {
-        found.push({ id, from: { type: "option", text }, to });
+      for (const { id, text, anyOther, to = "unset" } of block.options) {
+        found.push({ id, from: { type: "option", text: anyOther ? anyOtherAnswer : text }, to });
       }
     } else if (block.type === "check") {
       for (const { id, when, to = "unset" } of block.branches) {

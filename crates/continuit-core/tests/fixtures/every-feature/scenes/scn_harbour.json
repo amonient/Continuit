@@ -122,6 +122,25 @@
     },
     {
       "type": "choice",
+      "id": "blk_riddle",
+      "prompt": "What lights the way?",
+      "typed": true,
+      "options": [
+        {
+          "id": "opt_lantern",
+          "text": "lantern, a lantern",
+          "to": "continue"
+        },
+        {
+          "id": "opt_wrong",
+          "text": "",
+          "anyOther": true,
+          "to": "continue"
+        }
+      ]
+    },
+    {
+      "type": "choice",
       "id": "blk_5",
       "prompt": "Where to?",
       "options": [

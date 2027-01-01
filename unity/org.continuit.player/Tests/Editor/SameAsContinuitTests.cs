@@ -52,6 +52,17 @@ namespace Continuit.Tests
             }
         }
 
+        [Test]
+        public void EveryAnswerIsJudgedTheSame()
+        {
+            if (string.IsNullOrEmpty(Folder)) Assert.Ignore("Set WALKS to a folder of recordings to run this.");
+            var list = (List<object>)Json.Read(File.ReadAllText(Path.Combine(Folder, "answers.list")));
+            Assert.That(list, Is.Not.Empty);
+            foreach (var one in list.Cast<JsonObject>())
+                Assert.That(Answers.Accept(one.Text("answers"), one.Text("typed")), Is.EqualTo(one.Is("is")),
+                    $"{one.Text("typed")} for {one.Text("answers")}");
+        }
+
         static void Compare(JsonObject walk, string name, ref int situations, ref int moves)
         {
             var story = Story.Parse(walk.Text("story"));

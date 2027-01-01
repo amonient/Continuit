@@ -113,6 +113,32 @@ func pick(option_id: String) -> void:
 	push_error("\"%s\" is not an option now." % option_id)
 
 
+## Goes on from a choice where the player types, with what they typed. Gives [code]false[/code]
+## when that leads nowhere, and the player should be asked again.
+func answer(typed: String) -> bool:
+	if now.kind != ContinuitMoment.Kind.CHOICE or not now.is_typed:
+		push_error("There is no question to answer now.")
+		return false
+	if Text.trim(typed) == "":
+		return false
+	var others := {}
+	for option in story._scenes[_scene].steps[_block].options:
+		if option.any_other:
+			others[option.id] = true
+	var other := ""
+	for open in now.options:
+		if others.has(open.id):
+			if other == "":
+				other = open.id
+		elif Text.accepts(open.text, typed):
+			pick(open.id)
+			return true
+	if other == "":
+		return false
+	pick(other)
+	return true
+
+
 ## Goes on from chance with the one of its [member ContinuitMoment.outcomes] that came up.
 func take(outcome_id: String) -> void:
 	if now.kind == ContinuitMoment.Kind.CHANCE:
@@ -496,6 +522,7 @@ func _look() -> ContinuitMoment:
 					moment.outcomes.append(outcome)
 				return moment if step.outcomes else _stuck(ContinuitMoment.Reason.NO_OPTION, moment.scene)
 			moment.kind = ContinuitMoment.Kind.CHOICE
+			moment.is_typed = step.is_typed
 			for each in step.options:
 				var option := ContinuitMoment.Option.new()
 				option.id = each.id

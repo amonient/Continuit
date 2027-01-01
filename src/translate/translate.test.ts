@@ -98,6 +98,11 @@ test("everything that players read is there once, and nothing else", () => {
   expect(keys).toContain("page:limitsOff");
   expect(originals(story([say("blk_a", "Hello")])).map(({ key }) => key)).not.toContain("page:limitsOff");
 
+  // Answers are translated like options, and the one for the rest has no words.
+  expect(all.find(({ key }) => key === "opt_lantern")!.text).toBe("lantern, a lantern");
+  expect(keys).toContain("page:giveAnswer");
+  expect(keys).not.toContain("opt_wrong");
+
   const signs = originals(story([say("blk_a", "…"), say("blk_b", "{itm_gold}!"), say("blk_c", "おはよう")]));
   expect(signs.map(({ key }) => key).filter((key) => key.startsWith("blk"))).toEqual(["blk_c"]);
 });

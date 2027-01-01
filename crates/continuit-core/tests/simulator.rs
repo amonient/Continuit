@@ -50,7 +50,13 @@ fn it_plays_exactly_like_the_checker() {
                         assert_eq!(options.len(), ids.len());
                         let i = rng.usize(..ids.len());
                         let option = ids[i].clone();
-                        (Action::Pick(options[i]), Move::Pick { option })
+                        (
+                            Action::Pick(options[i]),
+                            Move::Pick {
+                                option,
+                                typed: None,
+                            },
+                        )
                     }
                     (Moment::Roaming { scenes }, Now::Roaming { scenes: ids }) => {
                         assert_eq!(scenes.len(), ids.len());

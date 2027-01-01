@@ -1,10 +1,10 @@
 /** Puts alerts into words. */
 
+import { optionName } from "../story/answers";
 import { share } from "../story/chance";
 import { kindNames, kindOf } from "../story/create";
 import { describe } from "../story/describe";
 import type { Block, Branch, ChoiceOption, Outcome, Project, Rule, WordingCase } from "../story/model";
-import { inShort } from "../story/text";
 import type { After, Found as Alert, RouteStep, Spot } from "./model";
 
 interface Found {
@@ -36,7 +36,7 @@ const sceneName = (project: Project, id: string) => quote(project.scenes[id]?.na
 
 /** What the option, branch or outcome is called, to start a sentence with. */
 function partName(project: Project, { block, option, branch, outcome }: Found): string | null {
-  if (option) return quote(inShort(option.text, project.world), "Untitled option");
+  if (option) return quote(optionName(option, project.world));
   if (branch) return `“If ${describe(branch.when, project)}”`;
   if (outcome && block?.type === "chance") return outcomeName(outcome, block.outcomes);
   return null;
@@ -81,6 +81,9 @@ export function explain({ place, problem }: Alert, project: Project): string {
     case "noDayCounter":
       return "Uses days, but the day counter is off. Turn it on in the project settings.";
     case "unfinished":
+      if (found.block?.type === "choice" && found.block.typed && found.option && !found.option.anyOther && !found.option.text.trim()) {
+        return "This has no answer that the player could type yet.";
+      }
       if (part) return `${part} does not lead anywhere yet.`;
       if (found.block?.type === "choice") return "This choice has no options yet.";
       if (found.block?.type === "check") return "“Otherwise” does not lead anywhere yet.";
@@ -110,7 +113,7 @@ export function explain({ place, problem }: Alert, project: Project): string {
     case "softLock":
       if (found.outcome) return `When ${part!.toLowerCase()} comes up, no ending can be reached.`;
       return part
-        ? `After picking ${part}, no ending can be reached.`
+        ? `After ${found.block?.type === "choice" && found.block.typed ? "answering" : "picking"} ${part}, no ending can be reached.`
         : "After walking in here, no ending can be reached.";
     case "neverEnds":
       return "No ending can ever be reached.";
@@ -174,6 +177,9 @@ export function explainStep(steps: RouteStep[], index: number, project: Project)
       const found = find(project, spot);
       const name = partName(project, found);
       if (found.outcome) return `By chance: ${name!.toLowerCase()}`;
+      if (found.block?.type === "choice" && found.block.typed && name) {
+        return found.option?.anyOther ? "Answer anything else" : `Answer ${name}`;
+      }
       return `Pick ${name ?? "an option"}`;
     }
     case "enter":

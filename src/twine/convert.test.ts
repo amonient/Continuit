@@ -305,6 +305,65 @@ describe("Conditions", () => {
   });
 });
 
+describe("Questions that the player types an answer to", () => {
+  const asks = [
+    '"A gate. Password?"',
+    "* types lantern -> continue (word: lantern = true)",
+    "* types anything else -> continue (word: lantern = false)",
+    "* Say it -> Gate",
+  ];
+  const gate = ["# Gate", '"It opens." if word: lantern', '"It stays shut." if not word: lantern', "-> ending"];
+
+  it("knows the answers from what the story compares them with", () => {
+    const after = (is: string) => `\n\n[[Say it->Gate]]\n\n:: Gate\n(if: $word is ${is})[It opens.](else:)[It stays shut.]`;
+    const all = ["flag word: lantern", "# Start (start)", ...asks, ...gate];
+    expect(harlowe(`:: Start\nA gate. Password?\n(input-box: bind $word)${after('"lantern"')}`)).toEqual(all);
+    expect(
+      sugarcube(
+        ':: Start\nA gate. Password?\n<<textbox "$word" "">>\n\n[[Say it->Gate]]\n\n:: Gate\n<<if $word is "lantern">>It opens.<<else>>It stays shut.<</if>>',
+      ),
+    ).toEqual(all);
+    expect(
+      chapbook(":: Start\nA gate. Password?\n{text input for: 'word'}\n\n[[Say it->Gate]]\n\n:: Gate\n[if word === 'lantern']\nIt opens.\n[else]\nIt stays shut."),
+    ).toEqual(expect.arrayContaining(["# Start (start)", ...asks]));
+  });
+
+  it("makes one answer of words that only differ in capitals, and keeps commas", () => {
+    expect(
+      harlowe(':: Start\n(input-box: bind $w)[[Go->Hall]]\n\n:: Hall\n(if: $w is "Yes" or $w is "yes")[A](if: $w is "no, sir")[B]').slice(3, 8),
+    ).toEqual([
+      "# Start (start)",
+      "* types Yes -> continue (w: Yes = true, w: yes = true, w: no, sir = false)",
+      "* types no\\, sir -> continue (w: Yes = false, w: yes = false, w: no, sir = true)",
+      "* types anything else -> continue (w: Yes = false, w: yes = false, w: no, sir = false)",
+      "* Go -> Hall",
+    ]);
+  });
+
+  it("goes on to the passage that a text box leads to", () => {
+    expect(
+      sugarcube(':: Start\n<<textbox "$w" "" "Hall">>\n\n:: Hall\n<<if $w is "bell">>Ding.<</if>>').slice(1, 5),
+    ).toEqual([
+      "# Start (start)",
+      "* types bell -> continue (w: bell = true)",
+      "* types anything else -> continue (w: bell = false)",
+      "* Go on -> Hall",
+    ]);
+  });
+
+  it("leaves out what has no answers, is picked, or is only sometimes asked", () => {
+    const left = (passages: string) => harlowe(passages).filter((line) => /^left|types/.test(line));
+    const after = "[[Go->Hall]]\n\n:: Hall\n";
+    expect(left(`:: Start\n(input-box: bind $name)${after}Hi.`)).toEqual(["left: input, (input-box: bind $name)"]);
+    expect(left(`:: Start\n(dropdown: bind $w, "a", "b")${after}(if: $w is "a")[A]`)).toEqual([
+      'left: input, (dropdown: bind $w, "a", "b")',
+    ]);
+    expect(left(`:: Start\n(if: visits > 1)[(input-box: bind $w)]${after}(if: $w is "a")[A] [[Start]]`)).toEqual([
+      "left: input, (input-box: bind $w)",
+    ]);
+  });
+});
+
 describe("Chance", () => {
   it("rolls for a condition, and remembers how it went", () => {
     expect(harlowe(":: Start\n(if: (random: 1,10) <= 3)[Heads.](else:)[Tails.]")).toEqual([

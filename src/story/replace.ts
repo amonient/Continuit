@@ -59,7 +59,7 @@ export function places(project: Project): Place[] {
       } else if (block.type === "choice") {
         add([...own, "prompt"], block.prompt, "Question", "script", block.id);
         block.options.forEach((option, o) => {
-          add([...own, "options", o, "text"], option.text, "Option", "script", block.id);
+          add([...own, "options", o, "text"], option.text, block.typed ? "Answer" : "Option", "script", block.id);
         });
       }
     });

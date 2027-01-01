@@ -4,7 +4,7 @@ import { arrange } from "../story/arrange";
 import { share } from "../story/chance";
 import { describe, describeEffect } from "../story/describe";
 import { inSeconds, limitOf } from "../story/limits";
-import { inShort } from "../story/text";
+import { optionName } from "../story/answers";
 import type { Block, Destination, Next, Project, Scene, Speaker, Varies } from "../story/model";
 
 export interface Part {
@@ -24,7 +24,8 @@ export interface ScriptScene {
 export type Row =
   | { type: "line"; id: string; speaker: string | null; emotion: string; onlyIf: string; text: string }
   | { type: "prompt"; id: string; text: string }
-  | { type: "option"; id: string; onlyIf: string; text: string; then: string; to: Place }
+  /** With `answer`, the player has to type it, or anything else for `"other"`. */
+  | { type: "option"; id: string; onlyIf: string; text: string; answer?: "typed" | "other"; then: string; to: Place }
   /** What a wording says in one case. With `isTurn`, `onlyIf` is when its turn comes, as in "Time 2". */
   | { type: "words"; id: string; onlyIf: string; isTurn?: boolean; text: string }
   /** What players do not get to see happen. */
@@ -129,15 +130,19 @@ function rowsOf(block: Block, project: Project): Row[] {
           type: "option" as const,
           id: option.id,
           onlyIf: only(option.when),
-          text: option.text,
+          text: option.anyOther ? "" : option.text,
+          ...(block.typed && { answer: option.anyOther ? ("other" as const) : ("typed" as const) }),
           then: effects(option.effects),
           to: placeOf(option.to, project),
         })),
+        ...(block.typed && !block.options.some((o) => o.anyOther)
+          ? [{ type: "aside" as const, text: "For any other answer, the player is asked again" }]
+          : []),
         ...(limit
           ? [
               {
                 type: "aside" as const,
-                text: `After ${inSeconds(limit.seconds)}, this is picked: ${inShort(limit.option.text, project.world) || "Untitled option"}`,
+                text: `After ${inSeconds(limit.seconds)}, this is picked: ${optionName(limit.option, project.world)}`,
               },
             ]
           : []),

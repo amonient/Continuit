@@ -7,7 +7,7 @@ extends RefCounted
 ## The version of this player.
 const VERSION := "1.5.0"
 ## The version of the exported file that this player reads.
-const BUNDLE_VERSION := 4
+const BUNDLE_VERSION := 5
 
 enum NpcStatus { ALIVE, DEAD, MISSING }
 enum QuestStatus { NOT_STARTED, ACTIVE, COMPLETED, FAILED }
@@ -169,6 +169,8 @@ class _Change:
 class _Option:
 	var id: String
 	var text: String
+	## Whether it is for all answers that no other option accepts.
+	var any_other: bool
 	var when: _Condition
 	var changes: Array[_Change]
 	var to: int
@@ -197,6 +199,8 @@ class _Step:
 	var text: String
 	var presence := ContinuitMoment.Presence.HERE
 	var options: Array[_Option] = []
+	## Whether the player types an answer.
+	var is_typed := false
 	## In seconds, or 0 without a time limit.
 	var time_limit := 0
 	## The ID of the option that is picked when time is up.
@@ -616,6 +620,7 @@ func _read_block(json: Dictionary, presence: int) -> _Step:
 		"choice":
 			step.does = _Does.CHOICE
 			step.text = _translated(step.id, _text(json, "prompt"))
+			step.is_typed = _is(json, "typed")
 			var limit: Variant = json.get("timeLimit")
 			if limit is Dictionary:
 				step.time_limit = _number(limit, "seconds")
@@ -624,6 +629,7 @@ func _read_block(json: Dictionary, presence: int) -> _Step:
 				var option := _Option.new()
 				option.id = _text(each, "id")
 				option.text = _translated(option.id, _text(each, "text"))
+				option.any_other = _is(each, "anyOther")
 				option.when = _optional_condition(each, "when")
 				option.changes = _read_effects(each)
 				option.to = _read_link(each, "to")

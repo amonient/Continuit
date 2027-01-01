@@ -14,7 +14,9 @@ They are implemented in
    chance run by themselves, and lines whose `when` does not hold are skipped.
 3. A choice shows only the options whose `when` holds. The picked option's
    effects happen before its link is followed. With a time limit, one of them is picked when time is
-   up, as if the player had picked it. While that one is not shown, there is no limit.
+   up, as if the player had picked it. While that one is not shown, there is no limit. Where the
+   player [types an answer](story-format.md#typed-answers), it picks the option that accepts it. If
+   none does, play stays where it is.
 4. A check takes the first branch whose `when` holds, or else `otherwise`.
 5. Chance takes one of its outcomes, each as often as its `weight` says. Its effects happen before
    its link is followed. A chance whose `when` does not hold is skipped.

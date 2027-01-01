@@ -1,5 +1,6 @@
 /** The script as a Word document. */
 
+import { anyOtherAnswer } from "../story/answers";
 import type { Project } from "../story/model";
 import { runs, withNames } from "../story/text";
 import { officeRelations, part, relations, script, wrap, xml, type FilePart, type Place, type Row } from "./script";
@@ -55,7 +56,12 @@ export function documentParts(project: Project): FilePart[] {
         return paragraph("Line", said(row.text));
       case "option":
         return (
-          paragraph("Option", said(row.text), only(row.onlyIf)) +
+          paragraph(
+            "Option",
+            ...(row.answer === "typed" ? [run("If they type  ", muted)] : []),
+            row.answer === "other" ? run(anyOtherAnswer, muted) : said(row.text),
+            only(row.onlyIf),
+          ) +
           paragraph("Result", ...(row.then ? [run(`${row.then}. `, muted)] : []), run("→ ", muted), link(row.to))
         );
       case "words":

@@ -144,7 +144,10 @@ impl Checker<'_> {
                 match (block, step) {
                     (
                         Block::Choice {
-                            id: block, options, ..
+                            id: block,
+                            typed,
+                            options,
+                            ..
                         },
                         _,
                     ) => {
@@ -152,7 +155,11 @@ impl Checker<'_> {
                             let place = Place::Block(id.clone(), block.clone());
                             self.alert(place, AlertKind::Unfinished);
                         }
-                        for option in options.iter().filter(|o| o.to == Destination::Unset) {
+                        let is_unfinished = |o: &&ChoiceOption| {
+                            let has_answer = o.any_other || !o.text.trim().is_empty();
+                            o.to == Destination::Unset || *typed && !has_answer
+                        };
+                        for option in options.iter().filter(is_unfinished) {
                             let place = Place::Option(id.clone(), block.clone(), option.id.clone());
                             self.alert(place, AlertKind::Unfinished);
                         }

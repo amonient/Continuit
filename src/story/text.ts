@@ -85,8 +85,8 @@ export function runs(text: string, fill: Fill, words: Fill = () => undefined): R
 }
 
 /** A text without its styles. */
-export function plain(text: string, fill: Fill): string {
-  return runs(text, fill)
+export function plain(text: string, fill: Fill, words?: Fill): string {
+  return runs(text, fill, words)
     .map((run) => run.text)
     .join("");
 }

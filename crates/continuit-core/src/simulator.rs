@@ -36,23 +36,19 @@ pub enum Move {
     Skip,
     Pick {
         option: OptionId,
+        /// What the player typed, where that is how they answer. Whoever shows
+        /// the story has looked up the option for it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        typed: Option<String>,
     },
     /// What comes of something that is left to chance.
-    Chance {
-        outcome: OutcomeId,
-    },
+    Chance { outcome: OutcomeId },
     /// Walks into a scene from free roam.
-    Enter {
-        scene: SceneId,
-    },
+    Enter { scene: SceneId },
     /// Goes to any scene, whatever the rules say, with the story as it is.
-    Jump {
-        scene: SceneId,
-    },
+    Jump { scene: SceneId },
     /// Changes the story's state by hand.
-    Set {
-        fact: Fact,
-    },
+    Set { fact: Fact },
 }
 
 /// One thing a story remembers, and what it is now.
@@ -160,6 +156,8 @@ pub enum Event {
         scene: SceneId,
         block: BlockId,
         option: OptionId,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        typed: Option<String>,
         #[serde(skip_serializing_if = "Values::is_empty")]
         values: Values,
     },
@@ -319,6 +317,7 @@ pub(crate) fn to_move(project: &Project, story: &Story, state: &State, action: A
             match &project.scenes[story.scene_id(scene)].blocks[block] {
                 Block::Choice { options, .. } => Move::Pick {
                     option: options[option].id.clone(),
+                    typed: None,
                 },
                 Block::Chance { outcomes, .. } => Move::Chance {
                     outcome: outcomes[option].id.clone(),
@@ -428,7 +427,7 @@ impl Log<'_> {
                     }
                 }
             }
-            Move::Pick { option } => {
+            Move::Pick { option, typed } => {
                 let Moment::Choice {
                     scene,
                     block,
@@ -455,6 +454,7 @@ impl Log<'_> {
                     scene: id.clone(),
                     block: block.clone(),
                     option: option.clone(),
+                    typed: typed.clone(),
                     values: self.story.values(
                         self.project,
                         &self.variety,

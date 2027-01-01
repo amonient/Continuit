@@ -2,15 +2,16 @@
 
 import type { Move, Now, Played, PlayEvent, Values } from "../simulator/model";
 import { newSeed, roll } from "../story/chance";
+import { answered } from "../story/answers";
 import { limitOf } from "../story/limits";
 import type { ChoiceBlock, Music, Picture, Scene, World } from "../story/model";
-import { runs, valuesIn, wordsOf } from "../story/text";
+import { plain, runs, valuesIn, wordsOf } from "../story/text";
 import { countDown } from "./clock";
 import type { Play } from "./engine";
 import type { Look } from "./look";
 import { notebook, type Slot, type Spot } from "./notes";
 import { soundsOf } from "./sounds";
-import { limitWords, noteWords, pageWords, soundWords, type PageWord } from "./words";
+import { limitWords, noteWords, pageWords, soundWords, typingWords, type PageWord } from "./words";
 
 /** The parts of a story bundle that a reader gets to see. */
 export interface Bundle {
@@ -155,7 +156,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     return element;
   }
 
-  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords, ...soundWords, ...limitWords }[name];
+  const word = (name: PageWord) => translated(`page:${name}`) || { ...pageWords, ...noteWords, ...soundWords, ...limitWords, ...typingWords }[name];
 
   /** Something from Continuit, which is in English until it is translated. */
   function own<K extends "p" | "span" | "h2" | "label" | "button">(tag: K, className: string, name: PageWord) {
@@ -297,9 +298,12 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     return [image];
   }
 
+  const filling = (values: Values) => (id: string) =>
+    id === "player" ? name || usualName() : values[id]?.toString();
+
   /** What a story says, with its values and styles. */
   function said(tag: "p" | "span", className: string, key: string, text: string, values: Values = {}) {
-    const fill = (id: string) => (id === "player" ? name || usualName() : values[id]?.toString());
+    const fill = filling(values);
     const element = make(tag, className);
     element.dir = "auto";
     speak(element, key, original);
@@ -351,7 +355,11 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
         if (choice?.type !== "choice") return [];
         const option = choice.options.find((o) => o.id === event.option);
         const prompt = choice.prompt && said("p", "line", choice.id, choice.prompt, event.values);
-        const picked = said("p", "picked", event.option, option?.text || "…", event.values);
+        // What would have been right is not given away.
+        const picked = choice.typed
+          ? make("p", "picked", event.typed ?? "…")
+          : said("p", "picked", event.option, option?.text || "…", event.values);
+        if (choice.typed) picked.dir = "auto";
         return [...(prompt ? [prompt] : []), picked, ...noting(event.scene, choice.id, moved, prompt || picked)];
       }
       default:
@@ -387,9 +395,11 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
         return [
           ...(prompt ? [prompt] : []),
           ...hurry(choice, at.options),
-          ...options.map((o) =>
-            button({ type: "pick", option: o.id }, said("span", "", o.id, o.text || "…", at.values)),
-          ),
+          ...(choice.typed
+            ? [askFor(choice, at)]
+            : options.map((o) =>
+                button({ type: "pick", option: o.id }, said("span", "", o.id, o.text || "…", at.values)),
+              )),
           ...noting(at.scene, choice.id, moves.length, prompt || undefined),
         ];
       }
@@ -413,6 +423,37 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
           ...("scene" in at ? noting(at.scene, "block" in at ? at.block : undefined, moves.length) : []),
         ];
     }
+  }
+
+  /** Room for an answer, which the reader is asked for until it leads somewhere. */
+  function askFor(choice: ChoiceBlock, at: Now & { type: "choice" }): HTMLElement {
+    const input = make("input");
+    input.id = "answer";
+    input.maxLength = 200;
+    input.autocomplete = "off";
+    input.dir = "auto";
+    const label = own("label", "aside", "yourAnswer");
+    label.htmlFor = "answer";
+    const wrong = make("p", "aside");
+    wrong.role = "status";
+    const form = make("form", "", label, input, own("button", "continue", "giveAnswer"), wrong);
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const typed = input.value.trim();
+      const { values } = at;
+      const say = ({ id, text }: { id: string; text: string }) =>
+        plain(translated(id) || text, filling(values ?? {}), wordsOf(wordings, values, translated));
+      const option = answered(choice, at.options, typed, say);
+      if (option) {
+        go([...moves, { type: "pick", option: option.id, typed }]);
+        return;
+      }
+      if (typed) wrong.replaceChildren(own("span", "", "wrongAnswer"));
+      input.select();
+      input.focus();
+    };
+    input.oninput = () => wrong.replaceChildren();
+    return form;
   }
 
   /** Waits for the reader before the story begins, and asks for their name. */
@@ -499,7 +540,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     keep();
 
     // A choice is never made by pressing Enter once too often.
-    const target = now.querySelector<HTMLElement>(".continue") ?? now;
+    const target = now.querySelector<HTMLElement>("#answer, #now > .continue") ?? now;
     target.focus({ preventScroll: true });
     if (isFirst && !hasActed) return;
     const isStill = isFirst || matchMedia("(prefers-reduced-motion: reduce)").matches;

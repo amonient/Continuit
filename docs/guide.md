@@ -127,6 +127,7 @@ the links and simple values do.
 | Variable that is true or false | Flag |
 | Variable with a number | Stat |
 | Variable with one of a few words | A flag for each word |
+| Text box for a variable that is compared with a few words | A question with a [typed answer](#let-the-player-type-an-answer). Capitals and punctuation no longer matter |
 | List, such as what the player carries | An item or flag for each thing in it |
 | Text or link inside an `if` | The same, under **When** |
 | A few words inside an `if`, in the middle of a sentence | [Words that depend on what happened](#words-that-depend-on-what-happened) |
@@ -136,7 +137,7 @@ the links and simple values do.
 | Tag | Tag |
 
 After the import, Continuit lists what did not carry over, such as pictures, scripts and
-questions the player types an answer to. The list is also in the notes of each scene, so you can
+questions that have no right answer, such as a name. The list is also in the notes of each scene, so you can
 do one after the other. In the story itself:
 
 - A condition that could not be read is a flag, with the code as its name. It is off until you
@@ -207,6 +208,22 @@ add an option such as `Say nothing`.
 - If the option is not offered because of its condition, there is no limit that time.
 - In the simulator time stands still, and the option says when it would be picked.
 - In Unity and Godot your game keeps the time. The player's `README.md` shows how.
+
+### Let the player type an answer
+
+For a password or a riddle, switch on **The player types the answer** in a choice. The options become
+answers, which players do not see.
+
+- Write what is right, with commas between answers that mean the same: `lantern, a lantern`. Capitals
+  and punctuation do not matter, but spelling does, so add likely ways to write it.
+- Each answer leads somewhere and changes things, like an option. An answer can also have a condition,
+  such as a password that only works once Mara has told it.
+- **Say what any other answer does** if a wrong answer has consequences. Without it the player is asked
+  again until they get it right, so let the story give a hint.
+- An answer can have a value in braces, for a riddle such as how many coins are left.
+- Translate the answers as well, so that readers can answer in their own language.
+- In the simulator you can type an answer or pick one. The checks try each of them, as if every player
+  could think of it.
 
 ### Play a scene from several places
 

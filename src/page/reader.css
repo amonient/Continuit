@@ -147,6 +147,11 @@ button:hover {
   text-align: start;
 }
 
+form [role="status"] {
+  min-height: 1.6em;
+  margin: 0.5rem 0 0;
+}
+
 /* How long there still is for a choice. */
 .limit {
   margin-bottom: 0.75rem;

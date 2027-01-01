@@ -4,13 +4,13 @@ import type { Marks } from "../alerts/alerts";
 import type { Severity } from "../alerts/model";
 import { copy, useCopied } from "../editor/clipboard";
 import { editor, useProject } from "../editor/editor";
+import { anyOtherAnswer, optionName } from "../story/answers";
 import { copyBlocks } from "../story/copy";
 import { arePercentages, share } from "../story/chance";
 import { newBlock, newBranch, newOption, newOutcome, unsetId } from "../story/create";
 import { limitOf } from "../story/limits";
 import { canReturn, reachesEnd } from "../story/links";
 import type { Block, ChanceBlock, CheckBlock, ChoiceBlock, DialogueBlock, Presence, VisitBlock } from "../story/model";
-import { inShort } from "../story/text";
 import { ConditionField, OptionalCondition } from "./ConditionEditor";
 import { EffectList } from "./EffectList";
 import {
@@ -21,6 +21,7 @@ import {
   Select,
   TextInput,
   Titled,
+  Toggle,
   type Change,
 } from "./fields";
 import { DestinationPicker, EntityPicker, SpeakerPicker } from "./references";
@@ -311,7 +312,7 @@ function Dialogue({ block, onChange }: { block: DialogueBlock; onChange: Change<
 }
 
 function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
-  const { options } = block;
+  const { options, typed = false } = block;
   return (
     <>
       <Writing
@@ -320,27 +321,39 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
         value={block.prompt ?? ""}
         onChange={(prompt, merge) => onChange({ ...block, prompt }, merge)}
       />
+      <Toggle checked={typed} onChange={(is) => onChange(withTyping(block, is))}>
+        The player types the answer
+      </Toggle>
+      {typed && (
+        <p className="text-muted">
+          Players do not see the answers. Put commas between those that mean the same. Capitals and punctuation do not
+          matter.
+        </p>
+      )}
       <ol className="space-y-3" aria-label="Options">
         {options.map((option, index) => {
+          const name = option.anyOther ? anyOtherAnswer : `${typed ? "Answer" : "Option"} ${index + 1}`;
           const change: Change<typeof option> = (next, merge) =>
             onChange({ ...block, options: options.with(index, next) }, merge);
           return (
             <li key={option.id} className="border-t border-line pt-2.5">
               <PartHeader
-                name={`Option ${index + 1}`}
+                name={name}
                 mark={marks.get(option.id)}
                 index={index}
                 list={options}
                 onChange={(options) => onChange(withOptions(block, options))}
               />
               <div className="space-y-2">
-                <Writing
-                  oneLine
-                  label={`Option ${index + 1}`}
-                  placeholder="What the player can pick"
-                  value={option.text}
-                  onChange={(text, merge) => change({ ...option, text }, merge)}
-                />
+                {!option.anyOther && (
+                  <Writing
+                    oneLine
+                    label={name}
+                    placeholder={typed ? "Such as: lantern, a lantern" : "What the player can pick"}
+                    value={option.text}
+                    onChange={(text, merge) => change({ ...option, text }, merge)}
+                  />
+                )}
                 <LeadsTo>
                   <DestinationPicker
                     label="Leads to"
@@ -349,12 +362,12 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
                   />
                 </LeadsTo>
                 <OptionalCondition
-                  label="Only offered if"
+                  label={typed ? "Only accepted if" : "Only offered if"}
                   add="Add a condition"
                   value={option.when}
                   onChange={(when, merge) => change({ ...option, when }, merge)}
                 />
-                {option.effects?.length ? <p className="mb-1 font-medium">When picked</p> : null}
+                {option.effects?.length ? <p className="mb-1 font-medium">{typed ? "When answered" : "When picked"}</p> : null}
                 <EffectList
                   value={option.effects ?? []}
                   onChange={(effects, merge) => change({ ...option, effects }, merge)}
@@ -365,11 +378,27 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
         })}
       </ol>
       <AddButton onClick={() => onChange({ ...block, options: [...options, newOption()] })}>
-        Add option
+        {typed ? "Add answer" : "Add option"}
       </AddButton>
+      {typed && !options.some((o) => o.anyOther) && options.length > 0 && (
+        <div>
+          <AddButton onClick={() => onChange({ ...block, options: [...options, { ...newOption(), anyOther: true }] })}>
+            Say what any other answer does
+          </AddButton>
+          <p className="text-muted">Until then, the player is asked again.</p>
+        </div>
+      )}
       <TimeLimit block={block} onChange={onChange} />
     </>
   );
+}
+
+/** Options become answers, or the other way around. An empty last one is for all other answers. */
+function withTyping(block: ChoiceBlock, typed: boolean): ChoiceBlock {
+  const { options } = block;
+  if (!typed) return { ...block, typed: undefined, options: options.map(({ anyOther: _, ...option }) => option) };
+  const isSpare = (index: number) => index > 0 && index === options.length - 1 && !options[index]!.text.trim();
+  return { ...block, typed, options: options.map((o, index) => (isSpare(index) ? { ...o, text: "", anyOther: true } : o)) };
 }
 
 /** What time picks has to be chosen again when that option is removed. */
@@ -394,7 +423,7 @@ function TimeLimit({ block, onChange }: { block: ChoiceBlock; onChange: Change<B
   const isChosen = options.some((o) => o.id === timeLimit.option);
   const names = options.map((option, index): [string, string] => [
     option.id,
-    `${index + 1}. ${inShort(option.text, world) || "Untitled option"}`,
+    `${index + 1}. ${optionName(option, world)}`,
   ]);
   return (
     <fieldset className="space-y-2 border-t border-line pt-2.5">

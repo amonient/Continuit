@@ -244,6 +244,8 @@ export interface ChoiceBlock {
   type: "choice";
   id: string;
   prompt?: string;
+  /** The player types an answer. Each option says in its text which ones pick it. */
+  typed?: boolean;
   options: ChoiceOption[];
   timeLimit?: TimeLimit;
 }
@@ -257,6 +259,8 @@ export interface TimeLimit {
 export interface ChoiceOption {
   id: string;
   text: string;
+  /** Where the player types: picked by whatever no other option accepts. */
+  anyOther?: boolean;
   when?: Condition;
   effects?: Effect[];
   to?: Destination;

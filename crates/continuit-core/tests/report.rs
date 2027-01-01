@@ -175,6 +175,30 @@ fn what_time_picks_has_to_be_an_option() {
 }
 
 #[test]
+fn a_typed_answer_needs_words() {
+    let end = json!({"scene": "scn_end"});
+    let problems = |typed: bool, text: &str| {
+        let mut blocks = choice(json!([
+            {"id": "opt_1", "text": text, "to": end},
+            {"id": "opt_2", "text": "", "anyOther": typed, "to": end}]));
+        blocks[0]["typed"] = json!(typed);
+        let project = scenes(json!({
+            "scn_a": {"name": "", "blocks": blocks},
+            "scn_end": {"name": "", "next": "ending"}
+        }));
+        let (instant, routes) = all(&project);
+        assert_eq!(routes.alerts, []);
+        // What counts is the same once the words are taken out.
+        let (again, _) = all(&report::without_words(project));
+        assert_eq!(instant, again);
+        instant.len()
+    };
+    assert_eq!(problems(false, ""), 0);
+    assert_eq!(problems(true, "lantern"), 0);
+    assert_eq!(problems(true, " "), 1);
+}
+
+#[test]
 fn one_mistake_is_one_alert() {
     // The condition can never hold, so of course the option is out of reach.
     let never = json!({"type": "all", "of": [

@@ -274,6 +274,8 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
         for (let i = block.options.length; i < 2; i++) {
           await click(at.getByLabelText(`Remove option ${block.options.length + 1}`));
         }
+        // The last one is empty when it is for any other answer.
+        if (block.typed) await click(at.getByLabelText("The player types the answer"));
         if (block.timeLimit) {
           const { seconds, option } = block.timeLimit;
           await press(at, "Add a time limit");

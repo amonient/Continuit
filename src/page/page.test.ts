@@ -224,6 +224,50 @@ describe("A choice with a time limit", () => {
   });
 });
 
+describe("A question with a typed answer", () => {
+  const asking = (other = false) =>
+    lamp(({ jetty }) => {
+      const choice = jetty.blocks[1]!;
+      if (choice.type !== "choice") return;
+      choice.typed = true;
+      choice.options[0]!.text = "lantern, a lantern";
+      choice.options[1]!.text = "secret";
+      if (other) choice.options.push({ id: "opt_other", text: "", anyOther: true, to: { scene: "scn_dawn" } });
+    });
+  const input = () => id("now").querySelector("input")!;
+  const answer = (typed: string) => {
+    input().value = typed;
+    press("Answer");
+  };
+  const status = () => id("now").querySelector('[role="status"]')!.textContent;
+
+  test("is asked until the answer is right, without giving it away", async () => {
+    await open(asking());
+    press("Continue");
+    expect(document.activeElement).toBe(input());
+    expect(id("now").textContent).not.toContain("lantern");
+    answer(" ");
+    expect(status()).toBe("");
+    // The second is right, but ruled out.
+    for (const wrong of ["lamp", "secret"]) {
+      answer(wrong);
+      expect(status()).toBe("That is not it. Try again.");
+    }
+    answer("A LANTERN!");
+    expect(said().slice(0, 3)).toEqual(["<b>Dark</b> water.", "What now?", "A LANTERN!"]);
+    // What was typed is still there when the page is opened again.
+    await open(asking());
+    expect(said()).toContain("A LANTERN!");
+  });
+
+  test("can take any other answer, shown as it was typed", async () => {
+    await open(asking(true));
+    press("Continue");
+    answer("<i>lamp</i>");
+    expect(said()).toContain("<i>lamp</i>");
+  });
+});
+
 test("goes back, and to the beginning only when sure", async () => {
   await open(lamp());
   press("Continue");

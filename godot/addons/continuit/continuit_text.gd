@@ -130,6 +130,34 @@ static func _close(count: int, parts: Array[Run], open: Array[Mark]) -> bool:
 	return true
 
 
+# A comma between two digits is part of a number, and one after a backslash is a plain comma.
+static var _between := RegEx.create_from_string("(?<!\\\\)(?:,(?![0-9])|(?<![0-9]),)|[،，、]")
+static var _quotes := RegEx.create_from_string("['’‘`´]")
+static var _signs := RegEx.create_from_string("[^\\p{L}\\p{M}\\p{N}]+")
+
+
+## Whether what a player typed is one of the answers, which have commas between them.
+## Continuit judges it by the same rules, in src/story/answers.ts.
+static func accepts(answers: String, typed: String) -> bool:
+	var given := _bare(typed)
+	if given == "":
+		return false
+	var at := 0
+	for comma in _between.search_all(answers):
+		if _bare(answers.substr(at, comma.get_start() - at)) == given:
+			return true
+		at = comma.get_end()
+	return _bare(answers.substr(at)) == given
+
+
+## What matters of an answer: its letters and digits, whatever their case.
+static func _bare(text: String) -> String:
+	var lower := _quotes.sub(text.to_lower().replace("ς", "σ"), "", true)
+	var found := trim(_signs.sub(lower, " ", true))
+	# An answer such as "?" is nothing but signs.
+	return found if found != "" else trim(text)
+
+
 static func trim(text: String) -> String:
 	var from := 0
 	var to := text.length()

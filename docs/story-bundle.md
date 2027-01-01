@@ -1,4 +1,4 @@
-# Story bundle, version 4
+# Story bundle, version 5
 
 "Export" writes a story to one JSON file, for a game to play. This page is for
 anyone who writes a player for it. There are some already, for
@@ -63,6 +63,7 @@ A field is left out when it has its usual value.
 | `repeatable` | no |
 | `emotion`, `prompt` | empty |
 | `timeLimit` | the player has all the time they want |
+| `typed`, `anyOther` | no |
 
 ## Playing it
 
@@ -104,6 +105,9 @@ as well:
 - **Chance.** Roll when play gets there, not before, and do it evenly: with weights 30 and 70, the
   first comes up in 30 of 100 rolls. The weights together can be more than 2,147,483,647. Games may
   want to show dice of their own, so let them take over the roll if they ask for it.
+- **Typed answers.** Where a choice is [`typed`](story-format.md#typed-answers), do not show the options.
+  Let the player type, and pick the option that accepts it. In a translated story, the answers are those
+  from `translations`. Without an option for it, ask again.
 - **Time limits.** When the `seconds` of a [`timeLimit`](story-format.md#blocks) are over, pick its
   `option`, as if the player had. If that is ruled out or does not exist, there is no limit. Let time
   stand still while the game is paused. Not everyone can choose that fast, so let players turn limits
@@ -124,7 +128,7 @@ wrong. Refuse a higher version than you know. Ignore fields you do not know, but
 refuse a block, condition or effect that you do not know: leaving it out would
 change the story without a word.
 
-Version 4 added `wordings`. A story without them is still written as version 3 or lower, and has
+Version 5 added `typed` choices. A story without them is still written as version 4 or lower. Version 4 added `wordings`. A story without them is still written as version 3 or lower, and has
 no list of them. Version 3 added the `chance` and `visit` blocks, and `"return"`. A story without any of these is
 written as version 2, so that older players can go on with it. Version 2 added values and styles in text, and `playerName`. `language`
 and `translations` came later, and a player that does not know them plays the story as it was

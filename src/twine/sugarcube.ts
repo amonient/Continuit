@@ -167,7 +167,13 @@ export class SugarCube extends Passage {
         this.match(new RegExp(`[^]*?<<(?:/|end)${name}\\s*>>`, "i"));
       }
       const bound = given.match(/^["']\$([\w.]+)["']/);
-      return [bound ? { type: "input", name: bound[1]!, code } : { type: "lost", why: "input", code }];
+      if (!bound) return [{ type: "lost", why: "input", code }];
+      const isTyped = name.startsWith("text");
+      const input: Node = { type: "input", name: bound[1]!, isTyped, code };
+      // A passage to go to on Enter comes after the value to begin with.
+      const more = isTyped ? given.match(/(?:"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|\[\[[^]*?\]\]|[^\s"'[]+)/g)?.[2] : undefined;
+      if (!more || more === "autofocus") return [input];
+      return [input, { type: "link", text: [{ type: "text", text: "Go on" }], to: this.#to(more), then: [], code }];
     }
     if (/audio|playlist/.test(name)) return [{ type: "lost", why: "media", code }];
     if (quiet.test(name)) return name === "unset" ? [{ type: "lost", why: "change", code }] : [];

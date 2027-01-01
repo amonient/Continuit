@@ -1,6 +1,6 @@
 /** Everything in a story that players read, and how far its translations are. */
 
-import { limitWords, noteWords, pageWords, soundWords } from "../page/words";
+import { limitWords, noteWords, pageWords, soundWords, typingWords } from "../page/words";
 import { script } from "../script/script";
 import { limitOf } from "../story/limits";
 import type { Picture, Project, Translated } from "../story/model";
@@ -39,7 +39,10 @@ export function scriptTexts(project: Project): Original[] {
           isScript: true,
           part: title ?? "",
           scene: { id, name },
-          type: { line: "Line", prompt: "Question", option: "Option", words: "Wording" }[row.type],
+          type:
+            row.type === "option" && row.answer
+              ? "Answers"
+              : { line: "Line", prompt: "Question", option: "Option", words: "Wording" }[row.type],
           ...about,
         };
       }),
@@ -101,8 +104,9 @@ function otherTexts({ settings, world, scenes }: Project): Original[] {
   const hasSound = Object.values(scenes).some(
     ({ music, blocks }) => typeof music === "object" || blocks.some((b) => b.type === "dialogue" && b.sound),
   );
+  const hasTyping = Object.values(scenes).some(({ blocks }) => blocks.some((b) => b.type === "choice" && b.typed));
   const hasLimit = Object.values(scenes).some(({ blocks }) => blocks.some((b) => b.type === "choice" && limitOf(b)));
-  const words = { ...pageWords, ...(hasSound && soundWords), ...(hasLimit && limitWords), ...(settings.page?.notes && noteWords) };
+  const words = { ...pageWords, ...(hasSound && soundWords), ...(hasLimit && limitWords), ...(hasTyping && typingWords), ...(settings.page?.notes && noteWords) };
   for (const [word, text] of Object.entries(words)) add(`page:${word}`, text, "Page", page);
   return found;
 }

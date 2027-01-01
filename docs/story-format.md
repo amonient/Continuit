@@ -76,7 +76,7 @@ expires if unfinished.
 | Type | Holds |
 | --- | --- |
 | `dialogue` | `speaker` (`"narrator"`, `"player"` or `{ "npc": "npc_x" }`), `emotion`, `text`, `when` |
-| `choice` | `prompt` and `options`, each with `text`, `when`, `effects` and `to`; and an optional `timeLimit` |
+| `choice` | `prompt` and `options`, each with `text`, `when`, `effects` and `to`; an optional `timeLimit`; and `typed` when the player [types an answer](#typed-answers) |
 | `trigger` | `effects`, and an optional `when` |
 | `check` | `branches`, tried in order, each with `when` and `to`; then `otherwise` |
 | `chance` | `outcomes`, each with `weight`, `effects` and `to`; and an optional `when` |
@@ -90,6 +90,26 @@ and which of the options is picked when time is up. While that option is ruled o
 
 `weight` is a whole number from 1. An outcome comes up as often as its `weight` is a part of all of
 them together, so 30 and 70 mean the same as 3 and 7.
+
+### Typed answers
+
+With `"typed": true`, the player types instead of seeing the options of a choice. The `text` of each
+option is then what picks it: one answer, or several with commas between them, such as
+`lantern, a lantern`. An option with `"anyOther": true` is picked by whatever no other option accepts,
+and has no text. Everything else about options stays the same.
+
+- Options that are ruled out accept nothing. Of the others, the first that accepts the answer is
+  picked, then the first with `anyOther`. Without one the player is asked again, and nothing has
+  happened.
+- Only whole answers count. Capitals do not matter. Apostrophes are left out of both the answer and
+  what was typed, and everything else that is not a letter, a mark on one or a digit counts as a space.
+  Accents do matter. Something with no letters or digits at all, such as `?`, is compared as it is.
+- `，`, `、` and `،` are commas too. A `,` between two digits is part of a number, and one after a
+  backslash is part of the answer.
+- [Values](#text) in an answer are filled in first, so `{itm_coins}` is how many there are at that time.
+- Nothing typed is no answer.
+
+[`answers.json`](../crates/continuit-core/tests/fixtures/answers.json) has examples of all of this.
 
 ## Text
 
@@ -287,8 +307,8 @@ the version, then one with the whole project. Any of them can be deleted, and Gi
 
 ## Versions
 
-Version 6 added [rules](#rules), [wordings](#wordings), [details](#details), and [tags and sticky notes](#tags-and-sticky-notes). Version 5 added [notes from readers](#notes-from-readers), and
+Version 7 added `timeLimit` and [typed answers](#typed-answers). Version 6 added [rules](#rules), [wordings](#wordings), [details](#details), and [tags and sticky notes](#tags-and-sticky-notes). Version 5 added [notes from readers](#notes-from-readers), and
 [`music` and `sound`](#pictures-and-the-web-page). Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
-older versions, and saves them as version 6 at the first change. A star or brace in a story of
+older versions, and saves them as version 7 at the first change. A star or brace in a story of
 version 1 now means what it does here.

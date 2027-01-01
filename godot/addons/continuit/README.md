@@ -77,6 +77,18 @@ func _process(delta: float) -> void:
 
 Not everyone can read or press a button in time, so let players turn time limits off.
 
+## Answers that the player types
+
+When `play.now.is_typed` is true, show a `LineEdit` instead of the options, which are the answers:
+
+```gdscript
+if not play.answer(field.text):
+	show_hint("That is not it. Try again.")
+```
+
+`answer` finds the option that accepts what was typed, and goes on. It gives `false` when there is
+none, and the player can try again. Capitals and punctuation do not matter.
+
 ## Chance
 
 What the author left to chance is rolled by the player, and your game does not notice. To show dice

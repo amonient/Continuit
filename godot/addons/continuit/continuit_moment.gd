@@ -87,6 +87,10 @@ var npc: ContinuitEntry
 var emotion := ""
 var presence := Presence.HERE
 
+## Of a choice: whether the player has to type an answer, which
+## [method ContinuitPlaythrough.answer] takes. [member options] are then the answers, so do not
+## show them.
+var is_typed := false
 ## Of a choice: what the player can pick.
 var options: Array[Option] = []
 ## Options whose condition does not hold, for games that show them greyed out.

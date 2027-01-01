@@ -141,6 +141,8 @@ namespace Continuit
     internal sealed class ChoiceStep : Step
     {
         public string Prompt;
+        /// <summary>Whether the player types an answer.</summary>
+        public bool IsTyped;
         /// <summary>In seconds, or 0 without a time limit.</summary>
         public int TimeLimit;
         /// <summary>The ID of the option that is picked when time is up.</summary>
@@ -151,6 +153,8 @@ namespace Continuit
     internal sealed class OptionStep
     {
         public string Id, Text;
+        /// <summary>Whether it is for all answers that no other option accepts.</summary>
+        public bool AnyOther;
         public Condition When;
         public List<Change> Changes;
         public Go To;
@@ -471,6 +475,7 @@ namespace Continuit
                     return line;
                 case "choice":
                     var choice = new ChoiceStep { Prompt = Translated(json.Text("id"), json.Text("prompt") ?? "") };
+                    choice.IsTyped = json.Is("typed");
                     var limit = json.Object("timeLimit");
                     if (limit != null)
                     {
@@ -482,6 +487,7 @@ namespace Continuit
                         {
                             Id = option.Text("id"),
                             Text = Translated(option.Text("id"), option.Text("text") ?? ""),
+                            AnyOther = option.Is("anyOther"),
                             When = ReadOptionalCondition(option, "when"),
                             Changes = ReadEffects(option),
                             To = ReadGo(option, "to"),

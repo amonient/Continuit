@@ -575,6 +575,7 @@ pub fn without_words(mut project: Project) -> Project {
             }
             Block::Choice {
                 prompt,
+                typed,
                 options,
                 time_limit,
                 ..
@@ -584,7 +585,12 @@ pub fn without_words(mut project: Project) -> Project {
                 }
                 *prompt = only_shown(prompt);
                 for option in options {
+                    let has_answer = *typed && !option.text.trim().is_empty();
                     option.text = only_shown(&option.text);
+                    // Having no answer is an alert, whatever the answer is.
+                    if has_answer && option.text.is_empty() {
+                        option.text = "-".into();
+                    }
                 }
             }
             Block::Trigger { .. }

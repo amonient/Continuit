@@ -78,6 +78,17 @@ void Update()
 
 Not everyone can read or press a button in time, so let players turn time limits off.
 
+## Answers that the player types
+
+When `choice.IsTyped` is true, show a text field instead of the options, which are the answers:
+
+```csharp
+if (!play.Answer(field.value)) ShowHint("That is not it. Try again.");
+```
+
+`Answer` finds the option that accepts what was typed, and goes on. It gives `false` when there is
+none, and the player can try again. Capitals and punctuation do not matter.
+
 ## Chance
 
 What the author left to chance is rolled by the player, and your game does not notice. To show dice

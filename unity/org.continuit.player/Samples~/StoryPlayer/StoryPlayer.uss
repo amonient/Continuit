@@ -88,6 +88,10 @@
   -unity-text-align: middle-left;
 }
 
+.answer {
+  margin: 0 0 12px 0;
+}
+
 .bar-button:hover:enabled,
 .action:hover:enabled,
 .bar-button:focus:enabled,

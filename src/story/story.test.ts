@@ -27,6 +27,8 @@ function overlaps(project: Project, places: Map<string, Position>): string[] {
 suite("Ways out of a scene", () => {
   it("lists options, branches and what comes last", () => {
     expect(exits(every.scenes["scn_harbour"]!).map((e) => [e.id, e.to])).toEqual([
+      ["opt_lantern", "continue"],
+      ["opt_wrong", "continue"],
       ["opt_dive", { scene: "scn_vault" }],
       ["opt_wait", "continue"],
       ["opt_go", "leave"],

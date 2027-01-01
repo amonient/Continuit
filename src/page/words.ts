@@ -46,8 +46,16 @@ export const limitWords = {
   limitsOn: "Turn time limits on",
 };
 
+/** Only there when a question has to be answered by typing. */
+export const typingWords = {
+  yourAnswer: "Your answer",
+  giveAnswer: "Answer",
+  wrongAnswer: "That is not it. Try again.",
+};
+
 export type PageWord =
   | keyof typeof pageWords
   | keyof typeof noteWords
   | keyof typeof soundWords
-  | keyof typeof limitWords;
+  | keyof typeof limitWords
+  | keyof typeof typingWords;

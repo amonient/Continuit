@@ -16,8 +16,8 @@ export type Node =
   | { type: "link"; text: Node[]; to?: Target; then: Node[]; code: string }
   | { type: "goto"; to: Target; code: string }
   | { type: "include"; passage: string }
-  /** Asks the player to fill in or pick a value. */
-  | { type: "input"; name: string; code: string }
+  /** Asks the player to pick a value, or to type it. */
+  | { type: "input"; name: string; isTyped: boolean; code: string }
   | { type: "lost"; why: Why; code: string };
 
 export interface Branch {

@@ -634,6 +634,10 @@ pub enum Block {
         id: BlockId,
         #[serde(default, skip_serializing_if = "is_default")]
         prompt: String,
+        /// The player types an answer instead of seeing the options. Each says
+        /// in its text which answers pick it.
+        #[serde(default, skip_serializing_if = "is_default")]
+        typed: bool,
         options: Vec<ChoiceOption>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         time_limit: Option<TimeLimit>,
@@ -704,6 +708,10 @@ pub struct TimeLimit {
 pub struct ChoiceOption {
     pub id: OptionId,
     pub text: String,
+    /// In a choice where the player types: picked by whatever no other option
+    /// accepts. Without such an option the player is asked again.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub any_other: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<Condition>,
     /// Applied when the player picks this, before moving on.

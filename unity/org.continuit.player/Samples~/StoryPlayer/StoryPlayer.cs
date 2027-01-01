@@ -103,6 +103,11 @@ public sealed class StoryPlayer : MonoBehaviour
             case Choice choice:
                 // Without a question, it answers the line before it.
                 if (choice.Prompt != "" || where.text != scene) Show(scene, "", choice.RichPrompt);
+                if (choice.IsTyped)
+                {
+                    AskForAnswer();
+                    break;
+                }
                 foreach (var option in choice.Options) AddAction(option.RichText, () => Pick(option));
                 foreach (var option in choice.RuledOut) AddAction(option.RichText, null);
                 break;
@@ -124,6 +129,20 @@ public sealed class StoryPlayer : MonoBehaviour
         this.where.text = where;
         this.speaker.text = speaker;
         this.text.text = text;
+    }
+
+    /// <summary>Adds a field to type in. What leads nowhere is asked for again.</summary>
+    void AskForAnswer()
+    {
+        var field = new TextField { maxLength = 200 };
+        field.AddToClassList("answer");
+        actions.Add(field);
+        AddAction("Answer", () =>
+        {
+            if (play.Answer(field.value)) return;
+            field.value = "";
+            speaker.text = "That is not it. Try again.";
+        });
     }
 
     static string NameWithArea(StoryScene scene) =>

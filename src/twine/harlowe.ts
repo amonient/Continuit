@@ -160,7 +160,7 @@ export class Harlowe extends Passage {
     if (name === "prompt" || name === "confirm") return [says("input")];
     if (/^(?:inputbox|forceinputbox|dropdown|cyclinglink|checkbox|seqlink|sequencelink|input|forceinput)$/.test(name)) {
       const bound = inside.match(/(?:2bind|bind)\s+\$([\w]+)/);
-      return bound ? [{ type: "input", name: bound[1]!, code: whole() }] : [says("input")];
+      return bound ? [{ type: "input", name: bound[1]!, isTyped: name.includes("input"), code: whole() }] : [says("input")];
     }
     if (name === "either" || name === "random") return this.value(whole());
 

@@ -6,9 +6,11 @@
 - Find and replace in the whole story, with a look at each change first
 - Chance: a block for what luck decides, with odds for each outcome. The checks try them all, and
   stories from Twine keep their `random` and `either`
+- Visit: a block that plays another scene and then goes on, so that a shop or a campfire talk is
+  written once and used in many places
 
 Projects are saved in a newer format, which 1.2.0 cannot open. Games need the new player package
-for stories with chance in them. Other stories still play in the older one.
+for stories with chance or visits in them. Other stories still play in the older one.
 
 ## 1.2.0
 

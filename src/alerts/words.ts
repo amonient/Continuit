@@ -51,6 +51,9 @@ export function explain({ place, problem }: Alert, project: Project): string {
       if (typeof to === "object" && to.scene === problem.id) {
         return `${part} leads to a scene that is not in the project any more.`;
       }
+      if (found.block?.type === "visit" && found.block.scene === problem.id) {
+        return "Visits a scene that is not in the project any more.";
+      }
       const kind = kindOf(problem.id);
       const noun = kind && `${/^[aeioNAEIO]/.test(kindNames[kind]) ? "an" : "a"} ${kindNames[kind]}`;
       return `Refers to ${noun ?? "something"} that is not in the project any more.`;
@@ -66,6 +69,7 @@ export function explain({ place, problem }: Alert, project: Project): string {
       if (found.block?.type === "choice") return "This choice has no options yet.";
       if (found.block?.type === "check") return "“Otherwise” does not lead anywhere yet.";
       if (found.block?.type === "chance") return "This chance has no outcomes yet.";
+      if (found.block?.type === "visit") return "This visit has no scene yet.";
       if (place.kind === "project") return "No start scene is chosen yet.";
       return "What follows the last block is not decided yet.";
     case "neverSet":
@@ -110,7 +114,7 @@ export function explain({ place, problem }: Alert, project: Project): string {
       if (found.branch) return `No route takes the branch ${part}${yet}.`;
       if (found.block) {
         const { type } = found.block;
-        const what = type === "trigger" || type === "chance" ? type : "line";
+        const what = type === "dialogue" ? "line" : type;
         return `No route gets to this ${what}${yet}.`;
       }
       return place.kind === "quests"
@@ -144,10 +148,14 @@ export function explainStep(steps: RouteStep[], index: number, project: Project)
     case "enter":
       return `Walk into ${sceneName(project, step.scene)}`;
     case "out": {
-      if (step.to) return `On to ${sceneName(project, step.to)}`;
+      const isVisit = project.scenes[step.scene]?.blocks.some((b) => b.type === "visit" && b.id === step.exit);
+      if (step.to) return `${isVisit ? "Visit" : "On to"} ${sceneName(project, step.to)}`;
+      if (steps[index + 1]?.type === "back") return null;
       const picked = before?.type === "pick" && before.scene === step.scene;
       return picked || index === steps.length - 1 ? null : "Free roam";
     }
+    case "back":
+      return `Back in ${sceneName(project, step.scene)}`;
   }
 }
 

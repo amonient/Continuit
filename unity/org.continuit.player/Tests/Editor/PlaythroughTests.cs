@@ -118,6 +118,56 @@ namespace Continuit.Tests
             Assert.That(((Stuck)new Playthrough(empty).Now).Reason, Is.EqualTo(StuckReason.NoOption));
         }
 
+        /// <summary>A quay that visits a shop, which returns by way of its till.</summary>
+        const string Visits = @"
+            {""id"": ""scn_a"", ""name"": ""Quay"", ""next"": ""ending"", ""blocks"": [
+                {""type"": ""visit"", ""id"": ""blk_1"", ""scene"": ""scn_shop"",
+                 ""when"": {""type"": ""flag"", ""flag"": ""flg_a"", ""is"": true}},
+                {""type"": ""visit"", ""id"": ""blk_2"", ""scene"": ""scn_shop""},
+                {""type"": ""dialogue"", ""id"": ""blk_3"", ""speaker"": ""narrator"", ""text"": ""Back.""}]},
+            {""id"": ""scn_shop"", ""name"": ""Shop"", ""next"": {""scene"": ""scn_till""}, ""blocks"": [
+                {""type"": ""dialogue"", ""id"": ""blk_4"", ""speaker"": ""narrator"", ""text"": ""Rope?""}]},
+            {""id"": ""scn_till"", ""name"": ""Till"", ""next"": ""return"", ""blocks"": [
+                {""type"": ""dialogue"", ""id"": ""blk_5"", ""speaker"": ""narrator"", ""text"": ""Thanks.""}]}";
+
+        [Test]
+        public void ComesBackFromAVisitAlsoAfterASave()
+        {
+            var play = new Playthrough(Story.Parse(Bundle(Visits)));
+            Assert.That(((Line)play.Now).Id, Is.EqualTo("blk_4"));
+            var copy = play.Copy();
+            play = Playthrough.Load(play.Story, play.Save());
+            play.Continue();
+            Assert.That(play.WasScenePlayed("scn_shop"), Is.True);
+            Assert.That(play.WasScenePlayed("scn_a"), Is.False);
+            play.Continue();
+            Assert.That(((Line)play.Now).Id, Is.EqualTo("blk_3"));
+            copy.Continue();
+            copy.Continue();
+            Assert.That(((Line)copy.Now).Id, Is.EqualTo("blk_3"));
+            copy.Continue();
+            Assert.That(copy.Now, Is.InstanceOf<Ended>());
+        }
+
+        [Test]
+        public void LeavesASceneThatItCanNoLongerComeBackTo()
+        {
+            var play = new Playthrough(Story.Parse(Bundle(Visits)));
+            var save = play.Save();
+            foreach (var changed in new[]
+                     {
+                         Visits.Replace("blk_2", "blk_other"), // The visit is gone.
+                         Visits.Replace(@"""return""", @"""leave"""), // The shop returns no more.
+                         Visits.Replace(@"""scn_shop"", ""name""", @"""scn_new"", ""name"""), // The shop is gone.
+                     })
+            {
+                var loaded = Playthrough.Load(Story.Parse(Bundle(changed)), save);
+                Assert.That(loaded.WasScenePlayed("scn_a"), Is.True);
+                while (loaded.Now is Line) loaded.Continue();
+                Assert.That(((Stuck)loaded.Now).Reason, Is.EqualTo(StuckReason.NothingOpen));
+            }
+        }
+
         [Test]
         public void TellsWhichOptionsAreRuledOut()
         {

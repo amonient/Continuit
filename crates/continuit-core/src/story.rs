@@ -137,6 +137,8 @@ pub(crate) enum Go {
     Scene(usize),
     Continue,
     Leave,
+    /// Back to the scene that is waiting, or else to free roam.
+    Return,
     Ending,
 }
 
@@ -176,6 +178,11 @@ pub(crate) enum Step {
         /// How likely each is makes no difference to what can happen.
         outcomes: Vec<Choice>,
     },
+    /// Plays another scene before going on.
+    Visit {
+        when: Option<Cond>,
+        to: Go,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -185,6 +192,28 @@ pub(crate) struct CompiledScene {
     pub open: Option<Open>,
     pub steps: Vec<Step>,
     pub next: Go,
+    /// Whether the links from here can get to one that returns.
+    pub can_return: bool,
+}
+
+impl CompiledScene {
+    /// Where play can go from here, other than to visit a scene.
+    pub fn exits(&self) -> impl Iterator<Item = Go> {
+        let in_steps = self.steps.iter().flat_map(|step| -> Vec<Go> {
+            match step {
+                Step::Choice(choices)
+                | Step::Chance {
+                    outcomes: choices, ..
+                } => choices.iter().map(|c| c.to).collect(),
+                Step::Check {
+                    branches,
+                    otherwise,
+                } => (branches.iter().map(|b| b.1)).chain([*otherwise]).collect(),
+                Step::Line { .. } | Step::Trigger { .. } | Step::Visit { .. } => Vec::new(),
+            }
+        });
+        in_steps.chain([self.next])
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -340,6 +369,7 @@ impl<'a> Compiler<'a> {
                 Next::Unset => Go::Undecided,
                 Next::Scene(id) => self.link(id),
                 Next::Leave => Go::Leave,
+                Next::Return => Go::Return,
                 Next::Ending => Go::Ending,
             };
             let steps = scene
@@ -352,8 +382,10 @@ impl<'a> Compiler<'a> {
                 open,
                 steps,
                 next,
+                can_return: false,
             });
         }
+        find_returning(&mut scenes);
 
         Story {
             variables: self.variables,
@@ -465,7 +497,8 @@ impl<'a> Compiler<'a> {
         | Block::Choice { id, .. }
         | Block::Trigger { id, .. }
         | Block::Check { id, .. }
-        | Block::Chance { id, .. }) = block;
+        | Block::Chance { id, .. }
+        | Block::Visit { id, .. }) = block;
         let here = Place::Block(scene_id.clone(), id.clone());
         self.place = here.clone();
 
@@ -540,6 +573,10 @@ impl<'a> Compiler<'a> {
                     })
                     .collect(),
             },
+            Block::Visit { when, scene, .. } => Step::Visit {
+                when: self.optional_condition(when),
+                to: scene.as_ref().map_or(Go::Undecided, |id| self.link(id)),
+            },
         }
     }
 
@@ -597,6 +634,7 @@ impl<'a> Compiler<'a> {
             Destination::Scene(id) => self.link(id),
             Destination::Continue => Go::Continue,
             Destination::Leave => Go::Leave,
+            Destination::Return => Go::Return,
         }
     }
 
@@ -811,6 +849,25 @@ impl<'a> Compiler<'a> {
             self.lookup[&Subject::QuestStage(quest.clone())],
             position as i32,
         ))
+    }
+}
+
+fn find_returning(scenes: &mut [CompiledScene]) {
+    let mut led_from = vec![Vec::new(); scenes.len()];
+    let mut found = Vec::new();
+    for (from, scene) in scenes.iter().enumerate() {
+        for to in scene.exits() {
+            match to {
+                Go::Return => found.push(from),
+                Go::Scene(to) => led_from[to].push(from),
+                _ => {}
+            }
+        }
+    }
+    while let Some(scene) = found.pop() {
+        if !std::mem::replace(&mut scenes[scene].can_return, true) {
+            found.extend(&led_from[scene]);
+        }
     }
 }
 

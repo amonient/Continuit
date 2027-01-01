@@ -3,7 +3,7 @@ import type { Block, Condition, Destination, Next, Project, Scene } from "./mode
 
 /** One of the ways out of a scene. */
 export interface Exit {
-  /** The option, branch or outcome, `<check block>:otherwise`, or "next". */
+  /** The option, branch or outcome, `<check block>:otherwise`, the block that visits, or "next". */
   id: string;
   /** What leads here. "next" is what follows the last block. */
   from:
@@ -11,6 +11,7 @@ export interface Exit {
     | { type: "branch"; when: Condition }
     | { type: "otherwise" }
     | { type: "outcome"; share: string }
+    | { type: "visit" }
     | { type: "next" };
   to: Destination | Next;
 }
@@ -43,6 +44,8 @@ function list(scene: Scene): Exit[] {
         const { id, to = "unset" } = outcome;
         found.push({ id, from: { type: "outcome", share: share(outcome, block.outcomes) }, to });
       }
+    } else if (block.type === "visit") {
+      found.push({ id: block.id, from: { type: "visit" }, to: block.scene ? { scene: block.scene } : "unset" });
     }
   }
   const { next = "unset" } = scene;
@@ -53,9 +56,27 @@ function list(scene: Scene): Exit[] {
   return found;
 }
 
-/** Whether play can run off the end of the blocks, by the checker's rule. */
-export function reachesEnd(blocks: Block[]): boolean {
+/** Whether links lead on from a scene to one that returns from a visit. */
+export function canReturn({ scenes }: Pick<Project, "scenes">, id: string): boolean {
+  const seen = new Set([id]);
+  for (const id of seen) {
+    for (const { from, to } of scenes[id] ? exits(scenes[id]) : []) {
+      if (to === "return") return true;
+      if (from.type !== "visit" && typeof to === "object") seen.add(to.scene);
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether play can run off the end of the blocks, by the checker's rule.
+ * Without a project, every visit is taken to return.
+ */
+export function reachesEnd(blocks: Block[], project?: Project): boolean {
   return blocks.every((block) => {
+    if (block.type === "visit") {
+      return !project || !!block.when || !block.scene || canReturn(project, block.scene);
+    }
     if (block.type === "choice") return block.options.some((o) => o.to === "continue");
     if (block.type === "chance") return !!block.when || block.outcomes.some((o) => o.to === "continue");
     if (block.type !== "check") return true;
@@ -76,6 +97,8 @@ export function setExit(project: Project, sceneId: string, exitId: string, to: "
       if (`${block.id}:otherwise` === exitId) block.otherwise = to;
     } else if (block.type === "chance") {
       for (const outcome of block.outcomes) if (outcome.id === exitId) outcome.to = to;
+    } else if (block.type === "visit" && block.id === exitId) {
+      block.scene = to === "unset" ? undefined : to.scene;
     }
   }
 }

@@ -138,6 +138,10 @@ pub enum Event {
     Scene {
         scene: SceneId,
     },
+    /// Play is back in a scene that visited another.
+    Back {
+        scene: SceneId,
+    },
     /// Play went to free roam.
     Roaming,
     Line {
@@ -555,6 +559,7 @@ impl Log<'_> {
                 Go::Leave => self.events.push(Event::Roaming),
                 _ => {}
             },
+            Passed::Back(scene) => self.events.push(Event::Back { scene: id(scene) }),
             Passed::Scene(_) => {}
         }
     }

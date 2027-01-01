@@ -438,7 +438,9 @@ fn reject_repeated_ids(project: &Project) -> Result<(), StoreError> {
         let file = format!("{SCENES_DIR}/{id}.json");
         for block in &scene.blocks {
             match block {
-                Block::Dialogue { id, .. } | Block::Trigger { id, .. } => check(&file, id.as_str()),
+                Block::Dialogue { id, .. }
+                | Block::Trigger { id, .. }
+                | Block::Visit { id, .. } => check(&file, id.as_str()),
                 Block::Choice { id, options, .. } => {
                     check(&file, id.as_str());
                     options.iter().for_each(|o| check(&file, o.id.as_str()));

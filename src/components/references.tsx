@@ -88,6 +88,7 @@ const places = {
   unset: "Not decided yet",
   continue: "Next block",
   leave: "Free roam",
+  return: "Return from the visit",
   ending: "The story ends",
 };
 
@@ -102,12 +103,12 @@ interface LinkPickerProps<T> {
 
 /** Where a choice or check leads. */
 export function DestinationPicker(props: LinkPickerProps<Destination>) {
-  return <LinkPicker {...props} fixed={["continue", "leave", "unset"]} />;
+  return <LinkPicker {...props} fixed={["continue", "leave", "return", "unset"]} />;
 }
 
 /** What follows a scene. */
 export function NextPicker(props: LinkPickerProps<Next>) {
-  return <LinkPicker {...props} fixed={["leave", "ending", "unset"]} />;
+  return <LinkPicker {...props} fixed={["leave", "return", "ending", "unset"]} />;
 }
 
 function LinkPicker<T extends string>(

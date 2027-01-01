@@ -53,7 +53,8 @@ alerts, and leaves out what follows from an alert that is already there.
 1. **Only what matters.** Scenes joined by links form a group, and free roam is
    the only way between groups. A group is searched together with the groups that
    can change something it reads, and no others. Side quests that have nothing to
-   do with each other are checked one at a time.
+   do with each other are checked one at a time. A scene that several groups visit
+   is checked as a part of each, so sharing one does not tie them together.
 2. **Forgetting.** Once nothing ahead can read a flag, situations that differ
    only in that flag count as one.
 3. **Reading on.** Lines that follow each other in a scene are one step.

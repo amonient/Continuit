@@ -49,6 +49,9 @@ var _block := 0
 var _reason := ContinuitMoment.Reason.NO_START
 var _player_name := ""
 var _asks_chance := false
+# The blocks that visit another scene and wait for it to return, as scene and block, the
+# last on top.
+var _waiting: Array[Vector2i] = []
 
 
 ## Begins a new game. What is up to chance is rolled by itself. With [param asks_chance]
@@ -76,6 +79,7 @@ func copy() -> ContinuitPlaythrough:
 	other._block = _block
 	other._reason = _reason
 	other._player_name = _player_name
+	other._waiting = _waiting.duplicate()
 	other.now = now
 	return other
 
@@ -276,6 +280,9 @@ func save() -> String:
 		saved["scene"] = story.scenes[_scene].id
 	if _place == _At.BLOCK:
 		saved["block"] = story._scenes[_scene].steps[_block].id
+		if _waiting:
+			saved["waiting"] = _waiting.map(func(at: Vector2i) -> Dictionary:
+				return {"scene": story.scenes[at.x].id, "block": story._scenes[at.x].steps[at.y].id})
 	if _player_name != "":
 		saved["player"] = _player_name
 	saved["values"] = values
@@ -284,7 +291,8 @@ func save() -> String:
 
 ## Goes on from a save. When the story has changed since, anything new in it starts as in
 ## a new game. If the place the player was at is gone, they are put at the start of that
-## scene, or in free roam without it. Gives [code]null[/code] when it is not a save.
+## scene, or in free roam without it. A scene that was to go on after a visit, at a place
+## that is gone, is left instead. Gives [code]null[/code] when it is not a save.
 ## Whether the game is asked for chance is not in the save.
 static func from_save(of_story: ContinuitStory, text: String, asks_chance := false) -> ContinuitPlaythrough:
 	var json := JSON.new()
@@ -314,6 +322,20 @@ func _restore(saved: Dictionary) -> void:
 			_values[i] = int(clamp(value, variable.least, variable.most))
 	_expire()
 	_player_name = str(saved.get("player", ""))
+	_waiting.clear()
+	var waiting: Variant = saved.get("waiting")
+	for visit: Variant in (waiting if waiting is Array else []):
+		var from := story._index_of_scene(str(visit.get("scene", ""))) if visit is Dictionary else -1
+		if from < 0:
+			continue
+		var steps := story._scenes[from].steps
+		var at := steps.size() - 1
+		while at >= 0 and not (steps[at].id == visit.get("block") and steps[at].does == ContinuitStory._Does.VISIT):
+			at -= 1
+		if at < 0:
+			_values[story._scenes[from].played] = 1
+		else:
+			_waiting.append(Vector2i(from, at))
 
 	var place: Variant = saved.get("place")
 	_scene = story._index_of_scene(str(saved.get("scene", "")))
@@ -322,6 +344,8 @@ func _restore(saved: Dictionary) -> void:
 	elif place == _PLACES[_At.ROAMING] or _scene < 0:
 		_place = _At.ROAMING
 		_scene = -1
+		_stop_waiting()
+		_expire()
 	elif place == _PLACES[_At.ENDED]:
 		_place = _At.ENDED
 	else:
@@ -330,6 +354,8 @@ func _restore(saved: Dictionary) -> void:
 		while index >= 0 and not (steps[index].id == saved.get("block") and _stops(steps[index])):
 			index -= 1
 		_go_to(_scene, maxi(0, index))
+		_stop_waiting()
+		_expire()
 		# A game that asks for chance can save there, and may not ask any more.
 		if index < 0 or steps[index].does == ContinuitStory._Does.CHANCE:
 			_run()
@@ -460,6 +486,11 @@ func _run() -> void:
 					return
 				else:
 					_take(_roll(step.outcomes))
+			ContinuitStory._Does.VISIT:
+				if _holds(step.when):
+					_follow(step.to, true)
+				else:
+					_block += 1
 	if _place == _At.BLOCK:
 		_get_stuck(ContinuitMoment.Reason.LOOP, _scene)
 
@@ -483,7 +514,7 @@ static func _roll(outcomes: Array[ContinuitStory._Outcome]) -> ContinuitStory._O
 
 
 ## Follows a link out of a block, or out of the end of a scene.
-func _follow(to: int) -> void:
+func _follow(to: int, is_visit := false) -> void:
 	match to:
 		ContinuitStory._CONTINUE:
 			_block += 1
@@ -494,17 +525,35 @@ func _follow(to: int) -> void:
 		ContinuitStory._NOWHERE:
 			_get_stuck(ContinuitMoment.Reason.NO_DESTINATION, _scene)
 			return
-	# A scene counts as played once the player leaves it, by any route.
-	_values[story._scenes[_scene].played] = 1
+	if is_visit:
+		# A scene can be visited from itself. Waiting in the same place twice would only
+		# play what follows it twice.
+		_waiting.erase(Vector2i(_scene, _block))
+		_waiting.append(Vector2i(_scene, _block))
+	else:
+		# A scene counts as played once the player leaves it, by any route.
+		_values[story._scenes[_scene].played] = 1
+	if to == ContinuitStory._RETURN and _waiting:
+		var back: Vector2i = _waiting.pop_back()
+		_go_to(back.x, back.y + 1)
+	elif to == ContinuitStory._RETURN or to == ContinuitStory._LEAVE:
+		_place = _At.ROAMING
+		_scene = -1
+	elif to == ContinuitStory._ENDING:
+		_place = _At.ENDED
+	else:
+		_go_to(to, 0)
+	_stop_waiting()
 	_expire()
-	match to:
-		ContinuitStory._LEAVE:
-			_place = _At.ROAMING
-			_scene = -1
-		ContinuitStory._ENDING:
-			_place = _At.ENDED
-		_:
-			_go_to(to, 0)
+
+
+## When nothing leads back to the scenes that wait, the player has left those too.
+func _stop_waiting() -> void:
+	if _place == _At.BLOCK and story._scenes[_scene].can_return:
+		return
+	for left in _waiting:
+		_values[story._scenes[left.x].played] = 1
+	_waiting.clear()
 
 
 func _go_to(scene: int, block: int) -> void:

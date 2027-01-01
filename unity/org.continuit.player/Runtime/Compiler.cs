@@ -110,7 +110,7 @@ namespace Continuit
         }
     }
 
-    internal enum GoKind { Undecided, Nowhere, Scene, Continue, Leave, Ending }
+    internal enum GoKind { Undecided, Nowhere, Scene, Continue, Leave, Return, Ending }
 
     internal readonly struct Go
     {
@@ -178,6 +178,13 @@ namespace Continuit
         public Go To;
     }
 
+    /// <summary>Plays another scene, and goes on after it when that returns.</summary>
+    internal sealed class VisitStep : Step
+    {
+        public Condition When;
+        public Go To;
+    }
+
     internal sealed class SceneSteps
     {
         public StoryScene Scene;
@@ -191,6 +198,28 @@ namespace Continuit
         public bool IsRepeatable;
         public readonly List<Step> Steps = new List<Step>();
         public Go Next;
+        /// <summary>Whether links lead from here to one that returns from a visit.</summary>
+        public bool CanReturn;
+
+        /// <summary>Where the scene can lead, apart from what it visits.</summary>
+        public IEnumerable<Go> Exits()
+        {
+            foreach (var step in Steps)
+                switch (step)
+                {
+                    case ChoiceStep choice:
+                        foreach (var option in choice.Options) yield return option.To;
+                        break;
+                    case ChanceStep chance:
+                        foreach (var outcome in chance.Outcomes) yield return outcome.To;
+                        break;
+                    case CheckStep check:
+                        foreach (var branch in check.Branches) yield return branch.To;
+                        yield return check.Otherwise;
+                        break;
+                }
+            yield return Next;
+        }
     }
 
     /// <summary>When a quest can be begun.</summary>
@@ -274,6 +303,7 @@ namespace Continuit
             }
             var index = 0;
             foreach (var json in bundle.Objects("scenes")) Steps.Add(ReadScene(json, Scenes[index++], windows));
+            FindReturning();
         }
 
         string Translated(string key, string text)
@@ -417,6 +447,13 @@ namespace Continuit
                             To = ReadGo(outcome, "to"),
                         });
                     return chance;
+                case "visit":
+                    var visited = json.Text("scene");
+                    return new VisitStep
+                    {
+                        When = ReadOptionalCondition(json, "when"),
+                        To = visited == null ? new Go(GoKind.Undecided) : GoToScene(visited),
+                    };
                 default:
                     throw Unknown("block", json.Text("type"));
             }
@@ -434,19 +471,40 @@ namespace Continuit
             return expired;
         }
 
+        void FindReturning()
+        {
+            var ledFrom = new List<int>[Steps.Count];
+            for (var i = 0; i < ledFrom.Length; i++) ledFrom[i] = new List<int>();
+            var found = new Stack<int>();
+            for (var from = 0; from < Steps.Count; from++)
+                foreach (var to in Steps[from].Exits())
+                    if (to.Kind == GoKind.Return) found.Push(from);
+                    else if (to.Kind == GoKind.Scene) ledFrom[to.Scene].Add(from);
+            while (found.Count > 0)
+            {
+                var scene = found.Pop();
+                if (Steps[scene].CanReturn) continue;
+                Steps[scene].CanReturn = true;
+                foreach (var from in ledFrom[scene]) found.Push(from);
+            }
+        }
+
+        Go GoToScene(string id)
+        {
+            var scene = SceneIndex(id);
+            return scene < 0 ? new Go(GoKind.Nowhere) : new Go(GoKind.Scene, scene);
+        }
+
         Go ReadGo(JsonObject json, string name)
         {
             json.TryGetValue(name, out var to);
-            if (to is JsonObject link)
-            {
-                var scene = SceneIndex(link.Text("scene"));
-                return scene < 0 ? new Go(GoKind.Nowhere) : new Go(GoKind.Scene, scene);
-            }
+            if (to is JsonObject link) return GoToScene(link.Text("scene"));
             switch (to as string ?? "unset")
             {
                 case "unset": return new Go(GoKind.Undecided);
                 case "continue": return new Go(GoKind.Continue);
                 case "leave": return new Go(GoKind.Leave);
+                case "return": return new Go(GoKind.Return);
                 case "ending": return new Go(GoKind.Ending);
                 default: throw Unknown("link", to as string);
             }

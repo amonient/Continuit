@@ -167,6 +167,7 @@ const presences: [Presence, string][] = [
 function SceneEditor({ id }: { id: string }) {
   const scene = useProject((p) => p.scenes[id]!);
   const isStart = useProject((p) => p.settings.start === id);
+  const isEndReached = useProject((p) => reachesEnd(p.scenes[id]!.blocks, p));
   const alerts = useAlerts((s) => s.byId.get(id));
   const marks = useMemo(() => marksOf(alerts), [alerts]);
   /** The line, prompt or option that was last written in. */
@@ -209,11 +210,11 @@ function SceneEditor({ id }: { id: string }) {
             <NextPicker
               label="After the last block"
               value={scene.next}
-              needed={reachesEnd(scene.blocks)}
+              needed={isEndReached}
               onChange={(next, merge) => change({ ...scene, next }, merge)}
             />
           </Titled>
-          {!reachesEnd(scene.blocks) && (
+          {!isEndReached && (
             <p className="mt-1 text-muted">Play never gets here: it always leaves before the end.</p>
           )}
         </div>

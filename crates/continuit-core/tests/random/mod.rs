@@ -90,6 +90,7 @@ pub fn random_story(seed: u64) -> Project {
         n if n < links => json!({"scene": format!("scn_{}", rng.usize(..scenes))}),
         4 | 5 if in_block => json!("continue"),
         6 if rng.bool() => json!("unset"),
+        6 => json!("return"),
         _ => json!("leave"),
     };
     let mut all = json!({});
@@ -97,7 +98,7 @@ pub fn random_story(seed: u64) -> Project {
         let blocks: Vec<_> = (0..rng.usize(0..4))
             .map(|b| {
                 let id = format!("blk_{index}_{b}");
-                match rng.u8(..5) {
+                match rng.u8(..6) {
                     0 => {
                         let mut line = json!({"type": "dialogue", "id": id, "text": "",
                             "speaker": {"npc": "npc_m"}});
@@ -144,6 +145,16 @@ pub fn random_story(seed: u64) -> Project {
                         }
                         chance
                     }
+                    4 => {
+                        let mut visit = json!({"type": "visit", "id": id});
+                        if rng.u8(..10) > 0 {
+                            visit["scene"] = json!(format!("scn_{}", rng.usize(..scenes)));
+                        }
+                        if rng.bool() {
+                            visit["when"] = condition(rng, scenes, 1);
+                        }
+                        visit
+                    }
                     _ => {
                         let branches: Vec<_> = (0..rng.usize(1..3))
                             .map(|o| {
@@ -159,6 +170,8 @@ pub fn random_story(seed: u64) -> Project {
             .collect();
         let next = if index == scenes - 1 || rng.u8(..8) == 0 {
             json!("ending")
+        } else if rng.u8(..3) == 0 {
+            json!("return")
         } else {
             to(rng, false)
         };

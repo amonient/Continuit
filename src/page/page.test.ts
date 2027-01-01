@@ -272,6 +272,24 @@ test("chance that never lets go ends in a gap", async () => {
   expect(id("now").textContent).toContain("a gap in the story");
 });
 
+test("comes back from a visit, also after opening the page again", async () => {
+  const story = lamp(({ jetty, dawn }) => {
+    jetty.blocks.splice(1, 0, { type: "visit", id: "blk_v", scene: "scn_dawn" });
+    dawn.next = "return";
+    dawn.blocks = [line("blk_c", "A bell rings.")];
+  });
+  await open(story);
+  press("Continue");
+  expect(said()).toEqual(["<b>Dark</b> water.", "A bell rings."]);
+  await open(story);
+  press("Continue");
+  expect(buttons().map((b) => b.textContent)).toEqual(["Swim"]);
+  // Led there by a link, there is nothing to come back to but free roam.
+  press("Swim");
+  press("Continue");
+  expect(id("now").textContent).toContain("a gap in the story");
+});
+
 test("a gap in the story is not blamed on the reader", async () => {
   await open(lamp(({ dawn }) => (dawn.next = "unset")));
   for (const name of ["Continue", "Swim", "Continue", "Continue"]) press(name);

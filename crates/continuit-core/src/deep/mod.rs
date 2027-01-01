@@ -10,7 +10,7 @@ mod slice;
 
 pub use endings::{Effect, QuestEffect, quest_effects};
 
-use crate::checks::{can_be_skipped, possible};
+use crate::checks::{can_be_skipped, possible, returns};
 use crate::model::*;
 use crate::play::{Action, SpeakerProblem};
 use crate::story::*;
@@ -67,8 +67,8 @@ pub enum FindingKind {
     SoftLock,
     /// A line is spoken by someone who cannot be there to say it.
     GhostSpeaker(SpeakerProblem),
-    /// No route gets to this scene, line, option, branch, trigger or chance, or
-    /// completes this quest. The contents of an unreachable scene are not
+    /// No route gets to this scene, line, option, branch, trigger, chance or
+    /// visit, or completes this quest. The contents of an unreachable scene are not
     /// listed.
     Unreachable,
 }
@@ -119,7 +119,7 @@ pub fn check(project: &Project, story: &Story, limits: Limits) -> Report {
         limits,
         budget: limits.states_in_total,
         met: Met::new(story, &items),
-        settled: BitSet::new(structure.groups.len()),
+        covered: BitSet::new(structure.groups.len()),
         structure,
         items: &items,
         soft_locks: IndexMap::new(),
@@ -140,8 +140,8 @@ struct Checker<'a> {
     /// Situations left to look at.
     budget: usize,
     met: Met,
-    /// Groups of scenes that a complete search has covered.
-    settled: BitSet,
+    /// Enterable groups of scenes that a complete search has covered.
+    covered: BitSet,
     soft_locks: IndexMap<(Option<DoomedBy>, Prospects), Vec<Action>>,
     ghosts: IndexMap<(usize, usize, SpeakerProblem), Vec<Action>>,
     soft_locks_open: bool,
@@ -151,9 +151,6 @@ impl Checker<'_> {
     fn search(&mut self) {
         let groups = &self.structure.groups;
         let enterable: Vec<usize> = (0..groups.len()).filter(|&g| groups[g].enterable).collect();
-        for group in (0..groups.len()).filter(|&g| !groups[g].enterable) {
-            self.settled.insert(group);
-        }
 
         // Everything that has a say in whether the story can be finished.
         let ending: Vec<usize> = enterable
@@ -171,18 +168,27 @@ impl Checker<'_> {
         // except by never letting the player out again.
         let mut rest: Vec<(usize, Slice)> = enterable
             .into_iter()
-            .filter(|&group| !self.settled.contains(group))
+            .filter(|&group| !self.covered.contains(group))
             .map(|group| (group, self.structure.slice(self.story, [group])))
             .collect();
         rest.sort_by_key(|(_, slice)| slice.size);
         let mut traps = Vec::new();
+        // The groups that a trap is in, or is visited from.
+        let mut trapping = BTreeSet::new();
         for (group, slice) in rest {
             // Searching the same part again would stop at the same limit.
-            if self.settled.contains(group) || (!core_complete && slice.groups == core.groups) {
+            if self.covered.contains(group) || (!core_complete && slice.groups == core.groups) {
                 continue;
             }
             let (complete, dooms) = self.run(&slice, Goal::GetOut);
             self.soft_locks_open |= !complete;
+            for doom in &dooms {
+                if let Some(DoomedBy::Option { scene, .. } | DoomedBy::Enter(scene)) = doom.at {
+                    let entrances =
+                        &self.structure.groups[self.structure.group_of[scene]].entrances;
+                    trapping.extend(entrances.iter().filter(|&&g| slice.groups.contains(g)));
+                }
+            }
             traps.extend(dooms);
         }
         if never_finishes {
@@ -196,16 +202,7 @@ impl Checker<'_> {
         }
         // A trap only counts if the story could still be finished before it, so
         // look again at both together.
-        let trapping: BTreeSet<usize> = traps
-            .iter()
-            .filter_map(|trap| trap.at)
-            .map(
-                |(DoomedBy::Option { scene, .. } | DoomedBy::Enter(scene))| {
-                    self.structure.group_of[scene]
-                },
-            )
-            .filter(|&group| !core.groups.contains(group))
-            .collect();
+        trapping.retain(|&group| !core.groups.contains(group));
         for group in trapping {
             let groups = ending.iter().copied().chain([group]);
             let both = self.structure.slice(self.story, groups);
@@ -228,8 +225,8 @@ impl Checker<'_> {
         );
         if search.complete {
             for group in 0..self.structure.groups.len() {
-                if slice.groups.contains(group) {
-                    self.settled.insert(group);
+                if slice.groups.contains(group) && self.structure.groups[group].enterable {
+                    self.covered.insert(group);
                 }
             }
         }
@@ -238,6 +235,12 @@ impl Checker<'_> {
             keep_shorter(&mut self.ghosts, key, ghost.path);
         }
         (search.complete, search.dooms(goal))
+    }
+
+    /// Whether every way into a group was searched in full.
+    fn is_settled(&self, group: usize) -> bool {
+        let entrances = &self.structure.groups[group].entrances;
+        entrances.iter().all(|&g| self.covered.contains(g))
     }
 
     fn add_soft_locks(&mut self, dooms: Vec<Doom>) {
@@ -249,7 +252,7 @@ impl Checker<'_> {
     fn report(self) -> Report {
         let mut findings = Vec::new();
         // A search that was cut short may not have got to them yet.
-        let everywhere = (0..self.structure.groups.len()).all(|g| self.settled.contains(g));
+        let everywhere = (0..self.structure.groups.len()).all(|g| self.is_settled(g));
         let undecided = self.met.undecided || (!everywhere && has_undecided(self.story));
 
         // One move can be a mistake in some situations and only unfinished in
@@ -308,7 +311,7 @@ impl Checker<'_> {
             }
         };
         for (scene, compiled) in self.story.scenes.iter().enumerate() {
-            let settled = self.settled.contains(self.structure.group_of[scene]);
+            let settled = self.is_settled(self.structure.group_of[scene]);
             if !self.met.items.contains(scene) {
                 unmet(self.scene(scene), settled);
                 continue;
@@ -318,7 +321,10 @@ impl Checker<'_> {
                     Step::Choice(choices) => choices.len(),
                     Step::Check { branches, .. } => branches.len(),
                     // Where there is a chance, each of its outcomes can happen.
-                    Step::Line { .. } | Step::Trigger { .. } | Step::Chance { .. } => {
+                    Step::Line { .. }
+                    | Step::Trigger { .. }
+                    | Step::Chance { .. }
+                    | Step::Visit { .. } => {
                         if !self.met.items.contains(self.items.block(scene, block)) {
                             unmet(self.block(scene, block), settled);
                         }
@@ -334,15 +340,13 @@ impl Checker<'_> {
         }
         for (index, quest) in self.project.world.quests.iter().enumerate() {
             if !self.met.quests_completed.contains(index) {
-                let settled = self
-                    .completers(index)
-                    .all(|group| self.settled.contains(group));
+                let settled = self.completers(index).all(|group| self.is_settled(group));
                 unmet(Place::Quest(quest.id.clone()), settled);
             }
         }
 
         for (scene, compiled) in self.story.scenes.iter().enumerate() {
-            if self.settled.contains(self.structure.group_of[scene]) {
+            if self.is_settled(self.structure.group_of[scene]) {
                 continue;
             }
             for (block, step) in compiled.steps.iter().enumerate() {
@@ -451,6 +455,10 @@ fn has_undecided(story: &Story) -> bool {
                 reaches_end &=
                     can_be_skipped(when, story) || outcomes.iter().any(|o| goes_on(&o.to));
                 outcomes.is_empty() || outcomes.iter().any(|o| is(&o.to))
+            }
+            Step::Visit { when, to } => {
+                reaches_end &= can_be_skipped(when, story) || returns(to, story);
+                is(to)
             }
             Step::Line { .. } | Step::Trigger { .. } => false,
         });

@@ -184,12 +184,16 @@ interface EventRowProps {
 
 function EventRow({ event, problem, project }: EventRowProps) {
   switch (event.type) {
-    case "scene": {
+    case "scene":
+    case "back": {
       const scene = project.scenes[event.scene];
       const area = project.world.areas.find((a) => a.id === scene?.area)?.name;
       return (
         <li className="border-t border-line pt-2.5 first:border-0 first:pt-0">
-          <span className="font-semibold">{scene?.name || "Untitled"}</span>
+          <span className="font-semibold">
+            {event.type === "back" && "Back in "}
+            {scene?.name || "Untitled"}
+          </span>
           {area && <span className="text-muted"> · {area}</span>}
         </li>
       );

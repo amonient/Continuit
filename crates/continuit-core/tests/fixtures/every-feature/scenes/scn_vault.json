@@ -122,6 +122,16 @@
           "weight": 70
         }
       ]
+    },
+    {
+      "type": "visit",
+      "id": "blk_9",
+      "when": {
+        "type": "flag",
+        "flag": "flg_met_mara",
+        "is": false
+      },
+      "scene": "scn_echo"
     }
   ],
   "next": {

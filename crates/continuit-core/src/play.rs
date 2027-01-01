@@ -18,6 +18,9 @@ const AUTOMATIC_LIMIT: usize = 10_000;
 pub struct State {
     pub(crate) values: Box<[i32]>,
     pub(crate) at: At,
+    /// The blocks that wait for the scene they visit to return, the latest
+    /// last. Each is in here once at most, so there are only so many states.
+    pub(crate) waiting: Vec<(usize, usize)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -111,6 +114,8 @@ pub(crate) enum Passed {
         exit: Exit,
         to: Go,
     },
+    /// Play is back in a scene that was waiting.
+    Back(usize),
 }
 
 /// A way out of a scene.
@@ -120,6 +125,8 @@ pub(crate) enum Exit {
     Part { block: usize, part: usize },
     /// What a check does when no branch holds.
     Otherwise { block: usize },
+    /// To a scene that will return.
+    Visit { block: usize },
     /// What follows the last block.
     Next,
 }
@@ -165,6 +172,7 @@ impl Story {
         State {
             values: self.variables.iter().map(|v| v.start).collect(),
             at: At::Stuck(Stuck::NoStart),
+            waiting: Vec::new(),
         }
     }
 
@@ -177,6 +185,7 @@ impl Story {
         passed: &mut impl FnMut(Passed, &State),
     ) {
         state.at = At::Block { scene, block: 0 };
+        state.waiting.clear();
         self.run(state, passed);
     }
 
@@ -320,7 +329,11 @@ impl Story {
                     return;
                 }
                 Step::Choice(_) => return,
-                Step::Line { .. } | Step::Chance { .. } => (Go::Continue, on),
+                Step::Visit { when, to } if holds_or_none(when, state) => {
+                    passed(Passed::Step { scene, block }, state);
+                    (*to, Exit::Visit { block })
+                }
+                Step::Line { .. } | Step::Chance { .. } | Step::Visit { .. } => (Go::Continue, on),
                 Step::Trigger { when, changes } => {
                     if holds_or_none(when, state) {
                         passed(Passed::Step { scene, block }, state);
@@ -375,8 +388,14 @@ impl Story {
         passed: &mut impl FnMut(Passed, &State),
     ) {
         let block = match exit {
-            Exit::Part { block, .. } | Exit::Otherwise { block } => Some(block),
+            Exit::Part { block, .. } | Exit::Otherwise { block } | Exit::Visit { block } => {
+                Some(block)
+            }
             Exit::Next => None,
+        };
+        let to = match to {
+            Go::Return if state.waiting.is_empty() => Go::Leave,
+            _ => to,
         };
         if !matches!(to, Go::Continue) {
             passed(Passed::Out { scene, exit, to }, state);
@@ -396,11 +415,39 @@ impl Story {
                 return;
             }
             Go::Scene(scene) => At::Block { scene, block: 0 },
+            Go::Return => {
+                let (scene, block) = state.waiting.pop().expect("one is waiting");
+                At::Block {
+                    scene,
+                    block: block + 1,
+                }
+            }
             Go::Leave => At::Roaming,
             Go::Ending => At::Ended { scene },
         };
-        self.apply(&[Change::Set(self.scenes[scene].played, 1)], state);
+        if let Exit::Visit { block } = exit {
+            // A scene can be visited from itself. Waiting in the same place
+            // twice would only play what follows it twice.
+            state.waiting.retain(|&place| place != (scene, block));
+            state.waiting.push((scene, block));
+        } else {
+            state.values[self.scenes[scene].played] = 1;
+        }
+        let returns = match at {
+            At::Block { scene, .. } => self.scenes[scene].can_return,
+            _ => false,
+        };
+        if !returns {
+            // Nothing leads back to what was waiting, so that is left too.
+            for (scene, _) in state.waiting.drain(..) {
+                state.values[self.scenes[scene].played] = 1;
+            }
+        }
+        self.expire(state);
         state.at = at;
+        if let (Go::Return, At::Block { scene, .. }) = (to, at) {
+            passed(Passed::Back(scene), state);
+        }
     }
 
     fn apply(&self, changes: &[Change], state: &mut State) {

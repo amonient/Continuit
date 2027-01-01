@@ -383,13 +383,20 @@ impl<'a> Search<'a> {
             }
         };
         words[0] = place;
+        let waiting = state.waiting.iter();
+        let waiting = waiting.map(|&(s, b)| (self.items.first_block[s] + b) as u64);
         for (i, field) in self.slice.fields.iter().enumerate() {
-            if live.contains(i) {
+            let matters_later =
+                |&(scene, _): &(usize, usize)| self.slice.live_in[scene].contains(i);
+            if live.contains(i) || state.waiting.iter().any(matters_later) {
                 let value = i64::from(state.values[field.var]) - i64::from(field.min);
                 words[1 + field.word] |= (value as u64) << field.shift;
             }
         }
-        words
+        if state.waiting.is_empty() {
+            return words;
+        }
+        words.iter().copied().chain(waiting).collect()
     }
 
     fn place(&self, state: u32) -> At {
@@ -435,6 +442,10 @@ impl<'a> Search<'a> {
         State {
             values,
             at: self.place(state),
+            waiting: words[1 + self.slice.words..]
+                .iter()
+                .map(|&block| self.items.places[block as usize])
+                .collect(),
         }
     }
 
@@ -630,6 +641,6 @@ fn met_on_the_way(passed: Passed, items: &Items, met: &mut Met) {
             block,
             branch: Some(branch),
         } => items.part(scene, block, branch),
-        Passed::Branch { branch: None, .. } | Passed::Out { .. } => return,
+        Passed::Branch { branch: None, .. } | Passed::Out { .. } | Passed::Back(_) => return,
     });
 }

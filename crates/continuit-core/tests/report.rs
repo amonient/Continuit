@@ -221,6 +221,38 @@ fn a_link_that_play_never_gets_to_excuses_nothing() {
 }
 
 #[test]
+fn each_use_of_a_visited_scene_is_looked_at_by_itself() {
+    // Only the second road leaves the player with nowhere to go.
+    let visit = |id: &str| json!({"type": "visit", "id": id, "scene": "scn_ambush"});
+    let road = |id: &str, next: Value| json!({"name": "", "open": {}, "blocks": [visit(id)], "next": next});
+    let project = scenes(json!({
+        "scn_a": {"name": "", "next": "leave"},
+        "scn_ambush": {"name": "", "blocks": [{"type": "choice", "id": "blk_c", "options": [
+            {"id": "opt_fight", "text": "", "to": "return"}]}]},
+        "scn_bridge": road("blk_bridge", json!({"scene": "scn_end"})),
+        "scn_cliff": road("blk_cliff", json!({"scene": "scn_cliff_end"})),
+        "scn_cliff_end": {"name": "", "blocks": [{"type": "choice", "id": "blk_dead", "options": [
+            {"id": "opt_no", "text": "", "to": "leave", "when": {"type": "any", "of": []}}]}]},
+        "scn_end": {"name": "", "next": "ending"}
+    }));
+    let (_, routes) = all(&project);
+    let locks = routes
+        .alerts
+        .iter()
+        .filter(|a| a.problem == Problem::SoftLock);
+    let places: Vec<_> = locks.map(|a| a.place.id.as_str()).collect();
+    assert_eq!(places, ["scn_cliff"]);
+    assert_eq!(
+        serde_json::to_value(route(&project, &routes, &Problem::SoftLock)).unwrap()["steps"],
+        json!([
+            {"type": "start", "scene": "scn_a"},
+            {"type": "out", "scene": "scn_a", "exit": "next", "to": null},
+            {"type": "enter", "scene": "scn_cliff"},
+            {"type": "out", "scene": "scn_cliff", "exit": "blk_cliff", "to": "scn_ambush"}])
+    );
+}
+
+#[test]
 fn every_outcome_of_a_chance_is_tried() {
     let outcome = |id: &str, to: Value| json!({"id": id, "weight": 1, "to": to});
     let project = scenes(json!({

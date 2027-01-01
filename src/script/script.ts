@@ -119,6 +119,14 @@ function rowsOf(block: Block, project: Project): Row[] {
         })),
         { type: "aside", text: "Otherwise", to: placeOf(block.otherwise, project) },
       ];
+    case "visit":
+      return [
+        {
+          type: "aside",
+          text: block.when ? `If ${only(block.when)}: visit` : "Visit",
+          to: placeOf(block.scene ? { scene: block.scene } : "unset", project),
+        },
+      ];
     case "chance": {
       const start = block.when ? `If ${only(block.when)}: ` : "";
       return block.outcomes.map((outcome) => {
@@ -139,7 +147,7 @@ function placeOf(to: Destination | Next = "unset", project: Project): Place {
     return scene ? { name: scene.name || "Untitled", scene: to.scene } : { name: "a scene that is gone" };
   }
   return {
-    name: { unset: "not decided yet", continue: "goes on", leave: "free roam", ending: "the story ends" }[to],
+    name: { unset: "not decided yet", continue: "goes on", leave: "free roam", return: "returns from the visit", ending: "the story ends" }[to],
   };
 }
 

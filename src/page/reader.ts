@@ -197,6 +197,8 @@ export function read(story: Bundle, play: Play, look: Look = {}) {
           ...show(look.scenes?.[event.scene], event.scene),
         ];
       }
+      case "back":
+        return [make("hr")];
       case "line": {
         const line = block(event.scene, event.block);
         if (line?.type !== "dialogue") return [];

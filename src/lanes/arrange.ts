@@ -288,13 +288,16 @@ function groupBy<T>(list: readonly T[], keyOf: (item: T) => string): Map<string,
 function firstLeaving({ scenes }: Project, start: string): string | undefined {
   if (!start) return undefined;
   const seen = new Set([start]);
+  // Where nothing was visited, returning comes to the same.
+  let returning: string | undefined;
   for (const id of seen) {
     for (const { to } of exits(scenes[id]!)) {
       if (to === "leave") return id;
+      if (to === "return") returning ??= id;
       if (typeof to === "object" && scenes[to.scene]) seen.add(to.scene);
     }
   }
-  return undefined;
+  return returning;
 }
 
 /** The lane at some height, or the nearest one. */

@@ -360,6 +360,9 @@ pub enum Next {
     Scene(SceneId),
     /// Back to free roam, where any open scene can be entered.
     Leave,
+    /// Back to the scene that this one was played from with [`Block::Visit`],
+    /// or to free roam when it was not.
+    Return,
     /// The story ends here.
     Ending,
 }
@@ -376,6 +379,8 @@ pub enum Destination {
     Continue,
     /// Back to free roam, where any open scene can be entered.
     Leave,
+    /// As in [`Next`].
+    Return,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -424,6 +429,15 @@ pub enum Block {
         when: Option<Condition>,
         outcomes: Vec<Outcome>,
     },
+    /// Plays another scene. When that returns, this one goes on.
+    Visit {
+        id: BlockId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        when: Option<Condition>,
+        /// `None` is not decided yet.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scene: Option<SceneId>,
+    },
 }
 
 impl Block {
@@ -432,7 +446,8 @@ impl Block {
         | Self::Choice { id, .. }
         | Self::Trigger { id, .. }
         | Self::Check { id, .. }
-        | Self::Chance { id, .. }) = self;
+        | Self::Chance { id, .. }
+        | Self::Visit { id, .. }) = self;
         id
     }
 }

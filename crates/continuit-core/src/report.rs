@@ -263,14 +263,16 @@ pub enum RouteStep {
     },
     /// The player walks into a scene from free roam.
     Enter { scene: String },
-    /// Play leaves a scene. `exit` is the option, branch or outcome,
-    /// `<check block>:otherwise`, or `next`. `to` is `None` for free roam, or
+    /// Play leaves a scene, or visits another. `exit` is the option, branch or
+    /// outcome, `<check block>:otherwise`, the block that visits, or `next`. `to` is `None` for free roam, or
     /// when the link leads nowhere.
     Out {
         scene: String,
         exit: String,
         to: Option<String>,
     },
+    /// Play is back in a scene that visited another.
+    Back { scene: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -302,17 +304,17 @@ impl Routes {
         let path = self.paths.get(index)?;
         let id = |scene: usize| story.scene_id(scene).to_string();
         let mut steps = Vec::new();
-        let out = |steps: &mut Vec<RouteStep>, passed: Passed| {
-            if let Passed::Out { scene, exit, to } = passed {
-                steps.push(RouteStep::Out {
-                    scene: id(scene),
-                    exit: exit_id(project, story.scene_id(scene), exit),
-                    to: match to {
-                        Go::Scene(scene) => Some(id(scene)),
-                        _ => None,
-                    },
-                });
-            }
+        let out = |steps: &mut Vec<RouteStep>, passed: Passed| match passed {
+            Passed::Out { scene, exit, to } => steps.push(RouteStep::Out {
+                scene: id(scene),
+                exit: exit_id(project, story.scene_id(scene), exit),
+                to: match to {
+                    Go::Scene(scene) => Some(id(scene)),
+                    _ => None,
+                },
+            }),
+            Passed::Back(scene) => steps.push(RouteStep::Back { scene: id(scene) }),
+            _ => {}
         };
         let mut opening = Vec::new();
         let mut state = story.start_watched(&mut |passed, _| out(&mut opening, passed));
@@ -420,6 +422,7 @@ fn exit_id(project: &Project, scene: &SceneId, exit: Exit) -> String {
     match exit {
         Exit::Part { block, part } => part_id(&blocks[block], part),
         Exit::Otherwise { block } => format!("{}:otherwise", blocks[block].id()),
+        Exit::Visit { block } => blocks[block].id().to_string(),
         Exit::Next => "next".into(),
     }
 }
@@ -482,7 +485,10 @@ pub fn without_words(mut project: Project) -> Project {
                     option.text = only_shown(&option.text);
                 }
             }
-            Block::Trigger { .. } | Block::Check { .. } | Block::Chance { .. } => {}
+            Block::Trigger { .. }
+            | Block::Check { .. }
+            | Block::Chance { .. }
+            | Block::Visit { .. } => {}
         }
     }
     for scene in project.scenes.values_mut() {

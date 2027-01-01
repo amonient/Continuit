@@ -1,0 +1,23 @@
+{
+  "name": "An echo",
+  "blocks": [
+    {
+      "type": "dialogue",
+      "id": "blk_10",
+      "speaker": "narrator",
+      "text": "Something answers."
+    },
+    {
+      "type": "choice",
+      "id": "blk_11",
+      "options": [
+        {
+          "id": "opt_listen",
+          "text": "Listen",
+          "to": "return"
+        }
+      ]
+    }
+  ],
+  "next": "return"
+}

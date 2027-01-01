@@ -165,6 +165,26 @@ fn independent_side_quests_are_proven_however_many_there_are() {
 }
 
 #[test]
+fn a_scene_that_every_quest_visits_does_not_tie_them_together() {
+    let mut project = hub(300, false);
+    let shared: Scene = serde_json::from_value(json!({"name": "", "next": "return",
+        "blocks": [{"type": "choice", "id": "blk_shared", "options": [
+            {"id": "opt_shared", "text": "", "to": "return"}]}]}))
+    .unwrap();
+    for (id, scene) in &mut project.scenes {
+        if id.as_str().ends_with("_do") {
+            let visit = json!({"type": "visit", "id": format!("blk_{id}"), "scene": "scn_shared"});
+            scene
+                .blocks
+                .insert(0, serde_json::from_value(visit).unwrap());
+        }
+    }
+    project.scenes.insert("scn_shared".parse().unwrap(), shared);
+    let report = timed("300 quests with a shared scene", &project, at_most(1000));
+    assert_eq!(report, Default::default());
+}
+
+#[test]
 fn choices_that_no_longer_matter_are_forgotten() {
     // Each chapter sets a flag and checks it once: 2^200 combinations.
     let chapters = 200;

@@ -122,7 +122,7 @@ play = Playthrough.Load(story, save);
 A save is a short text to put in your own save file. It still loads after the
 story has been changed and exported again. If the line the player was at is
 gone, they go back to the start of that scene. If the scene is gone, they are
-put in free roam.
+put in free roam. Scenes that wait for a visit to be over are in the save too.
 
 `play.Copy()` keeps a playthrough as it is, such as for stepping back.
 

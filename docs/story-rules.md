@@ -17,12 +17,29 @@ They are implemented in
 4. A check takes the first branch whose `when` holds, or else `otherwise`.
 5. Chance takes one of its outcomes, each as often as its `weight` says. Its effects happen before
    its link is followed. A chance whose `when` does not hold is skipped.
-6. In free roam, the player picks from the scenes that are open.
+6. A visit whose `when` holds plays its scene. Play goes on after the visit once that
+   [returns](#visits).
+7. In free roam, the player picks from the scenes that are open.
 
 A scene counts as played once the player leaves it, by any route.
 
 For the checks, chance is like a choice that nobody makes: every outcome is tried, however rare.
 In the simulator the author can roll, or say what comes up.
+
+## Visits
+
+A `visit` block plays another scene from its start. The scene it is in waits, and the visit itself
+does not count as leaving it. Visits ignore whether a scene is open, as links do.
+
+- `"return"` goes back to the scene that waits, at the block after the visit. With more than one
+  waiting, it goes to the one that began waiting last. With none, it is the same as `"leave"`.
+- A visited scene can link on to others, and any of those can return. A scene *can return* when one
+  of its links is `"return"` or leads to a scene that can return. That counts every `next`, `to`
+  and `otherwise` as written, whether play can get there or not. The scene of a visit does not count.
+- When play gets to a scene that cannot return, to free roam or to an ending, every scene that waits
+  has been left. They then count as played, and nothing waits any more.
+- Each visit block waits at most once. When play gets to it again while it waits, it only moves to
+  the front.
 
 ## Which scenes are open
 
@@ -65,7 +82,7 @@ closed, already played or in a locked area.
 A playthrough is stuck when:
 
 - the start scene is not set
-- a link is undecided, or leads to a missing scene
+- a link is undecided, or leads to a missing scene, and so for the scene of a visit
 - every option in a choice is ruled out, or a chance has no outcomes
 - nothing is open in free roam
 - scenes link in a circle that never stops for the player (after 10,000 blocks)

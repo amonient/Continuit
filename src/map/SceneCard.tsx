@@ -1,7 +1,7 @@
 import { Handle, Position as Side, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
 import { AlertIcon } from "../alerts/AlertIcon";
-import { worst } from "../alerts/alerts";
+import { isAbout, worst } from "../alerts/alerts";
 import type { Alert, Severity } from "../alerts/model";
 import { useProject } from "../editor/editor";
 import { headHeight, rowHeight } from "../story/arrange";
@@ -59,7 +59,7 @@ export const SceneCard = memo(function SceneCard({ data, selected }: NodeProps<S
           key={exit.id}
           exit={exit}
           color={color}
-          mark={worst(alerts?.filter((alert) => alert.place.part === exit.id))}
+          mark={worst(alerts?.filter((alert) => isAbout(alert, exit.id)))}
         />
       ))}
     </div>
@@ -84,6 +84,7 @@ const places = {
   unset: "To decide",
   continue: "Next block",
   leave: "Free roam",
+  return: "Returns",
   ending: "The end",
 };
 
@@ -99,6 +100,8 @@ function ExitRow({ exit, color, mark }: { exit: Exit; color: string; mark: Sever
         return "Otherwise";
       case "outcome":
         return `${from.share} chance`;
+      case "visit":
+        return "Visit";
       case "next":
         return "Then";
     }

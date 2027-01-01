@@ -3,7 +3,7 @@ import { cardHeight, cardWidth, headHeight, rowHeight, type Position } from "../
 import type { Alert } from "../alerts/model";
 import { exits } from "../story/links";
 import type { Project, Scene } from "../story/model";
-import { worst } from "../alerts/alerts";
+import { isAbout, worst } from "../alerts/alerts";
 import type { Glow } from "./way";
 
 export interface SceneData extends Record<string, unknown> {
@@ -118,7 +118,7 @@ export function drawLinks(
       if (typeof to !== "object" || !scenes[to.scene]) continue;
       const id = `${source}:${exit}`;
       const isDim = lit && !(lit.has(source) && lit.has(to.scene));
-      const mark = worst(alerts?.filter((alert) => alert.place.part === exit));
+      const mark = worst(alerts?.filter((alert) => isAbout(alert, exit)));
       const className = glow?.links.has(id)
         ? `glow ${glow.severity}`
         : [scene.quest && "quest", mark, isDim && "dim"].filter(Boolean).join(" ");

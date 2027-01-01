@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AlertIcon } from "../alerts/AlertIcon";
 import type { Marks } from "../alerts/alerts";
 import type { Severity } from "../alerts/model";
 import { copy, useCopied } from "../editor/clipboard";
+import { editor, useProject } from "../editor/editor";
 import { copyBlocks } from "../story/copy";
 import { arePercentages, share } from "../story/chance";
 import { newBlock, newBranch, newOption, newOutcome } from "../story/create";
-import type { Block, ChanceBlock, CheckBlock, ChoiceBlock, DialogueBlock, Presence } from "../story/model";
+import { canReturn, reachesEnd } from "../story/links";
+import type { Block, ChanceBlock, CheckBlock, ChoiceBlock, DialogueBlock, Presence, VisitBlock } from "../story/model";
 import { ConditionField, OptionalCondition } from "./ConditionEditor";
 import { EffectList } from "./EffectList";
 import {
@@ -19,7 +21,7 @@ import {
   Titled,
   type Change,
 } from "./fields";
-import { DestinationPicker, SpeakerPicker } from "./references";
+import { DestinationPicker, EntityPicker, SpeakerPicker } from "./references";
 import { Writing } from "./Writing";
 
 const blockNames: Record<Block["type"], string> = {
@@ -28,6 +30,7 @@ const blockNames: Record<Block["type"], string> = {
   trigger: "Trigger",
   check: "Check",
   chance: "Chance",
+  visit: "Visit",
 };
 
 const borders: Record<Severity, string> = {
@@ -248,6 +251,8 @@ function Body({ block, marks, onChange }: BodyProps<Block>) {
       return <Check block={block} marks={marks} onChange={onChange} />;
     case "chance":
       return <Chance block={block} marks={marks} onChange={onChange} />;
+    case "visit":
+      return <Visit block={block} onChange={onChange} />;
   }
 }
 
@@ -469,6 +474,58 @@ function Chance({ block, marks, onChange }: BodyProps<ChanceBlock>) {
       <OptionalCondition
         label="Only if"
         add="Add a condition for this chance"
+        value={block.when}
+        onChange={(when, merge) => onChange({ ...block, when }, merge)}
+      />
+    </>
+  );
+}
+
+function Visit({ block, onChange }: { block: VisitBlock; onChange: Change<Block> }) {
+  const merge = useId();
+  const visited = useProject((p) => (block.scene ? p.scenes[block.scene] : undefined));
+  const returns = useProject((p) => !block.scene || canReturn(p, block.scene));
+  const makeReturn = (id: string, merge?: string) =>
+    editor.edit(
+      (project) => {
+        const scene = project.scenes[id];
+        if (scene) scene.next = "return";
+      },
+      { merge },
+    );
+  return (
+    <>
+      <p className="text-muted">Plays another scene, then comes back here.</p>
+      <EntityPicker
+        kind="scenes"
+        label="Scene to visit"
+        value={block.scene ?? "scn_unset"}
+        onChange={(scene, key = merge) => {
+          // One that is not finished yet was most likely made for this.
+          const { project } = editor.state;
+          const chosen = project?.scenes[scene];
+          if (chosen && (chosen.next ?? "unset") === "unset" && reachesEnd(chosen.blocks) && !canReturn(project!, scene)) {
+            makeReturn(scene, key);
+          }
+          onChange({ ...block, scene }, key);
+        }}
+      />
+      {visited && !returns && (
+        <div>
+          <p>
+            “{visited.name || "Untitled"}” never returns from a visit, so this scene does not go on after it.
+          </p>
+          {/* Returning comes to the same as free roam when nothing visits it. */}
+          {(visited.next === undefined || visited.next === "unset" || visited.next === "leave") && (
+            <AddButton icon="undo" onClick={() => makeReturn(block.scene!)}>
+              Make it return
+            </AddButton>
+          )}
+        </div>
+      )}
+      <OptionalCondition
+        label="Only if"
+        add="Add a condition for this visit"
         value={block.when}
         onChange={(when, merge) => onChange({ ...block, when }, merge)}
       />

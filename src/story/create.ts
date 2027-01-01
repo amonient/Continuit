@@ -115,6 +115,8 @@ export function newBlock(type: Block["type"]): Block {
       return { type, id, branches: [newBranch()] };
     case "chance":
       return { type, id, outcomes: [newOutcome(), newOutcome()] };
+    case "visit":
+      return { type, id };
   }
 }
 

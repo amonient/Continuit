@@ -53,7 +53,9 @@ export type RouteStep =
   | { type: "pick"; scene: string; block: string; option: string }
   | { type: "enter"; scene: string }
   /** `to` is `null` for free roam, or when the link leads nowhere. */
-  | { type: "out"; scene: string; exit: string; to: string | null };
+  | { type: "out"; scene: string; exit: string; to: string | null }
+  /** Play is back in a scene that visited another. */
+  | { type: "back"; scene: string };
 
 export type After =
   | { type: "goesOn" }

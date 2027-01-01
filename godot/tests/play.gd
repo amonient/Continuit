@@ -159,6 +159,48 @@ func test_puts_values_and_the_name_in_what_is_said() -> void:
 	_same([play.now.text, play.now.rich_text, play.now.options[0].text], ["0", "[i]0[/i]", "0"])
 
 
+## A quay that visits a shop, which returns by way of its till.
+const VISITS := """
+	{"id": "scn_a", "name": "Quay", "next": "ending", "blocks": [
+		{"type": "visit", "id": "blk_1", "scene": "scn_shop", "when": {"type": "flag", "flag": "flg_a", "is": true}},
+		{"type": "visit", "id": "blk_2", "scene": "scn_shop"},
+		{"type": "dialogue", "id": "blk_3", "speaker": "narrator", "text": "Back."}]},
+	{"id": "scn_shop", "name": "Shop", "next": {"scene": "scn_till"}, "blocks": [
+		{"type": "dialogue", "id": "blk_4", "speaker": "narrator", "text": "Rope?"}]},
+	{"id": "scn_till", "name": "Till", "next": "return", "blocks": [
+		{"type": "dialogue", "id": "blk_5", "speaker": "narrator", "text": "Thanks."}]}"""
+
+
+func test_comes_back_from_a_visit_also_after_a_save() -> void:
+	var play := begin(bundle(VISITS))
+	_same(play.now.id, "blk_4")
+	var copy := play.copy()
+	play = ContinuitPlaythrough.from_save(play.story, play.save())
+	play.go_on()
+	_same([play.was_scene_played("scn_shop"), play.was_scene_played("scn_a")], [true, false])
+	play.go_on()
+	_same(play.now.id, "blk_3")
+	copy.go_on()
+	copy.go_on()
+	_same(copy.now.id, "blk_3")
+	copy.go_on()
+	_same(copy.now.kind, ContinuitMoment.Kind.ENDED)
+
+
+func test_leaves_a_scene_that_it_can_no_longer_come_back_to() -> void:
+	var saved := begin(bundle(VISITS)).save()
+	for changed: String in [
+		VISITS.replace("blk_2", "blk_other"), # The visit is gone.
+		VISITS.replace("\"return\"", "\"leave\""), # The shop returns no more.
+		VISITS.replace("\"scn_shop\", \"name\"", "\"scn_new\", \"name\""), # The shop is gone.
+	]:
+		var loaded := ContinuitPlaythrough.from_save(ContinuitStory.parse(bundle(changed)), saved)
+		_same(loaded.was_scene_played("scn_a"), true)
+		while loaded.now.kind == ContinuitMoment.Kind.LINE:
+			loaded.go_on()
+		_same(loaded.now.reason, ContinuitMoment.Reason.NOTHING_OPEN)
+
+
 func test_tells_which_options_are_ruled_out() -> void:
 	var play := begin()
 	play.go_on()

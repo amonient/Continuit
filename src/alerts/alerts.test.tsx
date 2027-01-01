@@ -155,6 +155,20 @@ describe("Alerts", () => {
     expect(sayOf({ ...dark, part: undefined }, { type: "unreachable", unfinished: false })).toBe("No route gets to this chance.");
     const pick: RouteStep = { type: "pick", scene: "scn_vault", block: "blk_8", option: "out_a" };
     expect(explainStep([pick], 0, every)).toBe("By chance: outcome 1 (30%)");
+    const echo = scene("scn_vault", "blk_9");
+    expect(sayOf(echo, { type: "unfinished" })).toBe("This visit has no scene yet.");
+    expect(sayOf(echo, { type: "missing", id: "scn_echo" })).toBe("Visits a scene that is not in the project any more.");
+    expect(sayOf(echo, { type: "unreachable", unfinished: false })).toBe("No route gets to this visit.");
+    const around: RouteStep[] = [
+      { type: "out", scene: "scn_vault", exit: "blk_9", to: "scn_echo" },
+      { type: "out", scene: "scn_echo", exit: "next", to: null },
+      { type: "back", scene: "scn_vault" },
+    ];
+    expect(around.map((_, index) => explainStep(around, index, every))).toEqual([
+      "Visit “An echo”",
+      null,
+      "Back in “The vault”",
+    ]);
     expect(explainAfter({ type: "goesOn" }, linear)).toContain("never to an ending");
     // Something deleted a moment ago must not break the list.
     expect(say(scene("scn_x", "blk_x", "opt_x"), { type: "softLock" })).toBeTruthy();

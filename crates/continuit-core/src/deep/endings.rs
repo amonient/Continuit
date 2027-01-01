@@ -45,7 +45,8 @@ pub fn quest_effects(project: &Project, story: &Story, limits: Limits) -> Vec<Qu
     // Endings that are linked together have the same scenes leading to them.
     let mut leading: Vec<(usize, BitSet)> = Vec::new();
     for group in endings.iter().map(|&scene| structure.group_of[scene]) {
-        if structure.groups[group].enterable && leading.iter().all(|(g, _)| *g != group) {
+        if !structure.groups[group].entrances.is_empty() && leading.iter().all(|(g, _)| *g != group)
+        {
             leading.push((group, structure.leading_to(group)));
         }
     }
@@ -83,7 +84,10 @@ pub fn quest_effects(project: &Project, story: &Story, limits: Limits) -> Vec<Qu
 
         let asked = ask(story, &endings, status);
         let structure = Structure::new(&asked, start);
-        let slice = structure.slice(&asked, has_say.iter().map(|(group, _)| *group));
+        let entrances = has_say
+            .iter()
+            .flat_map(|(group, _)| &structure.groups[*group].entrances);
+        let slice = structure.slice(&asked, entrances.copied());
         let items = Items::new(&asked);
         let mut met = Met::new(&asked, &items);
         let search = Search::run(&asked, &items, &slice, &limits, &mut budget, &mut met);
@@ -133,14 +137,16 @@ fn ask(story: &Story, endings: &[usize], status: Var) -> Story {
 
 impl Structure {
     /// The scenes that have a say in whether play gets through a group: those
-    /// in it, the opening, and any that change something these look at to
+    /// in it, any that visit it, the opening, and any that change something these look at to
     /// decide where play goes or what else changes.
     fn leading_to(&self, group: usize) -> BitSet {
         let mut scenes = BitSet::new(self.scenes.len());
         let mut read = BitSet::new(self.depends_on.len());
-        let mut waiting = vec![group, self.group_of[self.start]];
+        let mut waiting = self.groups[group].entrances.clone();
+        waiting.push(self.group_of[self.start]);
         while let Some(group) = waiting.pop() {
-            for &scene in &self.groups[group].scenes {
+            let within = self.groups[group].with_visits.iter();
+            for &scene in within.flat_map(|&g| &self.groups[g].scenes) {
                 if !scenes.insert(scene) {
                     continue;
                 }

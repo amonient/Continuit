@@ -30,7 +30,7 @@ UTF-8, with or without a byte-order mark.
 
 | Field | Holds |
 | --- | --- |
-| `continuit` | The version of this format, or 2 for a story [without chance](#versions). It also marks the file as a bundle |
+| `continuit` | The version of this format, or 2 for a story [without chance and visits](#versions). It also marks the file as a bundle |
 | `start` | The scene a new game begins in. Left out when there is none |
 | `lastDay` | The last day of the day counter. Left out in a story without days |
 | `playerName` | What `{player}` shows until the player has a name. Left out when the author gave none |
@@ -54,7 +54,7 @@ A field is left out when it has its usual value.
 | `when` | always |
 | `until` | never closes |
 | `open` | the player can never walk in, only be led in by a link |
-| `next`, `to`, `otherwise` | not decided |
+| `next`, `to`, `otherwise`, or `scene` of a visit | not decided |
 | `presence` of a scene | `here` |
 | `presence` of a line | that of its scene |
 | `status` of an NPC | `alive` |
@@ -95,9 +95,13 @@ as well:
 - **Chance.** Roll when play gets there, not before, and do it evenly: with weights 30 and 70, the
   first comes up in 30 of 100 rolls. The weights together can be more than 2,147,483,647. Games may
   want to show dice of their own, so let them take over the roll if they ask for it.
+- **Visits.** Work out which scenes [can return](story-rules.md#visits) once, when the story is
+  read. Leaving a scene marks it and everything that stops waiting as played, and only then is every
+  `until` looked at. Put the places that wait in a saved game too. If one is gone when the save is
+  loaded, count its scene as played.
 - **Playing a scene.** A scene that gets stuck on a link was not left, so it does
   not count as played.
-- **Circles.** Passing over a block, rolling for chance and following the link after the last
+- **Circles.** Passing over a block, rolling for chance, beginning a visit and following the link after the last
   block each count as one of the 10,000 steps that can go by without the player.
 
 ## Versions
@@ -107,8 +111,8 @@ wrong. Refuse a higher version than you know. Ignore fields you do not know, but
 refuse a block, condition or effect that you do not know: leaving it out would
 change the story without a word.
 
-Version 3 added the `chance` block. A story without one is still written as version 2, so that older
-players can go on with it. Version 2 added values and styles in text, and `playerName`. `language`
+Version 3 added the `chance` and `visit` blocks, and `"return"`. A story without them is still
+written as version 2, so that older players can go on with it. Version 2 added values and styles in text, and `playerName`. `language`
 and `translations` came later, and a player that does not know them plays the story as it was
 written.
 

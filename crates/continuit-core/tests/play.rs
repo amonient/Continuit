@@ -139,6 +139,9 @@ fn the_sample_story_plays_from_start_to_ending() {
             "scn_harbour options [0, 1, 2, 3]",
             "scn_vault line 1",
             "scn_vault chance 2",
+            // The flag is off now, so the echo is visited first.
+            "scn_echo line 0",
+            "scn_echo options [0]",
             "scn_end ends",
         ]
     );
@@ -165,6 +168,8 @@ fn the_sample_story_can_also_be_finished_by_exploring() {
     state = go(&story, &state, Action::Enter(scenes[1]));
     state = go(&story, &state, Action::Continue);
     state = go(&story, &state, Action::Pick(0)); // By chance.
+    state = go(&story, &state, Action::Continue);
+    state = go(&story, &state, Action::Pick(0)); // Back from the echo.
     assert!(matches!(story.moment(&state), Moment::Ended { .. }));
 }
 
@@ -456,6 +461,111 @@ fn a_chance_waits_for_an_outcome_and_can_be_passed_over() {
     assert_eq!(story.moment(&off), Moment::Stuck(empty));
     let away = go(&story, &start, Action::Pick(2));
     assert_eq!(story.moment(&away), Moment::Ended { scene: 1 });
+}
+
+/// A town where a shop can be walked into, or visited from two roads.
+fn visits() -> Story {
+    let visit = |id: &str, scene: &str| json!({"type": "visit", "id": id, "scene": scene});
+    let option = |id: &str, to: Value| json!({"id": id, "text": "", "to": to});
+    story(json!({
+        "scn_a": {"name": "", "blocks": [visit("blk_a", "scn_shop"), line("blk_back")],
+            "next": {"scene": "scn_b"}},
+        "scn_b": {"name": "", "blocks": [visit("blk_b", "scn_shop"), visit("blk_b2", "scn_a")],
+            "next": "leave"},
+        "scn_jail": {"name": "", "blocks": [line("blk_jail")], "next": "leave"},
+        "scn_shop": {"name": "", "open": {}, "repeatable": true, "blocks": [
+            {"type": "choice", "id": "blk_shop", "options": [
+                option("opt_buy", json!({"scene": "scn_shop"})),
+                option("opt_steal", json!({"scene": "scn_jail"})),
+                option("opt_done", json!("return"))]}],
+            "next": "unset"}
+    }))
+}
+
+#[test]
+fn play_comes_back_from_a_visit() {
+    let story = visits();
+    let played = |state: &State, scene: &str| {
+        value(&story, state, Subject::ScenePlayed(scene.parse().unwrap()))
+    };
+    let shop = Moment::Choice {
+        scene: 3,
+        block: 0,
+        options: vec![0, 1, 2],
+    };
+    let start = story.start();
+    assert_eq!(story.moment(&start), shop);
+
+    // A scene that leads on to another is still on the way back.
+    let bought = go(&story, &start, Action::Pick(0));
+    assert_eq!(story.moment(&bought), shop);
+    let back = go(&story, &bought, Action::Pick(2));
+    assert_eq!(story.moment(&back), Moment::Line { scene: 0, block: 1 });
+    assert_eq!((played(&back, "scn_shop"), played(&back, "scn_a")), (1, 0));
+
+    // The same scene returns to another place the next time.
+    let on = go(&story, &back, Action::Continue);
+    assert_eq!(story.moment(&on), shop);
+    assert_eq!(played(&on, "scn_a"), 1);
+    let second = go(&story, &on, Action::Pick(2));
+    assert_eq!(story.moment(&second), shop, "a visit in a visit");
+
+    // Nothing leads back from jail, so what was waiting is over.
+    let jail = go(&story, &start, Action::Pick(1));
+    assert_eq!(story.moment(&jail), Moment::Line { scene: 2, block: 0 });
+    assert_eq!(played(&jail, "scn_a"), 1);
+    let free = go(&story, &jail, Action::Continue);
+    assert_eq!(open(&story, &free), ["scn_shop"]);
+
+    // Walked into, there is nowhere to return to but free roam.
+    let inside = go(&story, &free, Action::Enter(3));
+    let out = go(&story, &inside, Action::Pick(2));
+    assert_eq!(out, free);
+}
+
+#[test]
+fn scenes_that_visit_each_other_do_not_pile_up() {
+    // Each place waits once at most, so there are only so many situations.
+    let story = visits();
+    let mut seen = std::collections::HashSet::new();
+    let mut waiting = vec![story.start()];
+    while let Some(state) = waiting.pop() {
+        if !seen.insert(state.clone()) {
+            continue;
+        }
+        let picks = (0..4).flat_map(|i| [Action::Pick(i), Action::Enter(i)]);
+        let all = picks.chain([Action::Continue]);
+        waiting.extend(all.filter_map(|action| story.act(&state, action).ok()));
+        assert!(seen.len() < 1000);
+    }
+
+    let itself = story_of_visits(json!({"type": "visit", "id": "blk_v", "scene": "scn_a"}));
+    let stuck = itself.moment(&itself.start());
+    assert_eq!(stuck, Moment::Stuck(Stuck::Loop { scene: 0 }));
+}
+
+fn story_of_visits(visit: Value) -> Story {
+    Story::new(&project(json!({
+        "scn_a": {"name": "", "blocks": [visit], "next": "return"}
+    })))
+}
+
+#[test]
+fn a_visit_can_be_passed_over_or_lead_nowhere() {
+    let never = json!({"type": "any", "of": []});
+    let skipped = story_of_visits(json!({"type": "visit", "id": "blk_v", "when": never}));
+    let moment = skipped.moment(&skipped.start());
+    assert_eq!(moment, Moment::Stuck(Stuck::NothingOpen));
+    let block = Some(0);
+    let open = story_of_visits(json!({"type": "visit", "id": "blk_v"}));
+    let moment = open.moment(&open.start());
+    assert_eq!(moment, Moment::Stuck(Stuck::Undecided { scene: 0, block }));
+    let gone = story_of_visits(json!({"type": "visit", "id": "blk_v", "scene": "scn_gone"}));
+    let moment = gone.moment(&gone.start());
+    assert_eq!(
+        moment,
+        Moment::Stuck(Stuck::NoDestination { scene: 0, block })
+    );
 }
 
 #[test]

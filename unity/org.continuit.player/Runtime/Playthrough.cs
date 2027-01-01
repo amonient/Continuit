@@ -21,6 +21,8 @@ namespace Continuit
 
         readonly int[] values;
         readonly bool asksChance;
+        /// <summary>The blocks that visit another scene and wait for it to return, the last on top.</summary>
+        readonly List<(int Scene, int Block)> waiting = new List<(int, int)>();
         Place place;
         int scene = -1, block;
         StuckReason reason;
@@ -53,6 +55,7 @@ namespace Continuit
             Story = other.Story;
             values = (int[])other.values.Clone();
             asksChance = other.asksChance;
+            waiting.AddRange(other.waiting);
             place = other.place;
             scene = other.scene;
             block = other.block;
@@ -247,13 +250,17 @@ namespace Continuit
                         else if (asksChance || chance.Outcomes.Count == 0) return;
                         else Take(Roll(chance.Outcomes));
                         break;
+                    case VisitStep visit:
+                        if (Condition.HoldsOrNone(visit.When, values)) Follow(visit.To, isVisit: true);
+                        else block++;
+                        break;
                 }
             }
             if (place == Place.Block) GetStuck(StuckReason.Loop, scene);
         }
 
         /// <summary>Follows a link out of a block, or out of the end of a scene.</summary>
-        void Follow(Go to)
+        void Follow(Go to, bool isVisit = false)
         {
             switch (to.Kind)
             {
@@ -267,14 +274,26 @@ namespace Continuit
                     GetStuck(StuckReason.NoDestination, scene);
                     return;
             }
+            if (isVisit)
+            {
+                // A scene can be visited from itself. Waiting in the same place
+                // twice would only play what follows it twice.
+                waiting.Remove((scene, block));
+                waiting.Add((scene, block));
+            }
             // A scene counts as played once the player leaves it, by any route.
-            values[Story.Steps[scene].Played] = 1;
-            Expire();
+            else values[Story.Steps[scene].Played] = 1;
             switch (to.Kind)
             {
                 case GoKind.Scene:
                     GoTo(to.Scene, 0);
                     break;
+                case GoKind.Return when waiting.Count > 0:
+                    var (from, visit) = waiting[waiting.Count - 1];
+                    waiting.RemoveAt(waiting.Count - 1);
+                    GoTo(from, visit + 1);
+                    break;
+                case GoKind.Return:
                 case GoKind.Leave:
                     place = Place.Roaming;
                     scene = -1;
@@ -283,6 +302,16 @@ namespace Continuit
                     place = Place.Ended;
                     break;
             }
+            StopWaiting();
+            Expire();
+        }
+
+        /// <summary>When nothing leads back to the scenes that wait, the player has left those too.</summary>
+        void StopWaiting()
+        {
+            if (place == Place.Block && Story.Steps[scene].CanReturn) return;
+            foreach (var (left, _) in waiting) values[Story.Steps[left].Played] = 1;
+            waiting.Clear();
         }
 
         void GoTo(int scene, int block)

@@ -40,6 +40,7 @@ suite("Ways out of a scene", () => {
       "blk_6:otherwise",
       "out_a",
       "out_b",
+      "blk_9",
       "next",
     ]);
   });

@@ -54,6 +54,9 @@ export function outline(project: Project): string {
         for (const branch of block.branches) lines.push(`? ${to(branch.to)}${when(branch.when)}`);
         lines.push(`? ${to(block.otherwise)}`);
       }
+      if (block.type === "visit") {
+        lines.push(`> visit ${block.scene ? to({ scene: block.scene }) : "?"}${when(block.when)}`);
+      }
       if (block.type === "chance") {
         lines.push(`% chance${when(block.when)}`);
         for (const { weight, effects, to: way } of block.outcomes) {

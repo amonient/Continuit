@@ -127,11 +127,12 @@ export interface Scene {
   next?: Next;
 }
 
-export type Next = "unset" | "leave" | "ending" | { scene: string };
-export type Destination = "unset" | "continue" | "leave" | { scene: string };
+/** "return" goes back to the scene that visits this one, or else to free roam. */
+export type Next = "unset" | "leave" | "return" | "ending" | { scene: string };
+export type Destination = "unset" | "continue" | "leave" | "return" | { scene: string };
 export type Speaker = "narrator" | "player" | { npc: string };
 
-export type Block = DialogueBlock | ChoiceBlock | TriggerBlock | CheckBlock | ChanceBlock;
+export type Block = DialogueBlock | ChoiceBlock | TriggerBlock | CheckBlock | ChanceBlock | VisitBlock;
 
 export interface DialogueBlock {
   type: "dialogue";
@@ -184,6 +185,14 @@ export interface ChanceBlock {
   id: string;
   when?: Condition;
   outcomes: Outcome[];
+}
+
+/** Plays another scene, and goes on here when that returns. */
+export interface VisitBlock {
+  type: "visit";
+  id: string;
+  when?: Condition;
+  scene?: string;
 }
 
 export interface Outcome {

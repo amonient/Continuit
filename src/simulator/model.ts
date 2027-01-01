@@ -52,6 +52,8 @@ export type SpeakerProblem = "dead" | "missing" | "elsewhere";
 
 export type PlayEvent =
   | { type: "scene"; scene: string }
+  /** Play is back in a scene that visited another. */
+  | { type: "back"; scene: string }
   | { type: "roaming" }
   | { type: "line"; scene: string; block: string; problem: SpeakerProblem | null; values?: Values }
   | { type: "picked"; scene: string; block: string; option: string; values?: Values }

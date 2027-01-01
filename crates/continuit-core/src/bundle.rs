@@ -12,8 +12,9 @@ use std::path::Path;
 
 /// Goes up when a player made for the last version could get a bundle wrong.
 pub const BUNDLE_VERSION: u32 = 3;
-/// What a story without chance needs, so that older players can still play it.
-const WITHOUT_CHANCE: u32 = 2;
+/// What a story needs that has neither chance nor visits, so that older players
+/// can still play it.
+const SIMPLER: u32 = 2;
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -68,14 +69,22 @@ pub fn render(project: &Project) -> String {
         let texts = texts.map(|(key, text)| (key.clone(), text.to.clone()));
         (language.clone(), texts.collect())
     });
-    let mut blocks = project.scenes.values().flat_map(|scene| &scene.blocks);
-    let has_chance = blocks.any(|block| matches!(block, Block::Chance { .. }));
+    let is_simple = project.scenes.values().all(|scene| {
+        let goes_back = |to: &Destination| *to == Destination::Return;
+        scene.next != Next::Return
+            && !scene.blocks.iter().any(|block| match block {
+                Block::Chance { .. } | Block::Visit { .. } => true,
+                Block::Choice { options, .. } => options.iter().any(|o| goes_back(&o.to)),
+                Block::Check {
+                    branches,
+                    otherwise,
+                    ..
+                } => goes_back(otherwise) || branches.iter().any(|b| goes_back(&b.to)),
+                Block::Dialogue { .. } | Block::Trigger { .. } => false,
+            })
+    });
     let bundle = Bundle {
-        continuit: if has_chance {
-            BUNDLE_VERSION
-        } else {
-            WITHOUT_CHANCE
-        },
+        continuit: if is_simple { SIMPLER } else { BUNDLE_VERSION },
         name: project.settings.name.clone(),
         start: project.settings.start.clone(),
         last_day: project.settings.last_day,

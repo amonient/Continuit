@@ -21,8 +21,8 @@ pub enum AlertKind {
     Limits,
     /// Uses days, but the project has no day counter.
     NoDayCounter,
-    /// A link that has not been decided, or a choice without options, or a
-    /// chance without outcomes.
+    /// A link or visit that has not been decided, or a choice without options,
+    /// or a chance without outcomes.
     Unfinished,
     /// Checked, but nothing in the story can change it from its start value.
     NeverSet,
@@ -203,6 +203,13 @@ impl Checker<'_> {
                         reaches_end &= can_be_skipped(when, story)
                             || outcomes.iter().any(|o| o.to == Destination::Continue);
                     }
+                    (Block::Visit { id: block, .. }, Step::Visit { when, to }) => {
+                        if matches!(to, Go::Undecided) {
+                            let place = Place::Block(id.clone(), block.clone());
+                            self.alert(place, AlertKind::Unfinished);
+                        }
+                        reaches_end &= can_be_skipped(when, story) || returns(to, story);
+                    }
                     _ => {}
                 }
             }
@@ -238,7 +245,8 @@ impl Checker<'_> {
                 match (block, step) {
                     (Block::Dialogue { id: block, .. }, Step::Line { when, .. })
                     | (Block::Trigger { id: block, .. }, Step::Trigger { when, .. })
-                    | (Block::Chance { id: block, .. }, Step::Chance { when, .. }) => {
+                    | (Block::Chance { id: block, .. }, Step::Chance { when, .. })
+                    | (Block::Visit { id: block, .. }, Step::Visit { when, .. }) => {
                         let place = Place::Block(id.clone(), block.clone());
                         check(place, when.as_ref(), AlertKind::Contradiction);
                     }
@@ -290,7 +298,8 @@ fn visit_conditions(story: &Story, visit: &mut impl FnMut(&Cond)) {
             match step {
                 Step::Line { when, .. }
                 | Step::Trigger { when, .. }
-                | Step::Chance { when, .. } => {
+                | Step::Chance { when, .. }
+                | Step::Visit { when, .. } => {
                     when.iter().for_each(&mut *visit);
                 }
                 Step::Choice(choices) => {
@@ -325,7 +334,7 @@ fn changes(story: &Story) -> impl Iterator<Item = &Change> {
             | Step::Chance {
                 outcomes: choices, ..
             } => choices.iter().flat_map(|c| &c.changes).collect(),
-            Step::Line { .. } | Step::Check { .. } => Vec::new(),
+            Step::Line { .. } | Step::Check { .. } | Step::Visit { .. } => Vec::new(),
         }
     })
 }
@@ -334,6 +343,16 @@ fn changes(story: &Story) -> impl Iterator<Item = &Change> {
 pub(crate) fn can_be_skipped(when: &Option<Cond>, story: &Story) -> bool {
     when.as_ref()
         .is_some_and(|when| possible(&Cond::Not(Box::new(when.clone())), story))
+}
+
+/// Whether play can come back from a visit. Yes for one that is not decided,
+/// since that is still possible.
+pub(crate) fn returns(to: &Go, story: &Story) -> bool {
+    match to {
+        Go::Scene(scene) => story.scenes[*scene].can_return,
+        Go::Undecided => true,
+        _ => false,
+    }
 }
 
 /// How many partial answers to try before giving up on a condition.

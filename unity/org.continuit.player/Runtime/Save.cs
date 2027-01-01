@@ -21,6 +21,19 @@ namespace Continuit
             {
                 text.Append(",\"block\":");
                 Json.Write(text, Story.Steps[scene].Steps[block].Id);
+                if (waiting.Count > 0)
+                {
+                    text.Append(",\"waiting\":[");
+                    for (var i = 0; i < waiting.Count; i++)
+                    {
+                        text.Append(i > 0 ? ",{\"scene\":" : "{\"scene\":");
+                        Json.Write(text, Story.Scenes[waiting[i].Scene].Id);
+                        text.Append(",\"block\":");
+                        Json.Write(text, Story.Steps[waiting[i].Scene].Steps[waiting[i].Block].Id);
+                        text.Append('}');
+                    }
+                    text.Append(']');
+                }
             }
             if (playerName != null)
             {
@@ -47,7 +60,8 @@ namespace Continuit
         /// <summary>
         /// Goes on from a save. When the story has changed since, anything new in
         /// it starts as in a new game. If the place the player was at is gone, they
-        /// are put at the start of that scene, or in free roam without it.
+        /// are put at the start of that scene, or in free roam without it. A scene that
+        /// was to go on after a visit, at a place that is gone, is left instead.
         /// </summary>
         /// <param name="asksChance">As when beginning a new game. It is not in the save.</param>
         /// <exception cref="FormatException">The text is not a save.</exception>
@@ -80,6 +94,16 @@ namespace Continuit
             }
             Expire();
             playerName = json.Text("player");
+            waiting.Clear();
+            foreach (var visit in json.Objects("waiting"))
+            {
+                var from = Story.SceneIndex(visit.Text("scene"));
+                if (from < 0) continue;
+                var id = visit.Text("block");
+                var at = Story.Steps[from].Steps.FindIndex(s => s.Id == id && s is VisitStep);
+                if (at < 0) values[Story.Steps[from].Played] = 1;
+                else waiting.Add((from, at));
+            }
 
             var name = json.Text("place");
             scene = Story.SceneIndex(json.Text("scene"));
@@ -88,6 +112,8 @@ namespace Continuit
             {
                 place = Place.Roaming;
                 scene = -1;
+                StopWaiting();
+                Expire();
             }
             else if (name == nameof(Place.Ended)) place = Place.Ended;
             else
@@ -96,6 +122,8 @@ namespace Continuit
                 var steps = Story.Steps[scene].Steps;
                 var index = steps.FindIndex(s => s.Id == id && (s is LineStep || s is ChoiceStep || s is ChanceStep));
                 GoTo(scene, Math.Max(0, index));
+                StopWaiting();
+                Expire();
                 // A game that asks for chance can save there, and may not ask any more.
                 if (index < 0 || steps[index] is ChanceStep) Run();
             }

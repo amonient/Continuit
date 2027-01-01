@@ -125,6 +125,7 @@ the links and simple values do.
 | Variable with one of a few words | A flag for each word |
 | List, such as what the player carries | An item or flag for each thing in it |
 | Text or link inside an `if` | The same, under **When** |
+| Passage shown inside others | A copy in each of them. To have it once, make it a scene and use [visits](#play-a-scene-from-several-places) |
 | `random`, `either` and the like | A **Chance** block, with a flag or stat for what came up when something depends on it |
 | Passage without a way on | Ending |
 
@@ -156,6 +157,7 @@ A scene is a list of blocks, played from top to bottom:
 | **Trigger** | Changes something, such as giving an item, without the player seeing it |
 | **Check** | Goes one way or another by what has happened, without asking |
 | **Chance** | Leaves it to luck which of several things happens |
+| **Visit** | Plays another scene, then goes on here |
 
 **After the last block** says what comes next: another scene, free roam or the
 end. In **free roam** the player decides where to go. They can walk into any scene
@@ -186,6 +188,25 @@ the outcomes simply happens.
 - The checks try every outcome, however unlikely. An ending that only bad luck can rule out is
   still one that some player will not get to.
 - On a web page, going **Back** and on again can turn out differently.
+
+### Play a scene from several places
+
+A shop, a campfire talk or a fight can be one scene that others visit. Add a **Visit** block where it
+should happen, and pick the scene or type a name to make a new one. When that scene is over, play
+comes back to the block after the visit.
+
+- The visited scene needs a way back: **Return from the visit**, under **After the last block** or as
+  where an option leads. A new scene gets this by itself. For another, the block says when it is
+  missing, and **Make it return** adds it.
+- A visited scene can lead on to others, as long as the last one returns. One that leads to free
+  roam or to an ending really goes there.
+- When the player walks in from free roam instead, returning takes them back to free roam.
+- Conditions in the visited scene can make it different each time, such as a line for the first
+  visit only.
+- The checks follow each visit separately. A fault can be there when coming from one scene and not
+  from another, and the steps of the alert show which.
+
+On the map, a visit is a link like any other.
 
 ### Values and styles in text
 

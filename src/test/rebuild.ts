@@ -213,6 +213,7 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     unset: "Not decided yet",
     continue: "Next block",
     leave: "Free roam",
+    return: "Return from the visit",
     ending: "The story ends",
   };
   const link = (within: Part, label: string, to: Destination | Next = "unset") =>
@@ -279,6 +280,13 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
         }
         if (block.when) {
           await press(at, "Add a condition for this chance");
+          await condition(underLegend(at, "Only if"), block.when);
+        }
+        break;
+      case "visit":
+        await pick(at, "Scene to visit", nameOf(block.scene!));
+        if (block.when) {
+          await press(at, "Add a condition for this visit");
           await condition(underLegend(at, "Only if"), block.when);
         }
     }

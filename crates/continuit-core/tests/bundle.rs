@@ -82,11 +82,22 @@ fn a_bundle_has_the_translations_without_what_they_were_made_from() {
 
 /// Players from before there was chance can go on with the stories they know.
 #[test]
-fn only_a_story_with_chance_needs_a_newer_player() {
+fn only_a_story_with_chance_or_visits_needs_a_newer_player() {
     for (name, project) in projects() {
         let bundle: Value = serde_json::from_str(&bundle::render(&project)).unwrap();
         let version = if name == "every-feature" { 3 } else { 2 };
         assert_eq!(bundle["continuit"], version, "{name}");
+    }
+    for scene in [
+        json!({"name": "", "next": "return"}),
+        json!({"name": "", "blocks": [{"type": "visit", "id": "blk_v", "scene": "scn_a"}]}),
+        json!({"name": "", "blocks": [{"type": "check", "id": "blk_c", "branches": [],
+            "otherwise": "return"}]}),
+    ] {
+        let mut project = Project::new("x");
+        project.scenes.insert("scn_a".parse().unwrap(), from(scene));
+        let bundle: Value = serde_json::from_str(&bundle::render(&project)).unwrap();
+        assert_eq!(bundle["continuit"], 3);
     }
 }
 
@@ -379,6 +390,12 @@ fn stretched(seed: u64) -> Project {
                         .push(from(effects[rng.usize(..effects.len())].clone()));
                     if rng.u8(..12) == 0 {
                         outcomes.clear();
+                    }
+                }
+                Block::Visit { when, scene, .. } => {
+                    *when = Some(from(conditions[rng.usize(..conditions.len())].clone()));
+                    if rng.u8(..12) == 0 {
+                        *scene = Some("scn_gone".parse().unwrap());
                     }
                 }
                 Block::Check { branches, .. } => {

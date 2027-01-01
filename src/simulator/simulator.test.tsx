@@ -114,6 +114,14 @@ describe("The simulator", () => {
     await waitFor(() => expect(asked.at(-1)!.moves[1]).toEqual({ type: "chance", outcome: "out_lit" }));
   });
 
+  it("says when play is back from a visit", async () => {
+    stayAt({ events: [{ type: "scene", scene: "scn_guard" }, { type: "back", scene: "scn_carriage" }], now: choice });
+    show(linear);
+    await click(screen.getByRole("button", { name: "Play" }));
+    const name = linear.scenes["scn_carriage"]!.name;
+    expect(await pane().findByText(`Back in ${name}`)).toBeTruthy();
+  });
+
   it("changes the state before the scene begins, and later as a move", async () => {
     const asked = stayAt({ now: choice });
     show(linear);

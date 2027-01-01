@@ -56,6 +56,11 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Whether an alert is about one of the ways out of its scene. */
+export function isAbout({ place }: Alert, exit: string): boolean {
+  return (place.part ?? place.block) === exit;
+}
+
 /** Reads the alerts. The selector must return part of the state, not a copy. */
 export function useAlerts<T>(selector: (state: AlertState) => T): T {
   return useSyncExternalStore(subscribe, () => selector(state));

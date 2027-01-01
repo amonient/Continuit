@@ -71,7 +71,7 @@ enum _Of {
 	## Set once the "until" of a quest or scene has held.
 	EXPIRED,
 }
-enum _Does { LINE, CHOICE, TRIGGER, CHECK, CHANCE }
+enum _Does { LINE, CHOICE, TRIGGER, CHECK, CHANCE, VISIT }
 
 # Where a link leads, when that is not the position of a scene.
 const _UNDECIDED := -1
@@ -79,12 +79,13 @@ const _NOWHERE := -2
 const _CONTINUE := -3
 const _LEAVE := -4
 const _ENDING := -5
+const _RETURN := -6
 
 const _MOST := 2147483647
 const _NPC_STATUS := { "alive": 0, "dead": 1, "missing": 2 }
 const _QUEST_STATUS := { "notStarted": 0, "active": 1, "completed": 2, "failed": 3 }
 const _PRESENCE := { "here": 0, "remote": 1, "flashback": 2 }
-const _LINKS := { "unset": _UNDECIDED, "continue": _CONTINUE, "leave": _LEAVE, "ending": _ENDING }
+const _LINKS := { "unset": _UNDECIDED, "continue": _CONTINUE, "leave": _LEAVE, "return": _RETURN, "ending": _ENDING }
 const _COMPARE := ["==", "!=", "<", "<=", ">", ">="]
 
 
@@ -200,6 +201,8 @@ class _Step:
 	var branches: Array[_Branch] = []
 	var otherwise: int
 	var outcomes: Array[_Outcome] = []
+	## The scene that a visit plays.
+	var to: int
 
 
 ## When a quest can be begun. Variables are -1 when there is none.
@@ -220,6 +223,22 @@ class _Scene:
 	var is_repeatable: bool
 	var steps: Array[_Step] = []
 	var next: int
+	## Whether links lead from here to one that returns from a visit.
+	var can_return := false
+
+	## Where the scene can lead, apart from what it visits.
+	func exits() -> Array[int]:
+		var found: Array[int] = [next]
+		for step in steps:
+			for option in step.options:
+				found.append(option.to)
+			for outcome in step.outcomes:
+				found.append(outcome.to)
+			for branch in step.branches:
+				found.append(branch.to)
+			if step.does == _Does.CHECK:
+				found.append(step.otherwise)
+		return found
 
 
 class _Expiry:
@@ -313,6 +332,7 @@ func _read_all(bundle: Dictionary, in_language: String) -> void:
 	for json in _objects(bundle, "scenes"):
 		_scenes.append(_read_scene(json, scenes[index], windows))
 		index += 1
+	_find_returning()
 
 
 # Fields that are left out read as empty.
@@ -569,6 +589,10 @@ func _read_block(json: Dictionary, presence: int) -> _Step:
 				outcome.changes = _read_effects(each)
 				outcome.to = _read_link(each, "to")
 				step.outcomes.append(outcome)
+		"visit":
+			step.does = _Does.VISIT
+			step.when = _optional_condition(json, "when")
+			step.to = _scene_or_nowhere(json) if _has(json, "scene") else _UNDECIDED
 		_:
 			_unknown("block", type)
 	return step
@@ -586,11 +610,31 @@ func _read_until(availability: Dictionary, id: String, quest_status: int) -> int
 	return expiry.expired
 
 
+func _find_returning() -> void:
+	var led_from := {}
+	var found: Array[int] = []
+	for from in _scenes.size():
+		for to in _scenes[from].exits():
+			if to == _RETURN:
+				found.append(from)
+			elif to >= 0:
+				led_from.get_or_add(to, []).append(from)
+	while found:
+		var scene: int = found.pop_back()
+		if not _scenes[scene].can_return:
+			_scenes[scene].can_return = true
+			found.append_array(led_from.get(scene, []))
+
+
+func _scene_or_nowhere(json: Dictionary) -> int:
+	var scene := _index_of_scene(_text(json, "scene"))
+	return _NOWHERE if scene < 0 else scene
+
+
 func _read_link(json: Dictionary, field: String) -> int:
 	var to: Variant = json.get(field)
 	if to is Dictionary:
-		var scene := _index_of_scene(_text(to, "scene"))
-		return _NOWHERE if scene < 0 else scene
+		return _scene_or_nowhere(to)
 	if to == null:
 		return _UNDECIDED
 	if not _LINKS.has(to):

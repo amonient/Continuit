@@ -1,10 +1,14 @@
 //! Working out which parts of a story can affect each other.
 //!
 //! Scenes joined by links form a group. A player only gets from one group to
-//! another through free roam, so a group matters to another only if it changes
-//! something the other reads. Searching one group together with everything that
-//! can affect it, and nothing else, gives exactly the answers a search of the
-//! whole story would.
+//! another by visiting a scene in it, or through free roam. Everything a group
+//! visits is searched as a part of it. Any other group matters only if it
+//! changes something that is read. Searching one group together with everything
+//! that can affect it, and nothing else, gives exactly the answers a search of
+//! the whole story would.
+//!
+//! Visits do not join groups, because many scenes can visit the same one
+//! without having anything else to do with each other.
 
 use crate::checks::visit_tests;
 use crate::story::*;
@@ -51,14 +55,21 @@ pub(super) struct SceneFacts {
     pub gate: Vec<Var>,
     pub writes: Vec<Var>,
     links: Vec<usize>,
+    /// Scenes that are played on the way.
+    visits: Vec<usize>,
     leaves: bool,
     ends: bool,
 }
 
 pub(super) struct Group {
     pub scenes: Vec<usize>,
-    /// Whether play can get here other than by a link from inside.
+    /// Whether play can get here from free roam or a new game.
     pub enterable: bool,
+    /// This group and all that it visits, or that those visit.
+    pub with_visits: Vec<usize>,
+    /// The enterable groups that have this one among their visits, or are it.
+    pub entrances: Vec<usize>,
+    /// Whether the story can end in it, or on a visit.
     pub ends: bool,
 }
 
@@ -68,7 +79,7 @@ pub(super) struct Structure {
     pub scenes: Vec<SceneFacts>,
     /// Variables that decide another through expiry.
     pub depends_on: Vec<Vec<Var>>,
-    /// Groups that change each variable.
+    /// Enterable groups that change each variable, themselves or on a visit.
     pub changed_by: Vec<Vec<usize>>,
     pub start: usize,
 }
@@ -133,9 +144,33 @@ impl Structure {
                 enterable: members
                     .iter()
                     .any(|&s| s == start || story.scenes[s].open.is_some()),
-                ends: members.iter().any(|&s| scenes[s].ends),
+                with_visits: Vec::new(),
+                entrances: Vec::new(),
+                ends: false,
                 scenes: members,
             });
+        }
+        for index in 0..groups.len() {
+            let mut all = vec![index];
+            let mut seen = BitSet::new(groups.len());
+            seen.insert(index);
+            let mut next = 0;
+            while let Some(&group) = all.get(next) {
+                next += 1;
+                for &scene in &groups[group].scenes {
+                    let visited = scenes[scene].visits.iter().map(|&s| group_of[s]);
+                    all.extend(visited.filter(|&group| seen.insert(group)));
+                }
+            }
+            let mut within = all.iter().flat_map(|&group| &groups[group].scenes);
+            let ends = within.any(|&s| scenes[s].ends);
+            if groups[index].enterable {
+                for &group in &all {
+                    groups[group].entrances.push(index);
+                }
+            }
+            groups[index].ends = ends;
+            groups[index].with_visits = all;
         }
 
         let mut depends_on = vec![Vec::new(); story.variables.len()];
@@ -149,7 +184,8 @@ impl Structure {
         }
         let mut changed_by = vec![Vec::new(); story.variables.len()];
         for (index, group) in groups.iter().enumerate().filter(|(_, g)| g.enterable) {
-            for &var in group.scenes.iter().flat_map(|&s| &scenes[s].writes) {
+            let within = group.with_visits.iter().flat_map(|&g| &groups[g].scenes);
+            for &var in within.flat_map(|&s| &scenes[s].writes) {
                 if changed_by[var].last() != Some(&index) {
                     changed_by[var].push(index);
                 }
@@ -165,15 +201,21 @@ impl Structure {
         }
     }
 
-    /// The given groups, the opening, and everything that can affect them.
+    /// The given groups, the opening, what they visit, and everything that can
+    /// affect them. The groups must be enterable.
     pub fn slice(&self, story: &Story, groups: impl IntoIterator<Item = usize>) -> Slice {
         let mut included = BitSet::new(self.groups.len());
         let mut read = BitSet::new(story.variables.len());
         let mut waiting = Vec::new();
-        for group in groups.into_iter().chain([self.group_of[self.start]]) {
-            if included.insert(group) {
-                waiting.push(group);
+        let mut include = |group: usize, waiting: &mut Vec<usize>| {
+            for &group in &self.groups[group].with_visits {
+                if included.insert(group) {
+                    waiting.push(group);
+                }
             }
+        };
+        for group in groups.into_iter().chain([self.group_of[self.start]]) {
+            include(group, &mut waiting);
         }
         while let Some(group) = waiting.pop() {
             let scenes = self.groups[group].scenes.iter().map(|&s| &self.scenes[s]);
@@ -184,9 +226,7 @@ impl Structure {
                 if read.insert(var) {
                     vars.extend(&self.depends_on[var]);
                     for &group in &self.changed_by[var] {
-                        if included.insert(group) {
-                            waiting.push(group);
-                        }
+                        include(group, &mut waiting);
                     }
                 }
             }
@@ -231,7 +271,8 @@ impl Structure {
         }
     }
 
-    /// Which fields can still make a difference, scene by scene.
+    /// Which fields can still make a difference, scene by scene. What is read
+    /// after a visit is not in there for the scene that is visited.
     fn live(
         &self,
         story: &Story,
@@ -262,7 +303,7 @@ impl Structure {
         for &scene in scenes {
             let facts = &self.scenes[scene];
             live[scene] = with_dependencies(&facts.reads);
-            for &to in &facts.links {
+            for &to in facts.links.iter().chain(&facts.visits) {
                 led_from[to].push(scene);
             }
             if facts.leaves {
@@ -301,6 +342,7 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
         gate: Vec::new(),
         writes: vec![scene.played],
         links: Vec::new(),
+        visits: Vec::new(),
         leaves: false,
         ends: false,
     };
@@ -325,7 +367,6 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
         }
     }
 
-    let mut destinations = vec![scene.next];
     let mut write = |changes: &[Change]| {
         for Change::Set(var, _) | Change::Add(var, _) in changes {
             facts.writes.push(*var);
@@ -350,29 +391,29 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
                 for choice in choices {
                     read(&mut facts.steers, &choice.when);
                     write(&choice.changes);
-                    destinations.push(choice.to);
                 }
             }
             Step::Trigger { when, changes } => {
                 read(&mut facts.steers, when);
                 write(changes);
             }
-            Step::Check {
-                branches,
-                otherwise,
-            } => {
-                for (when, to) in branches {
+            Step::Check { branches, .. } => {
+                for (when, _) in branches {
                     visit_tests(when, &mut |var, _, _| facts.steers.push(var));
-                    destinations.push(*to);
                 }
-                destinations.push(*otherwise);
+            }
+            Step::Visit { when, to } => {
+                read(&mut facts.steers, when);
+                if let Go::Scene(scene) = to {
+                    facts.visits.push(*scene);
+                }
             }
         }
     }
-    for to in destinations {
+    for to in scene.exits() {
         match to {
             Go::Scene(scene) => facts.links.push(scene),
-            Go::Leave => facts.leaves = true,
+            Go::Leave | Go::Return => facts.leaves = true,
             Go::Ending => facts.ends = true,
             Go::Continue | Go::Undecided | Go::Nowhere => {}
         }

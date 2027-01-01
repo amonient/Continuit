@@ -197,7 +197,11 @@ fn links(json: &serde_json::Value) -> Vec<String> {
         Value::Array(list) => list.iter().flat_map(links).collect(),
         // A condition or effect also names scenes, but never as an only field.
         Value::Object(map) => match map.get("scene") {
-            Some(Value::String(id)) if map.len() == 1 => vec![id.clone()],
+            Some(Value::String(id))
+                if map.len() == 1 || map.get("type") == Some(&"visit".into()) =>
+            {
+                vec![id.clone()]
+            }
             _ => map.values().flat_map(links).collect(),
         },
         _ => vec![],

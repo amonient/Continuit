@@ -140,6 +140,34 @@ describe("Editing", () => {
     expect(editor.state.project!.world.flags).toEqual([]);
   });
 
+  it("makes a scene to visit that comes back, as one step", async () => {
+    show(blank);
+    await userEvent.click(inspector().getByRole("button", { name: "Add visit" }));
+    await userEvent.click(inspector().getByRole("combobox", { name: "Scene to visit" }));
+    await userEvent.keyboard("The shop{Enter}");
+    const scenes = () => Object.values(editor.state.project!.scenes);
+    expect(scenes().find((s) => s.name === "The shop")).toMatchObject({ next: "return" });
+    expect(inspector().queryByText(/never returns/)).toBeNull();
+    act(() => editor.undo());
+    expect(scenes()).toHaveLength(1);
+  });
+
+  it("says when a visited scene does not come back, and puts it right", async () => {
+    show(blank);
+    act(() =>
+      editor.edit((p) => {
+        p.scenes["scn_shop"] = { name: "The shop", blocks: [], next: "leave" };
+        p.layout.scenes["scn_shop"] = { x: 0, y: 0 };
+        p.scenes["scn_first"]!.blocks = [{ type: "visit", id: "blk_v", scene: "scn_shop" }];
+      }),
+    );
+    expect(inspector().getByText(/“The shop” never returns from a visit/)).toBeTruthy();
+    expect(inspector().getByText(/Play never gets here/)).toBeTruthy();
+    await userEvent.click(inspector().getByRole("button", { name: "Make it return" }));
+    expect(editor.state.project!.scenes["scn_shop"]!.next).toBe("return");
+    expect(inspector().queryByText(/never returns/)).toBeNull();
+  });
+
   it("shows the names of values where the story has IDs", async () => {
     const project = readProject(samples.linear);
     show(project);

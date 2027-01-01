@@ -151,7 +151,8 @@ fn block_id(block: &Block) -> &str {
     | Block::Choice { id, .. }
     | Block::Trigger { id, .. }
     | Block::Check { id, .. }
-    | Block::Chance { id, .. }) = block;
+    | Block::Chance { id, .. }
+    | Block::Visit { id, .. }) = block;
     id.as_str()
 }
 
@@ -260,6 +261,17 @@ fn ever_true(project: &Project, id: &SceneBlock, before: &[Branch], when: &Condi
         Block::Check { .. } => Destination::Unset,
         _ => Destination::Continue,
     };
+    // Whether links can lead back from here makes a difference even before play
+    // gets to them, so the one that is swapped has to stay.
+    if let Block::Check { branches: old, .. } = &*block
+        && let Some(swapped) = old.get(before.len())
+    {
+        branches.push(Branch {
+            id: "brn_never".parse().unwrap(),
+            when: Condition::Any { of: vec![] },
+            to: swapped.to.clone(),
+        });
+    }
     // Only the first arrival matters, so it is safe that what comes after
     // this block has changed.
     let original = block.clone();
@@ -404,7 +416,15 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
     lines_and_options.extend(all.steps.iter().map(|(_, _, id)| id.as_str()));
 
     for (index, (id, scene)) in project.scenes.iter().enumerate() {
-        if !stopped_in.contains(&index) && !ever(Subject::ScenePlayed(id.clone()), 1) {
+        // Play can go on from a visit without stopping in the scene, and then
+        // never leave it.
+        let visits = || {
+            scene.blocks.iter().enumerate().any(|(position, block)| {
+                matches!(block, Block::Visit { when, .. }
+                    if ever_true(project, &(id.clone(), position), &[], &or_always(when)))
+            })
+        };
+        if !stopped_in.contains(&index) && !ever(Subject::ScenePlayed(id.clone()), 1) && !visits() {
             found.insert(format!("unreachable {id}{mark}"), None);
             continue;
         }
@@ -423,13 +443,8 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
                         }
                     }
                 }
-                Block::Trigger { id, when, .. }
-                    if !ever_true(
-                        project,
-                        &here,
-                        &[],
-                        when.as_ref().unwrap_or(&Condition::All { of: vec![] }),
-                    ) =>
+                Block::Trigger { id, when, .. } | Block::Visit { id, when, .. }
+                    if !ever_true(project, &here, &[], &or_always(when)) =>
                 {
                     found.insert(format!("unreachable {id}{mark}"), None);
                 }
@@ -450,6 +465,10 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
             found.insert(format!("unreachable {}{mark}", quest.id), None);
         }
     }
+}
+
+fn or_always(when: &Option<Condition>) -> Condition {
+    when.clone().unwrap_or(Condition::All { of: vec![] })
 }
 
 fn fewest(found: &mut Results, result: String, decisions: usize) {

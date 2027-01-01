@@ -55,7 +55,8 @@ How all of this plays out is described in [story rules](story-rules.md).
 - Without `open`, a scene can only be reached by a link. With it, the player can
   walk in while `when` holds, until `until` holds. `{}` means always.
 - `next` is what follows the last block: `{ "scene": "scn_x" }`, `"leave"` (back
-  to free roam) or `"ending"`. Leaving it out means not decided yet.
+  to free roam), `"return"` (back to the scene that [visits](story-rules.md#visits) this one) or
+  `"ending"`. Leaving it out means not decided yet.
 - `presence` says how speakers take part: `here` (alive and in the area),
   `remote` (alive, anywhere) or `flashback` (no expectations). A line of
   dialogue can override it.
@@ -72,9 +73,10 @@ expires if unfinished.
 | `trigger` | `effects`, and an optional `when` |
 | `check` | `branches`, tried in order, each with `when` and `to`; then `otherwise` |
 | `chance` | `outcomes`, each with `weight`, `effects` and `to`; and an optional `when` |
+| `visit` | `scene`, the ID of another scene to play before this one goes on; and an optional `when`. Leaving out `scene` means not decided yet |
 
-`to` and `otherwise` are `{ "scene": "scn_x" }`, `"continue"` (the next block) or
-`"leave"`. Leaving them out means not decided yet.
+`to` and `otherwise` are `{ "scene": "scn_x" }`, `"continue"` (the next block),
+`"leave"` or `"return"`. Leaving them out means not decided yet.
 
 `weight` is a whole number from 1. An outcome comes up as often as its `weight` is a part of all of
 them together, so 30 and 70 mean the same as 3 and 7.
@@ -175,7 +177,7 @@ job.
 
 ## Versions
 
-Version 4 added [`chance`](#blocks). Version 3 added [translations](#translations) and `language`. Version 2 added everything under
+Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
 older versions, and saves them as version 4 at the first change. A star or brace in a story of
 version 1 now means what it does here.

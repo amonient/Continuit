@@ -1,6 +1,6 @@
 # What changed
 
-## Not released yet
+## 1.2.0
 
 - Import a story from Twine, with a list of what did not carry over
 - Translate a story: send a spreadsheet to a translator and load it when it comes back. Lines

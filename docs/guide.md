@@ -483,6 +483,9 @@ the internet, and nothing they do is sent anywhere.
 cover. In a scene, **Picture** under **Details** is shown when that scene begins. Describe
 each picture, so that players who cannot see it know what it shows.
 
+An NPC can have a **Portrait**, which is shown beside everything they say. It is cut to a square, so a
+picture of their face works best.
+
 Switch on **Show readers what they have** to give the page a button that lists the reader's items,
 stats and factions. Items show up once the reader has them. If something should stay a secret, such as
 how much Mara trusts them, open it and switch off **Readers of the web page can see this**.

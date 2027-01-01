@@ -299,6 +299,9 @@ pub struct Npc {
     pub area: Option<AreaId>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub status: NpcStatus,
+    /// Shown on the web page beside what they say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub portrait: Option<Picture>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

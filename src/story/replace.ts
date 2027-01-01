@@ -81,6 +81,7 @@ export function places(project: Project): Place[] {
       if (kind === "quests") {
         world.quests[i]!.stages?.forEach((stage, s) => add(["stages", s, "name"], stage.name, "Stage", "names"));
       }
+      if (kind === "npcs") add(["portrait", "description"], world.npcs[i]!.portrait?.description, "Portrait", "script");
       if (kind === "answers") add(["start"], world.answers[i]!.start, "Until it is answered", "script");
       if (kind === "wordings") {
         const { cases = [], text } = world.wordings[i]!;

@@ -12,7 +12,11 @@
         "text": "mara.png"
       }
     ],
-    "area": "are_harbour"
+    "area": "are_harbour",
+    "portrait": {
+      "file": "mara.png",
+      "description": "Mara in an oilskin coat"
+    }
   },
   {
     "id": "npc_tomas",

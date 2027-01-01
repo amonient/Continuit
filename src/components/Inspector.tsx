@@ -434,6 +434,21 @@ function Specifics({ kind, entity, onChange }: SpecificsProps): ReactNode {
               onChange={(status) => onChange({ ...npc, status } as Npc)}
             />
           </Field>
+          <PictureField
+            title="Portrait"
+            hint="Shown on the web page beside what they say."
+            value={npc.portrait}
+            onChange={(portrait, merge) =>
+              // Copying a file takes a moment, in which the NPC can change.
+              editor.edit(
+                (p) => {
+                  const found = p.world.npcs.find((each) => each.id === npc.id);
+                  if (found) found.portrait = portrait;
+                },
+                { merge },
+              )
+            }
+          />
         </>
       );
     }

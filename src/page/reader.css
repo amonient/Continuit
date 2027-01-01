@@ -247,6 +247,27 @@ img {
   border-radius: 4px;
 }
 
+/* Someone with a portrait, beside what they say. */
+.talk {
+  display: flex;
+  gap: 0.875rem;
+}
+
+.talk > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.portrait {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0.25rem 0 1rem;
+  object-fit: cover;
+  /* Faces are mostly near the top. */
+  object-position: 50% 20%;
+}
+
 /* Notes for the author. Until there is one, they take no room. */
 .noting {
   position: relative;

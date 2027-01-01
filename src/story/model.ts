@@ -133,6 +133,8 @@ export interface Stage {
 export interface Npc extends Kept {
   area?: string;
   status?: NpcStatus;
+  /** Shown on the web page beside what they say. */
+  portrait?: Picture;
 }
 
 export interface Item extends Kept {

@@ -302,6 +302,17 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     return [image];
   }
 
+  function faceOf(npc: string): HTMLImageElement | undefined {
+    const picture = look.portraits?.[npc];
+    const source = picture && look.pictures?.[picture.file];
+    if (!source) return undefined;
+    const image = make("img", "portrait");
+    // Their name is right beside it, so it can do without words.
+    image.alt = translated(`picture:${npc}`) || (picture.description ?? "");
+    image.src = source;
+    return image;
+  }
+
   const fillFor = (values?: Values) => filling(values, name || usualName(), answers, translated);
 
   /** What a story says, with its values and styles. */
@@ -351,7 +362,8 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
             : own("span", "name", speaker === "player" ? "you" : "someone");
         const who = make("p", "who", name);
         if (emotion) who.append(" ", written("span", "emotion", `emotion:${emotion}`, emotion));
-        return [who, text, ...room];
+        const portrait = npc && faceOf(npc.id);
+        return portrait ? [make("div", "talk", portrait, make("div", "", who, text, ...room))] : [who, text, ...room];
       }
       case "picked": {
         const choice = block(event.scene, event.block);

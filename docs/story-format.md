@@ -143,7 +143,7 @@ What players read, which is `text` and `prompt`, can have these in it:
 
 A scene can have a `picture`: `{ "file": "harbour.webp", "description": "Boats at dawn" }`.
 The file is in the `pictures` folder, and is a PNG, JPEG, WebP or GIF. Only the web page
-shows pictures.
+shows pictures. An NPC can have a `portrait` of the same kind, which is beside what they say.
 
 A scene can also have `music`: `{ "file": "rain.mp3" }`, or `"silence"`. Without it, what was
 playing goes on. A line can have a `sound`: `"bell.ogg"`. Those files are in the `sounds`
@@ -209,7 +209,7 @@ translation out. Texts without a translation show as they are. A language is wri
 | The ID of an NPC, area, item, stat, faction, quest, quest stage or open scene | Its `name` |
 | `name`, `playerName` | The same in `continuit.json` |
 | `emotion:` and an emotion | That emotion, wherever it is used |
-| `picture:` and a scene's ID, or `picture:cover` | The `description` of the picture |
+| `picture:` and the ID of a scene or NPC, or `picture:cover` | The `description` of the picture |
 | `page:` and a word | What the web page says itself. [`words.ts`](../src/page/words.ts) lists them |
 
 Lines, questions, options and wordings can have [values and styles](#text) in them, and the rest cannot.

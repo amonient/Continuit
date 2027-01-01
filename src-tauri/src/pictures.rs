@@ -239,7 +239,9 @@ pub fn all(project: &Path, story: &Project) -> Result<Files, Failure> {
     let mut files = Files::default();
     let cover = story.settings.page.cover.iter();
     let scenes = story.scenes.values();
-    for picture in cover.chain(scenes.clone().filter_map(|s| s.picture.as_ref())) {
+    let shown = scenes.clone().filter_map(|s| s.picture.as_ref());
+    let portraits = story.world.npcs.iter().filter_map(|n| n.portrait.as_ref());
+    for picture in cover.chain(shown).chain(portraits) {
         let file = &picture.file;
         if !files.pictures.contains_key(file) {
             let data = needed(PICTURES, file.as_str(), file.mime())?;

@@ -5,6 +5,8 @@ import type { Lettering, Music, PageLook, Picture, Theme } from "../story/model"
 /** What the page gets to know about its look. */
 export interface Look extends PageLook {
   scenes?: Record<string, Picture>;
+  /** Who says something, by the NPC's ID. */
+  portraits?: Record<string, Picture>;
   /** Data URLs, by file. */
   pictures?: Record<string, string>;
   /** What each scene sounds like from its beginning. */

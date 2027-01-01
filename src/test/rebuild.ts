@@ -422,6 +422,11 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     if (npc.area) await pick(inspector(), "Starts in", nameOf(npc.area));
     if (npc.status) await type(inspector().getByLabelText("Starts out"), npc.status);
   }
+  for (const { name, portrait } of world.npcs) {
+    if (!portrait) continue;
+    await go("npcs", name);
+    await picture("Portrait", portrait);
+  }
   for (const kind of ["items", "stats", "factions"] as const) {
     for (const { name, hidden } of world[kind]) {
       if (!hidden) continue;

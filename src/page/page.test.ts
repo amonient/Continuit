@@ -224,6 +224,29 @@ describe("A choice with a time limit", () => {
   });
 });
 
+describe("A portrait", () => {
+  test("is beside what someone says, and only where there is one", async () => {
+    const story = lamp();
+    story.translations = { fr: { "picture:npc_m": "Mara, trempée" } };
+    await open(story, {
+      portraits: { npc_m: { file: "mara.png", description: "Mara, soaked" } },
+      pictures: { "mara.png": "data:image/png;base64,AAAA" },
+    });
+    expect(document.querySelector("img")).toBeNull();
+    press("Continue");
+    press("Swim");
+    const portrait = document.querySelector<HTMLImageElement>("#told img")!;
+    expect([portrait.alt, portrait.src]).toEqual(["Mara, soaked", "data:image/png;base64,AAAA"]);
+    expect(portrait.nextElementSibling!.textContent).toBe("Mara tiredYou made it.");
+    press("Continue");
+    expect(document.querySelectorAll("#told img")).toHaveLength(1);
+    const languages = id("language") as HTMLSelectElement;
+    languages.value = "fr";
+    languages.dispatchEvent(new Event("change"));
+    expect(document.querySelector<HTMLImageElement>("#told img")!.alt).toBe("Mara, trempée");
+  });
+});
+
 describe("What the reader has", () => {
   const status = { status: true, hidden: ["stt_trust"] };
   const packed = () => {

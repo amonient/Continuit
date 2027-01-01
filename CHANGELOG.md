@@ -10,6 +10,7 @@
   stories become such questions when the story compares them with a few words
 - Remember what the player types, such as the name of their ship, and show it in any line. Text boxes in
   Twine stories that are only shown come along as well
+- Portraits: give an NPC a picture, and web pages show it beside what they say
 - On web pages, readers can look up their items, stats and factions. Switch it on in the project settings,
   and keep what should stay a secret hidden
 

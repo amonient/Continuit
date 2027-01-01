@@ -101,6 +101,7 @@ function otherTexts({ settings, world, scenes }: Project): Original[] {
   for (const emotion of emotions) add(`emotion:${emotion}`, emotion, "Emotion", page);
   const pictures = new Map<string, Picture | undefined>([["cover", settings.page?.cover]]);
   for (const [id, { picture }] of Object.entries(scenes)) pictures.set(id, picture);
+  for (const { id, portrait } of world.npcs) pictures.set(id, portrait);
   for (const [of, picture] of pictures) add(`picture:${of}`, picture?.description, "Picture", page);
   const hasSound = Object.values(scenes).some(
     ({ music, blocks }) => typeof music === "object" || blocks.some((b) => b.type === "dialogue" && b.sound),

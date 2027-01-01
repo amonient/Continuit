@@ -34,7 +34,7 @@ const meanings: Record<string, Role> = {
 };
 
 /** Fields that hold the author's words, which could happen to look like an ID. */
-const prose = new Set(["name", "notes", "text", "prompt", "emotion", "description"]);
+const prose = new Set(["name", "notes", "details", "text", "prompt", "emotion", "description"]);
 
 function collect(value: unknown, role: Role, add: (id: string, role: Role) => void) {
   if (typeof value === "string") add(value, role);
@@ -70,7 +70,7 @@ function sentence(roles: Role[]): string {
 /** Everything written in a scene, for searching. */
 const words = new WeakMap<Scene, string>();
 
-/** Finds the scenes whose name, script or notes contain some words. */
+/** Finds the scenes whose name, script, notes or details contain some words. */
 export function searchScenes(project: Project, wanted: string): Map<string, string> {
   const lower = wanted.trim().toLowerCase();
   const found = new Map<string, string>();
@@ -84,7 +84,7 @@ export function searchScenes(project: Project, wanted: string): Map<string, stri
 }
 
 function written(scene: Scene): string {
-  const parts = [scene.name, scene.notes];
+  const parts = [scene.name, scene.notes, ...(scene.details ?? []).map((detail) => detail.text)];
   for (const block of scene.blocks) {
     if (block.type === "dialogue") parts.push(block.text);
     if (block.type === "choice") parts.push(block.prompt, ...block.options.map((o) => o.text));

@@ -41,7 +41,7 @@ UTF-8, with or without a byte-order mark.
 
 What is inside `world` and `scenes` is written as in
 [the story format](story-format.md), with two differences: a scene has its `id`
-in it, and there are no `notes`. The map, the pictures and the look of the web page are left
+in it, and there are no `notes`. There are [`details`](story-format.md#details), except in a web page. The map, the pictures and the look of the web page are left
 out too.
 
 ## Fields that are left out

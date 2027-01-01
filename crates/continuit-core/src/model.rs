@@ -237,6 +237,15 @@ pub struct World {
     pub tags: Vec<Tag>,
 }
 
+/// Something the author keeps track of, such as an age or the file of a portrait.
+/// The story does not depend on it, but a game can read it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Detail {
+    pub name: String,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Chapter {
@@ -244,6 +253,8 @@ pub struct Chapter {
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub details: Vec<Detail>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -253,6 +264,8 @@ pub struct Quest {
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub details: Vec<Detail>,
     /// When the quest can be begun, and when it expires if unfinished.
     #[serde(default, skip_serializing_if = "is_default")]
     pub availability: Availability,
@@ -275,6 +288,8 @@ pub struct Npc {
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub details: Vec<Detail>,
     /// Where they are at the start. `None` means nowhere the player can go.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub area: Option<AreaId>,
@@ -298,6 +313,8 @@ pub struct Item {
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub details: Vec<Detail>,
     /// How many the player starts with.
     #[serde(default, skip_serializing_if = "is_default")]
     pub start: u32,
@@ -312,6 +329,8 @@ pub struct Faction {
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub details: Vec<Detail>,
     pub min: i32,
     pub start: i32,
     pub max: i32,
@@ -324,6 +343,8 @@ pub struct Stat {
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub details: Vec<Detail>,
     pub min: i32,
     pub start: i32,
     pub max: i32,
@@ -336,6 +357,8 @@ pub struct Area {
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub details: Vec<Detail>,
     /// Whether the player can go there from the start.
     pub unlocked: bool,
 }
@@ -347,6 +370,8 @@ pub struct Flag {
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub details: Vec<Detail>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub start: bool,
 }
@@ -472,6 +497,8 @@ pub struct Scene {
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub notes: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub details: Vec<Detail>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chapter: Option<ChapterId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -518,6 +545,7 @@ impl Scene {
         Self {
             name: name.into(),
             notes: String::new(),
+            details: Vec::new(),
             chapter: None,
             quest: None,
             tags: Vec::new(),

@@ -8,6 +8,7 @@ import type {
   Block,
   Condition,
   Destination,
+  Detail,
   Effect,
   Next,
   Picture,
@@ -323,12 +324,25 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
     const heading = drawer.getByText(section).closest("button")!;
     if (heading.getAttribute("aria-expanded") === "false") await click(heading);
   };
-  const make = async (section: string, noun: string, list: { name: string; notes?: string }[]) => {
+  const details = async (list: Detail[] = []) => {
+    for (const [index, { name, text }] of list.entries()) {
+      // What others have too is offered by name.
+      const offered = inspector().queryByRole("button", { name });
+      if (offered) await click(offered);
+      else {
+        await press(inspector(), "Add a detail");
+        await type(inspector().getByLabelText(`Name of detail ${index + 1}`), name);
+      }
+      await type(inspector().getByLabelText(name), text);
+    }
+  };
+  const make = async (section: string, noun: string, list: { name: string; notes?: string; details?: Detail[] }[]) => {
     if (list.length > 0) await reveal(section);
-    for (const { name, notes } of list) {
+    for (const { name, notes, details: own } of list) {
       await press(drawer, `New ${noun}`);
       await type(inspector().getByLabelText("Name"), name);
       if (notes) await type(inspector().getByLabelText("Notes"), notes);
+      await details(own);
     }
   };
   // Things of different kinds may share a name.
@@ -424,6 +438,7 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
   for (const scene of Object.values(scenes)) {
     await go("scenes", scene.name);
     if (scene.notes) await type(inspector().getByLabelText("Notes"), scene.notes);
+    await details(scene.details);
     // New scenes join the chapter of the one before.
     await pick(inspector(), "chapter", scene.chapter ? nameOf(scene.chapter) : "None");
     await pick(inspector(), "quest", scene.quest ? nameOf(scene.quest) : "None");

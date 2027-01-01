@@ -9,7 +9,7 @@ function story(...lines: string[]): Project {
   return {
     settings: { format: 6, name: "The harbour", start: "scn_a", playerName: "Harbour" },
     world: {
-      chapters: [], factions: [], stats: [], flags: [], rules: [], wordings: [], tags: [], npcs: [{ id: "npc_m", name: "Mara", notes: "Harbour master" }],
+      chapters: [], factions: [], stats: [], flags: [], rules: [], wordings: [], tags: [], npcs: [{ id: "npc_m", name: "Mara", notes: "Harbour master", details: [{ name: "Home", text: "By the harbour" }] }],
       quests: [{ id: "qst_a", name: "Q", stages: [{ id: "stg_a", name: "To the harbour" }] }],
       items: [{ id: "itm_coins", name: "Coins", max: 9 }, { id: "itm_gold", name: "Gold", max: 9 }],
       areas: [{ id: "are_a", name: "Harbour", unlocked: true }],
@@ -39,10 +39,10 @@ test("replaces everywhere, and keeps to one part when asked", () => {
   const found = search(places(project), { ...plain, find: "harbour", with: "quay" }, project.world);
   expect(found.map(({ place: { title, type } }) => `${title}: ${type}`)).toEqual([
     "Harbour: Scene", "Harbour: Narrator", "Harbour: Question", "Harbour: Option", "Harbour: Notes",
-    "Q: Stage", "Mara: Notes", "Harbour: Area", "Project settings: Name", "Project settings: Player’s name",
+    "Q: Stage", "Mara: Notes", "Mara: Home", "Harbour: Area", "Project settings: Name", "Project settings: Player’s name",
   ]);
   const count = (part: Wanted["part"]) => search(places(project), { ...plain, find: "harbour", part }, project.world).length;
-  expect([count("script"), count("names"), count("notes")]).toEqual([3, 5, 2]);
+  expect([count("script"), count("names"), count("notes")]).toEqual([3, 5, 3]);
   replace(project, found);
   expect(JSON.stringify(project)).not.toMatch(/harbour/i);
   expect([project.scenes.scn_a!.name, project.settings.name]).toEqual(["Quay", "The quay"]);

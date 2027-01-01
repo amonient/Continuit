@@ -79,8 +79,25 @@ pub fn render(page: &str, project: &Project, files: &Files) -> Option<String> {
     // In JSON, "<" is only ever inside a text. Without it, no line of dialogue
     // can end the element that the story is in.
     let safe = |json: String| json.replace('<', "\\u003c");
-    let (look, story) = (safe(look), safe(bundle::render(project)));
+    let (look, story) = (safe(look), safe(bundle::render(&without_details(project))));
     Some([head, &title, first, &look, second, &story, tail].concat())
+}
+
+/// Details are for the author and for games. On a page nobody sees them, except
+/// for whoever looks inside the file.
+fn without_details(project: &Project) -> Project {
+    let mut project = project.clone();
+    let world = &mut project.world;
+    macro_rules! clear {
+        ($($field:ident),*) => {
+            $(world.$field.iter_mut().for_each(|entry| entry.details.clear());)*
+        };
+    }
+    clear!(chapters, quests, npcs, items, factions, stats, areas, flags);
+    for scene in project.scenes.values_mut() {
+        scene.details.clear();
+    }
+    project
 }
 
 /// Whether a file is a page that was exported before, by any version.
@@ -98,7 +115,7 @@ pub fn write(path: &Path, page: &str) -> io::Result<()> {
 mod tests {
     use super::*;
     use crate::id::SceneId;
-    use crate::model::Scene;
+    use crate::model::{Detail, Scene};
 
     const EMPTY: &str = r#"<meta name="generator" content="Continuit" /><title><!-- title --></title><p><!-- look --></p><script><!-- story --></script>"#;
 
@@ -107,6 +124,10 @@ mod tests {
         let mut project = Project::new("</title> <!-- story --> & more");
         let mut scene = Scene::new("</script><script>alert(1)</script>");
         scene.notes = "secret".into();
+        scene.details.push(Detail {
+            name: "Twist".into(),
+            text: "secret".into(),
+        });
         project.scenes.insert(SceneId::random(), scene);
         let page = render(EMPTY, &project, &Files::default()).unwrap();
         assert_eq!(page.matches("</script>").count(), 1);

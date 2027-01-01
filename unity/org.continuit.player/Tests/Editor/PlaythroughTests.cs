@@ -298,6 +298,19 @@ namespace Continuit.Tests
         }
 
         [Test]
+        public void HasWhatTheAuthorAdded()
+        {
+            var text = Bundle(Scenes.Replace("\"name\": \"Mill\",", "\"name\": \"Mill\", \"details\": [{\"name\": \"Camera\", \"text\": \"Wide\"}],"))
+                .Replace("\"name\": \"Mara\",", @"""name"": ""Mara"", ""details"": [
+                    {""name"": ""Portrait"", ""text"": ""mara.png""}, {""name"": """", ""text"": ""x""}, {""name"": ""Portrait"", ""text"": ""b""}],");
+            var story = Story.Parse(text);
+            Assert.That(story.Find("npc_mara").Details["Portrait"], Is.EqualTo("mara.png"));
+            Assert.That(story.Find("npc_mara").Details, Has.Count.EqualTo(1));
+            Assert.That(story.Find("scn_b").Details["Camera"], Is.EqualTo("Wide"));
+            Assert.That(story.Find("itm_rope").Details, Is.Empty);
+        }
+
+        [Test]
         public void CanBeReadInAnotherLanguage()
         {
             var text = Bundle(extra: @"""language"": ""en-GB"", ""translations"": {""pl"": {}, ""fr"": {

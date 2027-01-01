@@ -54,6 +54,7 @@ export function tidy(value: unknown, key = ""): unknown {
     (key === "rules" && name === "at" && field === "anytime") ||
     (["wordings", "cases"].includes(key) && name === "text" && field === "") ||
     (name === "tags" && Array.isArray(field) && field.length === 0 && key === "") ||
+    (name === "details" && Array.isArray(field) && field.length === 0) ||
     (name === "cases" && Array.isArray(field) && field.length === 0) ||
     (key === "items" && name === "start" && field === 0) ||
     (key === "flags" && name === "start" && field === false) ||

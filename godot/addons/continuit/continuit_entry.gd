@@ -8,6 +8,9 @@ extends RefCounted
 var id := ""
 var name := ""
 
+## What the author added in Continuit under "Your own details": each text by its name.
+var details: Dictionary[String, String] = {}
+
 ## The limits an item, stat or faction stops at. 0 for anything else.
 var min_amount := 0
 var max_amount := 0

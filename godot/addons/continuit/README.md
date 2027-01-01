@@ -108,6 +108,17 @@ them, though. To have something checked, let the story change it.
 
 Something that is not in the story changes nothing, and is an error in the Debugger.
 
+## Your own details
+
+What you add to an NPC, item, scene or anything else under **Your own details** is there by its name:
+
+```gdscript
+if play.now.npc:
+	show_portrait(play.now.npc.details.get("Portrait", ""))
+```
+
+`story.find("itm_rope").details` has those of anything by its ID. Details are not translated.
+
 ## Save and load
 
 ```gdscript

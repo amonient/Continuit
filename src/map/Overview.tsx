@@ -13,6 +13,8 @@ interface Props {
   project: Project;
   places: Places;
   notes: readonly StickyNote[];
+  /** Those that are not faded. */
+  litNotes: readonly StickyNote[];
   lit: Lit;
   checked: Checked;
   selected: string | null;
@@ -23,7 +25,7 @@ interface Props {
  * The whole story from far away, as one picture. Thousands of separate scenes
  * would be too slow to move, and too small to read or link anyway.
  */
-export function Overview({ project, places, notes, lit, checked, selected, frame }: Props) {
+export function Overview({ project, places, notes, litNotes, lit, checked, selected, frame }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useViewport();
   const isDark = useIsDark();
@@ -63,8 +65,9 @@ export function Overview({ project, places, notes, lit, checked, selected, frame
     pen.clearRect(0, 0, element.width, element.height);
     const scale = view.zoom * density;
     pen.setTransform(scale, 0, 0, scale, view.x * density, view.y * density);
-    for (const { x, y, width, height, color: of } of notes) {
-      pen.globalAlpha = 0.25;
+    for (const note of notes) {
+      const { x, y, width, height, color: of } = note;
+      pen.globalAlpha = litNotes.includes(note) ? 0.25 : 0.06;
       pen.fillStyle = color(`tag-${of}`);
       pen.fillRect(x, y, width, height);
     }
@@ -106,7 +109,7 @@ export function Overview({ project, places, notes, lit, checked, selected, frame
       const tall = cardHeight(scenes[id]);
       pen.strokeRect(place.x - gap, place.y - gap, cardWidth + gap * 2, tall + gap * 2);
     }
-  }, [picture, marks, notes, wayThere, glow, playing, view, size, selected, scenes, places, isDark]);
+  }, [picture, marks, notes, litNotes, wayThere, glow, playing, view, size, selected, scenes, places, isDark]);
 
   // The picture lets the mouse through, so that the map underneath can be moved.
   useEffect(() => {

@@ -264,6 +264,15 @@ what is said. To change what happens, use an *only if* or a check.
 - The copy button at the top of a scene duplicates it. The copy leads to the same places, and
   nothing leads to the copy yet.
 
+### Your own details
+
+Scenes, NPCs, items and everything else a game uses can have details of your own, such as an age, a voice
+or the file of a portrait. Press **Add a detail** and give it a name and a text. What you add to one NPC is
+offered for the others, so that all of them can have the same.
+
+The story does not depend on them. In Unity and Godot your game can read them by name, as the player's
+`README.md` explains. They are left out of web pages.
+
 ### Good to know
 
 - Continuit can be light or dark. Choose at the bottom right, or leave it at **Same as computer**. It
@@ -284,7 +293,7 @@ Everything that has it is listed, with what would change. Press **Replace** for 
 **Replace all**. Ctrl+Z takes all of it back in one step. Click the name of a scene to go there,
 and Ctrl+H to come back to the list.
 
-- **Look in** keeps it to the script, to names or to notes.
+- **Look in** keeps it to the script, to names, or to notes and details.
 - **Whole words only** finds `art` but not `party`.
 - Unless **Match capitals** is on, `harbour` finds `Harbour` too. If you replace it with a
   word in small letters, that gets a capital wherever the old one had it.
@@ -305,7 +314,7 @@ Translations stay as they are. The lines that changed are marked there, for you 
 - **Add note** puts a sticky note on the map. Drag it by its top, make it bigger from its corner,
   and click it to change its colour or delete it. Notes stay behind the scenes, so a big one can go
   around a group of them. **Tidy** moves each note along with the scene it is closest to.
-- Ctrl+F searches names and script. Enter goes to the next scene found.
+- Ctrl+F searches names, script, notes and sticky notes. Enter goes to the next one found.
 - Far out, the story is drawn as one picture. Point at a scene for its name, click
   to open it, or double-click to zoom in on it.
 

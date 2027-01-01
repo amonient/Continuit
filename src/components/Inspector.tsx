@@ -1,3 +1,4 @@
+import { Details, detailed, type Detailed } from "./Details";
 import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertsHere, AllAlerts } from "../alerts/AlertList";
 import { marksOf, useAlerts } from "../alerts/alerts";
@@ -320,6 +321,7 @@ function SceneEditor({ id }: { id: string }) {
             })
           }
         />
+        <Details kind="scenes" value={scene.details} onChange={(details, merge) => change({ ...scene, details }, merge)} />
         <Notes value={scene.notes} onChange={(notes, merge) => change({ ...scene, notes }, merge)} />
       </section>
       <Uses id={id} title="Leads here" />
@@ -352,6 +354,8 @@ function AvailabilityEditor(props: {
 
 // ---- World ----
 
+const hasDetails = (kind: WorldKind): kind is WorldKind & Detailed => (detailed as readonly string[]).includes(kind);
+
 function EntityEditor({ kind, id }: { kind: WorldKind; id: string }) {
   const entity = useProject((p) => p.world[kind].find((e) => e.id === id)!);
   function change<T extends { id: string }>(next: T, merge?: string) {
@@ -368,6 +372,13 @@ function EntityEditor({ kind, id }: { kind: WorldKind; id: string }) {
       <Header kind={kind} id={id} name={entity.name} onRename={(name, merge) => change({ ...entity, name }, merge)} />
       <AlertsHere id={id} />
       <Specifics kind={kind} entity={entity} onChange={change} />
+      {hasDetails(kind) && (
+        <Details
+          kind={kind}
+          value={"details" in entity ? entity.details : undefined}
+          onChange={(details, merge) => change({ ...entity, details }, merge)}
+        />
+      )}
       <Notes value={entity.notes} onChange={(notes, merge) => change({ ...entity, notes }, merge)} />
       {kind === "chapters" || kind === "quests" ? (
         <Scenes within={kind === "chapters" ? "chapter" : "quest"} id={id} />

@@ -2,12 +2,28 @@
   {
     "id": "npc_mara",
     "name": "Mara",
+    "details": [
+      {
+        "name": "Voice",
+        "text": "Low, and *never* in a hurry"
+      },
+      {
+        "name": "Portrait",
+        "text": "mara.png"
+      }
+    ],
     "area": "are_harbour"
   },
   {
     "id": "npc_tomas",
     "name": "Tomás",
     "notes": "Lost at sea before the story starts.",
+    "details": [
+      {
+        "name": "Voice",
+        "text": "flg_storm"
+      }
+    ],
     "status": "missing"
   },
   {

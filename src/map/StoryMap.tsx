@@ -163,7 +163,15 @@ function Map({ view, effects, left, children }: Props) {
     [project.scenes, lit, checked, selectedLink],
   );
   const parts = useMemo(() => lanes && drawParts(lanes, lit, litQuest), [lanes, lit, litQuest]);
-  const cards = useMemo<MapNode[]>(() => [...(parts ?? []), ...notes, ...nodes], [parts, notes, nodes]);
+  const foundNotes = useMemo(() => {
+    const lower = wanted.toLowerCase();
+    return lower ? written.filter(({ text }) => text?.toLowerCase().includes(lower)) : noNotes;
+  }, [written, wanted]);
+  const cards = useMemo<MapNode[]>(() => {
+    const isFound = (id: string) => foundNotes.some((note) => note.id === id);
+    const shown = wanted ? notes.map((note) => (isFound(note.id) ? note : { ...note, className: "dim" })) : notes;
+    return [...(parts ?? []), ...shown, ...nodes];
+  }, [parts, notes, nodes, wanted, foundNotes]);
   const ties = useMemo(
     () => (lanes ? drawTies(lanes, project, lit, litQuest) : []),
     [lanes, project, lit, litQuest],
@@ -477,17 +485,26 @@ function Map({ view, effects, left, children }: Props) {
     showStart();
   }
 
-  /** Goes to the next scene that is pointed out, from left to right. */
+  const noteBy = (id: string) => foundNotes.find((note) => note.id === id);
+
+  /** Goes to the next scene or note that is pointed out, from left to right. */
   function step(by: 1 | -1) {
-    const place = (id: string) => places[id]!;
-    const ids = [...(lit?.keys() ?? [])];
+    const place = (id: string) => places[id] ?? noteBy(id)!;
+    const ids = [...(lit?.keys() ?? []), ...foundNotes.map((note) => note.id)];
     // A way already has an order.
     if (!glow) ids.sort((a, b) => place(a).x - place(b).x || place(a).y - place(b).y);
     if (ids.length === 0) return;
-    const at = selectedId ? ids.indexOf(selectedId) : -1;
+    const current = selectedId ?? notes.find((note) => note.selected)?.id;
+    const at = current ? ids.indexOf(current) : -1;
     const next = at < 0 ? (by > 0 ? 0 : ids.length - 1) : (at + by + ids.length) % ids.length;
     const id = ids[next]!;
-    if (id === selectedId) reveal([id]);
+    const note = noteBy(id);
+    if (note) {
+      editor.select(null);
+      setNotes((last) => last.map((each) => ({ ...each, selected: each.id === id })));
+      const zoom = Math.max(flow.getZoom(), 0.6);
+      void flow.setViewport(viewOf([], zoom, zoom, [note]), { duration: glide() });
+    } else if (id === selectedId) reveal([id]);
     else editor.select({ kind: "scenes", id });
   }
 
@@ -516,8 +533,13 @@ function Map({ view, effects, left, children }: Props) {
     const list = s.highlight && s.project?.world[s.highlight.kind];
     return list?.find((entity) => entity.id === s.highlight!.id)?.name ?? "";
   });
+  const inNotes = `${foundNotes.length.toLocaleString()} ${foundNotes.length === 1 ? "note" : "notes"}`;
   const found = wanted
-    ? scenes
+    ? foundNotes.length === 0
+      ? scenes
+      : count === 0
+        ? inNotes
+        : `${scenes}, ${inNotes}`
     : glow
       ? `Way there: ${scenes}`
       : highlight
@@ -570,6 +592,7 @@ function Map({ view, effects, left, children }: Props) {
             project={project}
             places={places}
             notes={written}
+            litNotes={wanted ? foundNotes : written}
             lit={lit}
             checked={checked}
             selected={selectedId}
@@ -592,7 +615,7 @@ function Map({ view, effects, left, children }: Props) {
             search={search}
             onSearch={setSearch}
             found={found}
-            count={count}
+            count={count + foundNotes.length}
             onStep={step}
             onClear={clear}
           />

@@ -113,6 +113,16 @@ Changes from your game follow the story's own rules: amounts stop at their
 limits, and quests can run out of time. Continuit's checks do not know about
 them, though. To have something checked, let the story change it.
 
+## Your own details
+
+What you add to an NPC, item, scene or anything else under **Your own details** is there by its name:
+
+```csharp
+if (line.Npc != null && line.Npc.Details.TryGetValue("Portrait", out var file)) ShowPortrait(file);
+```
+
+`story.Find("itm_rope").Details` has those of anything by its ID. Details are not translated.
+
 ## Save and load
 
 ```csharp

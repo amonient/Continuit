@@ -529,38 +529,27 @@ fn part_id(block: &Block, part: usize) -> String {
 /// agree in this have the same alerts.
 pub fn without_words(mut project: Project) -> Project {
     let world = &mut project.world;
-    let named = (world
-        .chapters
-        .iter_mut()
-        .map(|x| (&mut x.name, &mut x.notes)))
-    .chain(world.quests.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
-    .chain(world.npcs.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
-    .chain(world.items.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
-    .chain(
-        world
-            .factions
-            .iter_mut()
-            .map(|x| (&mut x.name, &mut x.notes)),
-    )
-    .chain(world.stats.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
-    .chain(world.areas.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
-    .chain(world.flags.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
-    .chain(world.rules.iter_mut().map(|x| (&mut x.name, &mut x.notes)))
-    .chain(
-        world
-            .wordings
-            .iter_mut()
-            .map(|x| (&mut x.name, &mut x.notes)),
-    )
-    .chain(
-        project
-            .scenes
-            .values_mut()
-            .map(|x| (&mut x.name, &mut x.notes)),
+    macro_rules! clear_words {
+        ($($field:ident),*) => {$(
+            for entry in &mut world.$field {
+                entry.name.clear();
+                entry.notes.clear();
+            }
+        )*};
+    }
+    macro_rules! clear_details {
+        ($($field:ident),*) => {
+            $(world.$field.iter_mut().for_each(|entry| entry.details.clear());)*
+        };
+    }
+    clear_words!(
+        chapters, quests, npcs, items, factions, stats, areas, flags, rules, wordings
     );
-    for (name, notes) in named {
-        name.clear();
-        notes.clear();
+    clear_details!(chapters, quests, npcs, items, factions, stats, areas, flags);
+    for scene in project.scenes.values_mut() {
+        scene.name.clear();
+        scene.notes.clear();
+        scene.details.clear();
     }
     for stage in world.quests.iter_mut().flat_map(|quest| &mut quest.stages) {
         stage.name.clear();

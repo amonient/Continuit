@@ -33,7 +33,7 @@ function hasSameShape(a: Project["scenes"], b: Project["scenes"]): boolean {
   );
 }
 
-const words = new Set(["name", "notes", "text", "prompt", "emotion"]);
+const words = new Set(["name", "notes", "details", "text", "prompt", "emotion"]);
 const known = new WeakMap<Scene, string>();
 
 function withoutWords(scene: Scene): string {

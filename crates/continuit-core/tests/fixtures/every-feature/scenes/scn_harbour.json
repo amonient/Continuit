@@ -1,6 +1,12 @@
 {
   "name": "Harbour at dawn",
   "notes": "Hub for the first chapter.",
+  "details": [
+    {
+      "name": "Camera",
+      "text": "Wide, from the sea"
+    }
+  ],
   "chapter": "chp_one",
   "area": "are_harbour",
   "open": {},

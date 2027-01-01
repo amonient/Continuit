@@ -35,7 +35,7 @@ export function duplicateScene(project: Project, id: string, scene: Scene): stri
 }
 
 /** Fields that hold the author's words, which could happen to look like an ID. */
-const prose = new Set(["name", "notes", "text", "prompt", "emotion", "description"]);
+const prose = new Set(["name", "notes", "details", "text", "prompt", "emotion", "description"]);
 
 function retarget<T>(value: T, from: string, to: string): T {
   if (value === from) return to as T;

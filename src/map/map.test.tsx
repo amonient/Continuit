@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { editor } from "../editor/editor";
@@ -111,6 +111,30 @@ describe("Story map", () => {
     expect(notes()).toEqual([]);
     act(() => editor.undo());
     expect(map().getByLabelText<HTMLTextAreaElement>("Note").value).toBe("Act one");
+  });
+
+  it("finds words in notes as well as in scenes", async () => {
+    const at = { y: 900, width: 200, height: 100, color: "teal" } as const;
+    const notes = [{ id: "stk_a", x: -4000, ...at, text: "You WAITED: redo" }, { id: "stk_b", x: 400, ...at, text: "Act two" }];
+    show({ ...linear, layout: { ...linear.layout, notes } });
+    const isFaded = (text: string) => map().getByDisplayValue(text).closest(".react-flow__node")!.classList.contains("dim");
+    await userEvent.type(map().getByLabelText("Search scenes"), "you waited");
+    expect(found()).toBe("1 scene, 1 note");
+    expect(isFaded("Act two")).toBe(true);
+    // From left to right, and around again. The note is off the screen until then.
+    await userEvent.keyboard("{Enter}");
+    expect(editor.state.selection).toBeNull();
+    await waitFor(() => expect(map().getByRole("button", { name: "Delete note" })).toBeTruthy());
+    expect(isFaded("You WAITED: redo")).toBe(false);
+    await userEvent.keyboard("{Enter}");
+    expect(editor.state.selection).toEqual({ kind: "scenes", id: "scn_dawn" });
+    await userEvent.keyboard("{Enter}");
+    expect(editor.state.selection).toBeNull();
+    await userEvent.clear(map().getByLabelText("Search scenes"));
+    await userEvent.type(map().getByLabelText("Search scenes"), "act two");
+    expect(found()).toBe("1 note");
+    await userEvent.keyboard("{Escape}");
+    expect(isFaded("Act two")).toBe(false);
   });
 
   it("tidies notes along with the scenes they are about", () => {

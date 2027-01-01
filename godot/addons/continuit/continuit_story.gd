@@ -488,6 +488,11 @@ func _read_entry(json: Dictionary, field: String) -> ContinuitEntry:
 	if entry.id == "":
 		_fail("Something in \"%s\" has no ID." % field)
 	entry.name = _translated(entry.id, _text(json, "name"))
+	for detail in _objects(json, "details"):
+		var called := _text(detail, "name")
+		# The author sees the first of two with the same name first.
+		if called != "" and not entry.details.has(called):
+			entry.details[called] = _text(detail, "text")
 	return entry
 
 

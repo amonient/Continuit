@@ -32,7 +32,7 @@ export function findUses(project: Project, id: string): Use[] {
 }
 
 /** Fields that hold the author's words, which could happen to look like an ID. */
-const prose = new Set(["name", "notes", "text", "prompt", "emotion", "description"]);
+const prose = new Set(["name", "notes", "details", "text", "prompt", "emotion", "description"]);
 
 /** Parts of a project are never changed in place, so each is read only once. */
 const known = new WeakMap<object, ReadonlySet<string>>();

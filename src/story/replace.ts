@@ -3,7 +3,7 @@
 import type { Selection } from "../editor/editor";
 import { arrange } from "./arrange";
 import { kindNames, type WorldKind } from "./create";
-import type { Project, World } from "./model";
+import type { Detail, Project, World } from "./model";
 import { withIds } from "./text";
 
 export type Part = "script" | "names" | "notes";
@@ -65,6 +65,7 @@ export function places(project: Project): Place[] {
     });
     add(["picture", "description"], scene.picture?.description, "Picture", "script");
     add(["notes"], scene.notes, "Notes", "notes");
+    scene.details?.forEach(({ name, text }, d) => add(["details", d, "text"], text, name || "Detail", "notes"));
   }
 
   for (const kind of worldKinds) {
@@ -86,6 +87,8 @@ export function places(project: Project): Place[] {
         add(["text"], text, "Wording", "script");
       }
       add(["notes"], entity.notes, "Notes", "notes");
+      const { details = [] } = entity as { details?: Detail[] };
+      details.forEach(({ name, text }, d) => add(["details", d, "text"], text, name || "Detail", "notes"));
     });
   }
 

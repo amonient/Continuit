@@ -105,9 +105,19 @@ interface Named {
   notes?: string;
 }
 
-export type Chapter = Named;
+/** Something the author keeps track of, which a game can read too. */
+export interface Detail {
+  name: string;
+  text: string;
+}
 
-export interface Quest extends Named {
+interface Kept extends Named {
+  details?: Detail[];
+}
+
+export type Chapter = Kept;
+
+export interface Quest extends Kept {
   availability?: Availability;
   stages?: Stage[];
 }
@@ -117,24 +127,24 @@ export interface Stage {
   name: string;
 }
 
-export interface Npc extends Named {
+export interface Npc extends Kept {
   area?: string;
   status?: NpcStatus;
 }
 
-export interface Item extends Named {
+export interface Item extends Kept {
   start?: number;
   max: number;
 }
 
 /** A faction or a stat. */
-export interface Score extends Named {
+export interface Score extends Kept {
   min: number;
   start: number;
   max: number;
 }
 
-export interface Area extends Named {
+export interface Area extends Kept {
   unlocked: boolean;
 }
 
@@ -178,7 +188,7 @@ export type Must = "never" | "always" | "possible";
 
 export type RulePlace = "anytime" | "endings" | { scene: string } | { ending: string };
 
-export interface Flag extends Named {
+export interface Flag extends Kept {
   start?: boolean;
 }
 
@@ -194,6 +204,7 @@ export interface Availability {
 export interface Scene {
   name: string;
   notes?: string;
+  details?: Detail[];
   chapter?: string;
   quest?: string;
   tags?: string[];

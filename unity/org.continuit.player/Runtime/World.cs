@@ -27,10 +27,21 @@ namespace Continuit
         {
             Id = json.Text("id");
             Name = json.Text("name") ?? "";
+            var details = new Dictionary<string, string>();
+            foreach (var detail in json.Objects("details"))
+            {
+                var name = detail.Text("name") ?? "";
+                // The author sees the first of two with the same name first.
+                if (name != "" && !details.ContainsKey(name)) details[name] = detail.Text("text") ?? "";
+            }
+            Details = details;
         }
 
         public string Id { get; }
         public string Name { get; }
+
+        /// <summary>What the author added in Continuit under "Your own details", by its name.</summary>
+        public IReadOnlyDictionary<string, string> Details { get; }
 
         public override string ToString() => $"{Name} ({Id})";
     }

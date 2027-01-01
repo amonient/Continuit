@@ -329,6 +329,17 @@ func test_says_what_depends_on_what_happened() -> void:
 	_same(play.fill("{wrd_kit}"), "2 cordes")
 
 
+func test_has_what_the_author_added() -> void:
+	var text := bundle(SCENES.replace("\"name\": \"Mill\",", "\"name\": \"Mill\", \"details\": [{\"name\": \"Camera\", \"text\": \"Wide\"}],")) \
+			.replace("\"name\": \"Mara\",", """"name": "Mara", "details": [
+			{"name": "Portrait", "text": "mara.png"}, {"name": "", "text": "x"}, {"name": "Portrait", "text": "b"}],""")
+	var story := ContinuitStory.parse(text)
+	_same(story.find("npc_mara").details.get("Portrait"), "mara.png")
+	_same(story.find("npc_mara").details.size(), 1)
+	_same(story.find("scn_b").details.get("Camera"), "Wide")
+	_same(story.find("itm_rope").details.get("Portrait", "none"), "none")
+
+
 func test_can_be_read_in_another_language() -> void:
 	var text := bundle(SCENES, """"language": "en-GB", "translations": {"pl": {}, "fr": {
 		"name": "Essai", "npc_mara": "Marie", "stg_ask": "Demander", "are_quay": "Quai",

@@ -219,6 +219,18 @@ Words that depend on what happened, for any [text](#text) to show. They change n
 - A case without a `when` always holds.
 - A wording in another wording is shown as it is written, and is worth a look to the checks.
 
+## Details
+
+Scenes, chapters, quests, NPCs, items, factions, stats, areas and flags can have `details`: whatever
+else the author keeps about them. They change nothing in play, but a game can read them.
+
+```json
+"details": [{ "name": "Voice", "text": "Low, and never in a hurry" }, { "name": "Portrait", "text": "mara.png" }]
+```
+
+The `text` is plain: it has no values or styles. Of two with the same `name`, a game gets the first, and
+one without a name is only for the author.
+
 ## Tags and sticky notes
 
 These are for the author. They change nothing in play, and are left out of a
@@ -272,7 +284,7 @@ the version, then one with the whole project. Any of them can be deleted, and Gi
 
 ## Versions
 
-Version 6 added [rules](#rules), [wordings](#wordings), and [tags and sticky notes](#tags-and-sticky-notes). Version 5 added [notes from readers](#notes-from-readers), and
+Version 6 added [rules](#rules), [wordings](#wordings), [details](#details), and [tags and sticky notes](#tags-and-sticky-notes). Version 5 added [notes from readers](#notes-from-readers), and
 [`music` and `sound`](#pictures-and-the-web-page). Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
 older versions, and saves them as version 6 at the first change. A star or brace in a story of

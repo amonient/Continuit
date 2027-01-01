@@ -60,12 +60,12 @@ export function TextInput({ value, onChange, label, placeholder, className = "w-
 }
 
 /** Grows with what is written in it. */
-export function TextArea({ value, onChange, label, placeholder, className = "w-full" }: TextProps) {
+export function TextArea({ value, onChange, label, placeholder, rows = 2, className = "w-full" }: TextProps & { rows?: 1 | 2 }) {
   const merge = useId();
   return (
     <textarea
-      rows={2}
-      className={`${box} field-sizing-content block min-h-15 resize-none py-1.5 ${className}`}
+      rows={rows}
+      className={`${box} field-sizing-content block ${rows === 1 ? "min-h-9" : "min-h-15"} resize-none py-1.5 ${className}`}
       aria-label={label}
       placeholder={placeholder}
       value={value}

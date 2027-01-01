@@ -85,7 +85,7 @@ export function ReplacePanel() {
               ["all", "Everything"],
               ["script", "The script"],
               ["names", "Names"],
-              ["notes", "Notes"],
+              ["notes", "Notes and details"],
             ]}
             onChange={(part) => change({ part })}
           />

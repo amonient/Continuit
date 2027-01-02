@@ -10,7 +10,7 @@ export function useLanes(project: Project, isOn: boolean, effects: Effects): Lan
 }
 
 /** The last project that differs in more than its words, which move nothing. */
-function useShape(project: Project): Project {
+export function useShape(project: Project): Project {
   const [kept, setKept] = useState(project);
   const isSame =
     kept === project ||

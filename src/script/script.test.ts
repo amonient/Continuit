@@ -114,6 +114,16 @@ test("any text can go in", () => {
   expect(xml("a\u0007<")).toBe("a&lt;");
 });
 
+test("a scene in a chapter is listed there", () => {
+  const world = { ...every.world, chapters: [{ id: "cha_x", name: "Arrival" }], quests: [], wordings: [] };
+  const scenes = { scn_x: { name: "In it", chapter: "cha_x", blocks: [] }, scn_y: { name: "Not in it", blocks: [] } };
+  const parts = script({ ...every, world, scenes } as unknown as typeof every);
+  expect(parts.map(({ title, scenes }) => [title, scenes.map(({ name }) => name)])).toEqual([
+    ["Arrival", ["In it"]],
+    ["Other scenes", ["Not in it"]],
+  ]);
+});
+
 test("scenes go under their chapters and side quests, or stand alone", () => {
   expect(script(every).map((part) => part.title)).toContain("Other scenes");
   // The side quests come after the story that they are beside.

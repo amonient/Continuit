@@ -8,6 +8,10 @@ import { Picker } from "./Picker";
 
 type Element = HTMLInputElement | HTMLTextAreaElement;
 
+const quietBox =
+  "min-w-0 rounded-[3px] bg-transparent px-2 hover:bg-field focus:bg-paper " +
+  "focus:outline-2 focus:-outline-offset-2 focus:outline-mark placeholder:text-muted";
+
 interface Props {
   value: string;
   onChange: Change<string>;
@@ -15,10 +19,12 @@ interface Props {
   placeholder?: string;
   /** For a few words, such as an option. */
   oneLine?: boolean;
+  /** Looks like text on a page until it is pointed at. */
+  quiet?: boolean;
 }
 
 /** Edits a text that players read. It shows names where the story has IDs. */
-export function Writing({ value, onChange, label, placeholder, oneLine }: Props) {
+export function Writing({ value, onChange, label, placeholder, oneLine, quiet }: Props) {
   const merge = useId();
   const world = useProject((p) => p.world);
   const element = useRef<Element>(null);
@@ -50,19 +56,21 @@ export function Writing({ value, onChange, label, placeholder, oneLine }: Props)
       style(event.currentTarget, mark);
     },
   };
+  const look = quiet ? quietBox : box;
   return oneLine ? (
     <input
       {...shared}
       ref={element as React.Ref<HTMLInputElement>}
       type="text"
-      className={`${box} h-9 w-full`}
+      className={`${look} h-9 w-full`}
     />
   ) : (
     <textarea
       {...shared}
       ref={element as React.Ref<HTMLTextAreaElement>}
-      rows={2}
-      className={`${box} field-sizing-content block min-h-15 w-full resize-none py-1.5`}
+      // Where the field cannot grow with its text, this is about as high.
+      rows={quiet ? value.split("\n").length + Math.floor(value.length / 70) : 2}
+      className={`${look} field-sizing-content block ${quiet ? "min-h-9" : "min-h-15"} w-full resize-none py-1.5`}
     />
   );
 }

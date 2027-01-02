@@ -37,22 +37,27 @@ export interface Place {
   scene?: string;
 }
 
+/** The scenes in reading order, under their chapters and side quests. */
+export function inOrder({ world, scenes, ...rest }: Project, hasMore = false): { title: string | null; ids: string[] }[] {
+  // Every part is there from the start, in the author's order.
+  const parts = new Map<string, { title: string | null; ids: string[] }>();
+  for (const { id, name } of world.chapters) parts.set(id, { title: name || "Untitled", ids: [] });
+  const isWhole = parts.size === 0;
+  const others = { title: (isWhole ? "Main story" : "Other scenes") as string | null, ids: [] as string[] };
+  parts.set("", others);
+  for (const { id, name } of world.quests) parts.set(id, { title: `Side quest: ${name || "Untitled"}`, ids: [] });
+  for (const id of arrange({ world, scenes, ...rest }).keys()) {
+    const scene = scenes[id]!;
+    const of = (part?: string) => (part ? parts.get(part) : undefined);
+    (of(scene.quest) ?? of(scene.chapter) ?? others).ids.push(id);
+  }
+  const found = [...parts.values()].filter((part) => part.ids.length > 0);
+  if (found.length === 1 && found[0] === others && !hasMore) others.title = null;
+  return found;
+}
+
 export function script(project: Project): Part[] {
   const { world, scenes } = project;
-  // Every part is there from the start, in the author's order.
-  const parts = new Map<string, Part>();
-  for (const { id, name } of world.chapters) parts.set(id, { title: name || "Untitled", scenes: [] });
-  const isWhole = parts.size === 0;
-  const others: Part = { title: isWhole ? "Main story" : "Other scenes", scenes: [] };
-  parts.set("", others);
-  for (const { id, name } of world.quests) {
-    parts.set(id, { title: `Side quest: ${name || "Untitled"}`, scenes: [] });
-  }
-  for (const id of arrange(project).keys()) {
-    const scene = scenes[id]!;
-    const part = parts.get(scene.quest ?? "") ?? parts.get(scene.chapter ?? "") ?? others;
-    part.scenes.push(readScene(project, id, scene));
-  }
   const wordings = world.wordings.map(({ id, name, varies, cases = [], text = "" }) => {
     const rows = cases.map((one, index) => ({
       id: one.id,
@@ -67,10 +72,11 @@ export function script(project: Project): Part[] {
     }));
     return { id, name: name.trim() || "Untitled", about: [], rows: all };
   });
-  parts.set("wordings", { title: "Wordings", scenes: wordings });
-  const found = [...parts.values()].filter((part) => part.scenes.length > 0);
-  if (found.length === 1 && found[0] === others) others.title = null;
-  return found;
+  const parts: Part[] = inOrder(project, wordings.length > 0).map(({ title, ids }) => ({
+    title,
+    scenes: ids.map((id) => readScene(project, id, scenes[id]!)),
+  }));
+  return wordings.length > 0 ? [...parts, { title: "Wordings", scenes: wordings }] : parts;
 }
 
 /** When a wording that varies by itself says this. */

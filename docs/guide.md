@@ -412,6 +412,21 @@ right, and Continuit works out where everything goes.
 - Linking, searching, alerts and undo work as they do on the map. Nothing here moves
   a scene on the map.
 
+## The whole script
+
+**Script** at the top of the map has the words of the whole story on one page, under its chapters and side
+quests. Read it from top to bottom, and click any line, question or option to change it.
+
+- The scene you write in opens on the right, at the same block. Conditions, emotions and everything else are there.
+- Click the name of a speaker to let someone else say the line.
+- Ctrl+Enter adds a line under the one you are in, with the same speaker. **Add line** adds one at the end of
+  the scene.
+- Backspace in an empty line takes it away.
+- Click where an option leads to go to that scene, or choose any scene on the left.
+- Ctrl+F searches the script. Enter goes to the next text that has it, and Shift+Enter to the one before.
+
+Wordings are not on this page. They are on the left, under **Wordings**.
+
 ## Alerts
 
 The story is checked in the background after every change. Click the counts at the

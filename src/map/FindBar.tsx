@@ -10,18 +10,23 @@ interface Props {
   count: number;
   onStep: (by: 1 | -1) => void;
   onClear: () => void;
+  label?: string;
+  placeholder?: string;
+  /** What it steps through. */
+  steps?: string;
 }
 
 /** Finds scenes by what is in them, and steps through what is pointed out. */
 export function FindBar(props: Props) {
   const { input, search, onSearch, found, count, onStep, onClear } = props;
+  const { label = "Search scenes", placeholder = "Search names and script", steps = "scene" } = props;
   return (
     <div className="w-64 max-w-full rounded-[3px] border border-control bg-paper">
       <input
         ref={input}
         type="search"
-        aria-label="Search scenes"
-        placeholder="Search names and script"
+        aria-label={label}
+        placeholder={placeholder}
         title="Ctrl+F"
         className="block h-[34px] w-full rounded-[3px] px-2.5 focus:outline-2 focus:-outline-offset-2 focus:outline-mark placeholder:text-muted"
         value={search}
@@ -41,8 +46,8 @@ export function FindBar(props: Props) {
           <p role="status" className="min-w-0 flex-1 truncate py-1.5 text-[15px]" title={found}>
             {found}
           </p>
-          <IconButton icon="up" label="Previous scene" disabled={count === 0} onClick={() => onStep(-1)} />
-          <IconButton icon="down" label="Next scene" disabled={count === 0} onClick={() => onStep(1)} />
+          <IconButton icon="up" label={`Previous ${steps}`} disabled={count === 0} onClick={() => onStep(-1)} />
+          <IconButton icon="down" label={`Next ${steps}`} disabled={count === 0} onClick={() => onStep(1)} />
           <IconButton icon="remove" label="Stop pointing out" onClick={onClear} />
         </div>
       )}

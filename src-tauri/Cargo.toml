@@ -18,6 +18,8 @@ base64 = "0.23"
 continuit-core = { path = "../crates/continuit-core" }
 flate2 = "1"
 open = "5"
+# The same as the updater has, to tell it when to give up.
+reqwest = { version = "0.13", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }
@@ -25,4 +27,6 @@ tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2.14"
 
 [dev-dependencies]
+# The updater sets this up by itself before it asks for anything.
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tempfile = "3"

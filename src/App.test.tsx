@@ -406,6 +406,16 @@ describe("Editing", () => {
     expect(editor.state.project!.scenes).toEqual(project.scenes);
   });
 
+  it("says so when the guide cannot be opened", async () => {
+    show(blank);
+    desktop.faults["show_guide"] = "fails";
+    await userEvent.click(screen.getByRole("button", { name: "Guide" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("It failed.")).toBeTruthy();
+    await userEvent.click(dialog.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("moves blocks with the keyboard", async () => {
     show(readProject(samples.linear));
     const before = editor.state.project!.scenes["scn_platform"]!.blocks.map((b) => b.id);

@@ -100,3 +100,22 @@ test("stays out of the way of a story", async () => {
   await screen.findByText("Story engine 9.9.9 ready");
   expect(screen.queryByRole("button", { name: "Check for updates" })).toBeNull();
 });
+
+test("says so when an update cannot be stopped any more", async () => {
+  github("v10.0.0");
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Check for updates" }));
+  await user.click(await screen.findByRole("button", { name: "Update now" }));
+  desktop.update = () => new Promise(() => {});
+  await user.click(screen.getByRole("button", { name: "Update and restart" }));
+  for (const fault of ["fails", "no answer"] as const) {
+    desktop.faults["stop_update"] = fault;
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/^The update could not be stopped/);
+    expect(screen.getByRole("dialog")).toHaveProperty("open", true);
+  }
+  desktop.faults = {};
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});

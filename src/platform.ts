@@ -145,7 +145,8 @@ export function update(onProgress: (percent: number) => void): Promise<boolean> 
   return invoke("update", { progress: new Channel(onProgress) });
 }
 
-export function stopUpdate(): Promise<void> {
+/** Gives `false` when it can no longer be stopped. */
+export function stopUpdate(): Promise<boolean> {
   return invoke("stop_update");
 }
 

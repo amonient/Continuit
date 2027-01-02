@@ -21,6 +21,7 @@ import {
   playToTheEnd,
   sceneNow,
   stepBack,
+  tryAgain,
   useSimulator,
 } from "./simulator";
 import { sayFact, saySpeakerProblem, sayStuck } from "./words";
@@ -53,7 +54,10 @@ export function SimulatorPane() {
       <Header />
       <div ref={pane} className="min-h-0 flex-1 overflow-y-auto px-[18px] py-4">
         {isUnavailable && (
-          <p>The simulator has stopped working. Restart Continuit to start it again.</p>
+          <div role="alert" className="space-y-3">
+            <p>This could not be played. Continuit tries again when you change the story.</p>
+            <Button onClick={tryAgain}>Try again</Button>
+          </div>
         )}
         {played && !isUnavailable && (
           <>

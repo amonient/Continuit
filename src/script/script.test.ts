@@ -124,3 +124,16 @@ test("scenes go under their chapters and side quests, or stand alone", () => {
   const scenes = { scn_x: { name: "Only", blocks: [] } };
   expect(script({ ...every, world, scenes }).map((part) => part.title)).toEqual([null]);
 });
+
+test("stars in a name are no styles", () => {
+  const world = { ...every.world, items: [{ id: "itm_x", name: "The *old* **rope", max: 1 }], npcs: [{ id: "npc_x", name: "*Mo*" }], wordings: [] };
+  const text = "{itm_x} and *{itm_x}* and {itm_x}";
+  const blocks = [{ type: "dialogue" as const, id: "blk_x", speaker: { npc: "npc_x" }, emotion: "*sad*", text }];
+  const project = { ...every, world, scenes: { scn_x: { name: "*Only*", blocks } } };
+  const found = paragraphs(project);
+  expect(found).toContain("{The *old* **rope} and {The *old* **rope} and {The *old* **rope}");
+  expect(found).toContain("*Mo* (*sad*)");
+  const { text: raw } = documentParts(project).find((part) => part.name === "word/document.xml")!;
+  const inItalics = [...raw.matchAll(/<w:i\/><\/w:rPr><w:t xml:space="preserve">([^<]*)/g)].map((m) => m[1]);
+  expect(inItalics).toEqual([" (*sad*)", "{The *old* **rope}"]);
+});

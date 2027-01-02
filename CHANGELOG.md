@@ -40,6 +40,11 @@
 - Fixed: an export could replace a file of yours with a name that ends in `.json.tmp`
 - Fixed: on web pages, **Start again** was forgotten when the reader left before they pressed **Begin**.
   A page also asks for a name now when only the translation that is read uses it
+- After something could not be played or checked, the simulator and the alerts told you to restart
+  Continuit. Both try again by themselves, and the simulator now has a button for it
+- Large animated pictures keep moving. Before, only their first moment was left
+- Continuit now says so when the guide does not open, or when an update can no longer be stopped
+- An update that stops coming in is given up after 20 seconds
 
 Export web pages again to fix those that readers already have.
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the

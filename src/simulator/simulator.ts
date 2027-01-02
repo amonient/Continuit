@@ -152,6 +152,12 @@ function possibleMoves(): Move[] {
   return running > 0 || !state.played ? [...moves] : moves.slice(0, state.played.moves);
 }
 
+/** Plays the same again, after something went wrong. */
+export function tryAgain() {
+  const { playthrough } = state;
+  if (playthrough) void run(playthrough);
+}
+
 export function showSimulator() {
   if (state.playthrough) set({ mode: "play" });
   else playFrom(null);

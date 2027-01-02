@@ -194,7 +194,7 @@ beforeEach(() => {
         return desktop.update((payload as { progress: Channel<number> }).progress.onmessage);
       case "stop_update":
         desktop.asked.push("stop update");
-        return null;
+        return true;
       case "copy_sample":
         desktop.asked.push(args.sample);
         return `${args.parent}\\${args.sample}`;

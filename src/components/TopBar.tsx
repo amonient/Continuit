@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { editor, useEditor } from "../editor/editor";
 import { close } from "../editor/session";
-import { showGuide } from "../platform";
+import { asFailure, showGuide } from "../platform";
 import { showSimulator } from "../simulator/simulator";
 import { ExportDialog } from "./ExportDialog";
-import { Button, IconButton, PrimaryButton } from "./fields";
+import { Button, Dialog, IconButton, PrimaryButton } from "./fields";
 import { showReplace } from "./Replace";
 
 export function TopBar() {
@@ -12,6 +12,7 @@ export function TopBar() {
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
   const [exporting, setExporting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   return (
     <header className="flex items-center gap-4 border-b border-line bg-paper px-4">
       <div className="flex shrink-0 items-center gap-2.5 text-mark">
@@ -36,7 +37,7 @@ export function TopBar() {
           <Button className="ml-auto" title="Play the story here" onClick={showSimulator}>
             Play
           </Button>
-          <Button title="How everything works, with a tutorial" onClick={() => void showGuide()}>
+          <Button title="How everything works, with a tutorial" onClick={() => void showGuide().catch((error) => setProblem(asFailure(error).message))}>
             Guide
           </Button>
           <Button onClick={() => void close()}>
@@ -44,6 +45,14 @@ export function TopBar() {
           </Button>
           <PrimaryButton onClick={() => setExporting(true)}>Export</PrimaryButton>
           {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+          {problem !== null && (
+            <Dialog title="The guide did not open" onClose={() => setProblem(null)}>
+              <p className="mt-2">{problem}</p>
+              <div className="mt-5 flex justify-end">
+                <Button onClick={(event) => event.currentTarget.closest("dialog")?.close()}>Close</Button>
+              </div>
+            </Dialog>
+          )}
         </>
       )}
     </header>

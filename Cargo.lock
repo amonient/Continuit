@@ -354,6 +354,8 @@ dependencies = [
  "continuit-core",
  "flate2",
  "open",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "tauri",

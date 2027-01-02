@@ -71,13 +71,18 @@ function Update({ version, onClose }: { version: string; onClose: () => void }) 
     }
   }
 
+  /** How often it could not be stopped. Each time, what was just closed opens again. */
+  const [refusals, setRefusals] = useState(0);
+  const refuse = () => setRefusals((count) => count + 1);
+
   const isRunning = percent !== null;
   return (
     <Dialog
+      key={refusals}
       title={`Update to ${version}`}
       onClose={() => {
-        if (isRunning) void stopUpdate();
-        onClose();
+        if (isRunning) stopUpdate().then((isStopped) => (isStopped ? onClose() : refuse()), refuse);
+        else onClose();
       }}
     >
       {problem ? (
@@ -105,6 +110,11 @@ function Update({ version, onClose }: { version: string; onClose: () => void }) 
           >
             <div className="h-full bg-story" style={{ width: `${percent}%` }} />
           </div>
+          {refusals > 0 && (
+            <p role="alert" className="mt-3">
+              The update could not be stopped. Continuit closes when it is ready.
+            </p>
+          )}
           <p className="mt-1 text-muted">{percent < 100 ? `Downloading… ${percent}%` : "Installing…"}</p>
         </div>
       )}

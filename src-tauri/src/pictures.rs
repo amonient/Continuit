@@ -20,7 +20,8 @@ use tauri::ipc::Request;
 const PICTURES: &str = "pictures";
 const SOUNDS: &str = "sounds";
 
-/// Far more than the interface makes of a picture.
+/// Far more than the interface makes of a picture, unless it moves. Those are
+/// kept as they are.
 const LARGEST: usize = 30_000_000;
 /// Ten minutes of good music. More would make a page that is hard to send.
 const LARGEST_SOUND: usize = 20_000_000;
@@ -147,7 +148,9 @@ fn add(project: &Path, name: &str, picture: &str) -> Result<PictureFile, Failure
         _ => return Err(unknown()),
     };
     if bytes.len() > LARGEST {
-        return Err(Failure::new("This picture is too large."));
+        return Err(Failure::new(
+            "This picture is too large to send in a web page. Make it smaller first.",
+        ));
     }
     store(
         project,

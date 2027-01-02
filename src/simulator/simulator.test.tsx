@@ -66,6 +66,21 @@ describe("The simulator", () => {
     expect(asked[0]).toEqual({ scene: null, setup: [], moves: [] });
   });
 
+  it("can be tried again when it could not play", async () => {
+    stayAt({ now: choice });
+    show(linear);
+    for (const command of ["play", "check_story"]) {
+      desktop.faults[command] = "fails";
+      if (command === "check_story") act(() => editor.edit((p) => void (p.settings.name = "Other")));
+      await click(screen.getByRole("button", { name: "Play" }));
+      await click(pane().getByRole("button", { name: "Start again" }));
+      expect((await pane().findByRole("alert")).textContent).toMatch(/^This could not be played/);
+      desktop.faults = {};
+      await click(pane().getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(pane().queryByRole("alert")).toBeNull());
+    }
+  });
+
   it("says what happens when nobody picks in time", async () => {
     const project = structuredClone(linear);
     const answer = project.scenes["scn_carriage"]!.blocks[1]!;

@@ -192,6 +192,8 @@ function forget() {
 
 /** Waits until the engine has the story as it is now, if that works. */
 export async function storyInEngine(): Promise<boolean> {
+  // What failed before can work by now.
+  if (hasFailed) isBehind = true;
   if (isBehind || sending) await send();
   return !hasFailed;
 }

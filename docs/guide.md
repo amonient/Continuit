@@ -486,7 +486,8 @@ the internet, and nothing they do is sent anywhere. It takes a browser from 2022
 
 **Web page** in the project settings says how it looks: the colours, the lettering and a
 cover. In a scene, **Picture** under **Details** is shown when that scene begins. Describe
-each picture, so that players who cannot see it know what it shows.
+each picture, so that players who cannot see it know what it shows. Large pictures are made smaller,
+but one that moves is kept as it is, and makes the page larger by as much.
 
 An NPC can have a **Portrait**, which is shown beside everything they say. It is cut to a square, so a
 picture of their face works best. Under **Portraits for emotions** you can add another for each emotion in

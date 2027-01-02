@@ -154,7 +154,7 @@ export function AllAlerts() {
     <div className="space-y-5">
       <h2 className="text-xl font-semibold">Alerts</h2>
       {status === "unavailable" && (
-        <p>The checks have stopped working. Restart Continuit to start them again.</p>
+        <p>The story could not be checked. Continuit tries again when you change it.</p>
       )}
       {status === "checked" && hasStart && alerts.length === 0 && !isUnproven && (
         <p>No faults found. Every route through the story was tried.</p>

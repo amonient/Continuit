@@ -14,6 +14,7 @@ import { editor, useEditor } from "./editor/editor";
 import { save, startAutosave } from "./editor/session";
 import { useEngineStatus } from "./engine";
 import { showEditor, showSimulator, startSimulator, stopPlaying, useSimulator } from "./simulator/simulator";
+import type { Project } from "./story/model";
 import type { Imported } from "./twine/convert";
 import { SimulatorPane } from "./simulator/SimulatorPane";
 import { StatePanel } from "./simulator/StatePanel";
@@ -26,6 +27,7 @@ export function App() {
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
   }, []);
+  useEffect(watchTyping, []);
 
   return (
     <>
@@ -53,9 +55,41 @@ function Window() {
   );
 }
 
+/** Where something was typed last that is not in the story, such as what to search for. */
+let typedApart: { field: EventTarget | null; project: Project | null } | null = null;
+
+/** Notices whether what is typed ends up in the story. Returns a way to stop. */
+function watchTyping(): () => void {
+  let before: Project | null = null;
+  const onBefore = () => {
+    before = editor.state.project;
+  };
+  const onAfter = ({ target }: Event) => {
+    const { project } = editor.state;
+    const isText = target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.selectionStart !== null);
+    typedApart = isText && project === before ? { field: target, project } : null;
+  };
+  // Before and after everything else that listens.
+  window.addEventListener("input", onBefore, true);
+  window.addEventListener("input", onAfter);
+  return () => {
+    window.removeEventListener("input", onBefore, true);
+    window.removeEventListener("input", onAfter);
+    typedApart = null;
+  };
+}
+
+/** Whether undo is about the field that is being typed in, and not about the story. */
+function isTypingApart(): boolean {
+  return typedApart !== null && typedApart.field === document.activeElement && typedApart.project === editor.state.project;
+}
+
 function onShortcut(event: globalThis.KeyboardEvent) {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || !editor.state.project) return;
   const key = event.key.toLowerCase();
+  // What a dialog is in front of must not change unseen.
+  if (key !== "s" && document.querySelector("dialog[open]")) return;
+  if ((key === "z" || key === "y") && isTypingApart()) return;
   // The app keeps its own history, so the browser's must not run as well.
   if (key === "z") {
     event.preventDefault();

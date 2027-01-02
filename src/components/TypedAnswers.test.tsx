@@ -74,3 +74,29 @@ test("a choice can ask the player to type, and back", async () => {
   expect(choice().typed).toBeUndefined();
   expect(choice().options[1]!.anyOther).toBeUndefined();
 });
+
+test.each([
+  ["the only way on", [{ to: { scene: "scn_b" } }, {}], [{ anyOther: true, to: { scene: "scn_b" } }]],
+  [
+    "more than one",
+    [{ to: { scene: "scn_b" } }, { to: { scene: "scn_a" } }],
+    [{ to: { scene: "scn_b" } }, { anyOther: true, to: { scene: "scn_a" } }],
+  ],
+] as const)("remembering what is typed does not lose where answers lead: %s", async (_, before, after) => {
+  const options = before.map((option, index) => ({ id: `opt_${index}`, text: "", ...option }));
+  show({
+    ...blank,
+    world: { ...blank.world, answers: [{ id: "ans_ship", name: "Ship" }] },
+    scenes: {
+      scn_a: { name: "A", blocks: [{ type: "choice", id: "blk_a", options }] },
+      scn_b: { name: "B", blocks: [] },
+    },
+  });
+  act(() => editor.select({ kind: "scenes", id: "scn_a" }));
+  await toggle();
+  await userEvent.click(inspector().getByRole("combobox", { name: "Remember what they type as" }));
+  await userEvent.click(screen.getByRole("option", { name: "Ship" }));
+  expect(choice().keep).toBe("ans_ship");
+  expect(choice().options).toHaveLength(after.length);
+  expect(choice().options).toMatchObject(after);
+});

@@ -328,7 +328,8 @@ The story does not depend on them. In Unity and Godot your game can read them by
 - Changes save themselves about a second after you stop. If a file was also
   changed outside Continuit, it asks before replacing anything. When it cannot save, such as on a full
   disk, it says so and keeps trying.
-- Ctrl+Z undoes and Ctrl+Y redoes, back to when the project was opened.
+- Ctrl+Z undoes and Ctrl+Y redoes, back to when the project was opened. While you type in a search
+  box, they are about what you typed there.
 - You can rename anything at any time. Nothing refers to names.
 - Type a new name in any list to make that thing on the spot.
 - What still needs deciding is shown in amber.

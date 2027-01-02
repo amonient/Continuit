@@ -15,6 +15,10 @@
 - Fixed: after a Twine import that failed, its folder stayed and kept you from trying again
 - Fixed: when files were changed outside Continuit, **Keep mine** only replaced some of them. It now lists
   and replaces all of them, and always keeps a copy of what was there
+- Ctrl+Z and Ctrl+Y leave the story alone while you type in a search box or have a dialog open
+- Fixed: text could not be dragged into a line
+- Fixed: **Remember what they type as** could drop an answer that led somewhere
+- Fixed: in the simulator, what was typed for one question was still there for the next
 
 Export web pages again to fix those that readers already have.
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the

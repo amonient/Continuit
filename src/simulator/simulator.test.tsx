@@ -97,6 +97,18 @@ describe("The simulator", () => {
     );
   });
 
+  it("asks each question anew, also the same one again", async () => {
+    const project = structuredClone(linear);
+    const answer = project.scenes["scn_carriage"]!.blocks[1]!;
+    if (answer.type === "choice") answer.typed = true;
+    stayAt({ now: choice });
+    show(project);
+    await click(screen.getByRole("button", { name: "Play" }));
+    const input = () => pane().findByLabelText<HTMLInputElement>("Your answer");
+    await userEvent.type(await input(), "i had nothing better to do{Enter}");
+    await waitFor(async () => expect((await input()).value).toBe(""));
+  });
+
   it("starts at any scene, and shows which options are ruled out and why", async () => {
     const project = structuredClone(linear);
     const answer = project.scenes["scn_carriage"]!.blocks[1]!;

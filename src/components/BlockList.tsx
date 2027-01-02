@@ -91,6 +91,8 @@ export function BlockList({ value, marks, onChange }: Props) {
           if (dragged !== null) event.preventDefault();
         }}
         onDrop={(event) => {
+          // Text can be dropped in a line.
+          if (dragged === null) return;
           event.preventDefault();
           drop();
         }}
@@ -412,12 +414,18 @@ function withTyping(block: ChoiceBlock, typed: boolean): ChoiceBlock {
   return { ...block, typed, options: options.map((o, index) => (isSpare(index) ? { ...o, text: "", anyOther: true } : o)) };
 }
 
-/** A question that only has answers without words, such as a new one for a name, takes any answer. */
+/**
+ * A question that only has answers without words, such as a new one for a name, takes any answer. Not
+ * when those lead to different places, as the author then has to choose between them.
+ */
 function asOpen(block: ChoiceBlock): ChoiceBlock {
   const { options } = block;
   if (options.some((o) => !o.anyOther && (o.text.trim() || o.when || o.effects?.length))) return block;
   const any: ChoiceBlock["options"][number] = options.find((o) => o.anyOther) ?? options.at(-1) ?? newOption();
-  return withOptions(block, [{ ...any, text: "", anyOther: true, to: any.to ?? "continue" }]);
+  const ways = new Map(options.flatMap(({ to }) => (to ? [[JSON.stringify(to), to]] : [])));
+  if (ways.size > 1) return block;
+  const [way = "continue"] = ways.values();
+  return withOptions(block, [{ ...any, text: "", anyOther: true, to: way }]);
 }
 
 /** What time picks has to be chosen again when that option is removed. */

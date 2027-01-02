@@ -160,6 +160,51 @@ describe("Editing", () => {
     expect(name.value).toBe("Opening night");
   });
 
+  it("leaves what is typed in a search box to the box", async () => {
+    show(blank);
+    const name = () => editor.state.project!.scenes["scn_first"]!.name;
+    const undo = (key = "z") => fireEvent.keyDown(document.activeElement!, { key, ctrlKey: true });
+    await userEvent.type(inspector().getByLabelText("Name"), "!");
+    const search = drawer().getByRole("searchbox");
+    await userEvent.click(search);
+    // Nothing is typed yet, so there is only the story to undo.
+    expect(undo()).toBe(false);
+    expect(name()).toBe("Opening");
+    expect(undo("y")).toBe(false);
+    expect(name()).toBe("Opening!");
+
+    await userEvent.type(search, "door");
+    // The browser does it.
+    expect([undo(), undo("y"), name()]).toEqual([true, true, "Opening!"]);
+    act(() => editor.edit((p) => void (p.scenes["scn_first"]!.name = "Gate")));
+    expect([undo(), name()]).toEqual([false, "Opening!"]);
+    await userEvent.type(search, "s");
+    await userEvent.click(inspector().getByLabelText("Name"));
+    expect([undo(), name()]).toEqual([false, "Opening"]);
+  });
+
+  it("undoes nothing behind a dialog", async () => {
+    show(blank);
+    act(() => editor.edit((p) => void (p.scenes["scn_first"]!.name = "Gate")));
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(editor.state.project!.scenes["scn_first"]!.name).toBe("Gate");
+  });
+
+  it("lets text be dropped in a line, and blocks between blocks", () => {
+    const line = (id: string) => ({ type: "dialogue", id, speaker: "narrator", text: id }) as DialogueBlock;
+    show({ ...blank, scenes: { scn_first: { name: "Opening", blocks: [line("blk_a"), line("blk_b")] } } });
+    const dropped = () => fireEvent.drop(inspector().getAllByLabelText("Line")[1]!);
+    // Nobody stops what the browser does with it.
+    expect(dropped()).toBe(true);
+    const dataTransfer = { setData() {}, setDragImage() {} };
+    fireEvent.dragStart(inspector().getAllByTitle("Drag to move")[0]!, { dataTransfer });
+    fireEvent.dragOver(inspector().getAllByLabelText("Line")[1]!, { clientY: 10 });
+    expect(dropped()).toBe(false);
+    expect(editor.state.project!.scenes["scn_first"]!.blocks.map(({ id }) => id)).toEqual(["blk_b", "blk_a"]);
+  });
+
   it("undoes numbers while they are being typed", async () => {
     show(readProject(samples["every feature"]));
     act(() => editor.select({ kind: "items", id: "itm_rope" }));

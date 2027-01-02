@@ -64,7 +64,8 @@ export function SimulatorPane() {
               </p>
             )}
             <div className="mt-4">
-              <NowPart now={played.now} />
+              {/* Nothing that was typed stays for what comes next. */}
+              <NowPart key={played.moves} now={played.now} />
             </div>
           </>
         )}

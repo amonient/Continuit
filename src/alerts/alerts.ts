@@ -11,6 +11,8 @@ export interface Way {
   alert: Found;
   /** `null` until the engine has answered. */
   route: Route | null;
+  /** Set when the engine has no answer. */
+  hasFailed?: true;
 }
 
 export interface AlertState {
@@ -110,6 +112,8 @@ let waitingSince = 0;
 /** Whether the engine has yet to be sent the story as it is now. */
 let isBehind = false;
 let sending: Promise<void> | null = null;
+/** Whether the engine is being given a draft right now. */
+let isAsking = false;
 /** Whether the engine could not take the last draft. */
 let hasFailed = false;
 /** Told each time the engine has a new draft. */
@@ -208,8 +212,11 @@ async function sendAll() {
     const { project } = editor.state;
     if (!project) return;
     const current = session;
+    isAsking = true;
     try {
-      const { number, alerts } = await platform.checkStory(project);
+      const { number, alerts } = await platform.checkStory(project).finally(() => {
+        isAsking = false;
+      });
       hasFailed = false;
       if (current !== session) continue;
       instant = alerts;
@@ -235,7 +242,13 @@ async function tryRoutes(number: number) {
   const slow = setTimeout(() => isCurrent() && set({ status: "checking" }), patience);
   try {
     const result = await platform.checkRoutes(number);
-    if (!result || !isCurrent()) return;
+    if (!isCurrent()) return;
+    if (!result) {
+      // The engine no longer has this draft. The next one is tried, even if only words have changed.
+      trying = 0;
+      if (!isAsking && !isBehind) set({ status: "unavailable" });
+      return;
+    }
     const { notProven, ...found } = result;
     tried = { number, ...found };
     const rules = new Map(found.rules.map((result) => [result.rule, result]));
@@ -244,7 +257,9 @@ async function tryRoutes(number: number) {
     combine();
     refreshWay();
   } catch {
-    if (isCurrent()) set({ status: "unavailable" });
+    if (!isCurrent()) return;
+    trying = 0;
+    set({ status: "unavailable" });
   } finally {
     clearTimeout(slow);
   }
@@ -288,7 +303,9 @@ async function fetchWay(alert: Found) {
   const { number } = tried;
   const route = await platform.alertRoute(number, alert.route!).catch(() => null);
   // Another alert may have been chosen meanwhile, or the story changed.
-  if (route && state.way?.alert === alert) set({ way: { alert, route } });
+  if (state.way?.alert !== alert) return;
+  // When the routes have been tried again, it is asked for once more.
+  set({ way: route ? { alert, route } : { alert, route, hasFailed: true } });
 }
 
 /** How to play to an alert, unless the story has changed since. */

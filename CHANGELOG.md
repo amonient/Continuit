@@ -19,6 +19,12 @@
 - Fixed: text could not be dragged into a line
 - Fixed: **Remember what they type as** could drop an answer that led somewhere
 - Fixed: in the simulator, what was typed for one question was still there for the next
+- Fixed: a scene that visits itself was not made to return
+- A tag that is missing from the project can be taken off a scene
+- Fixed: marking a note from a reader as done while others were loading was forgotten
+- Fixed: a damaged or harmful file with notes could make the app stop responding
+- Quest lanes, the checks and **Show the way there** now say so when there is no answer, where they
+  stayed busy or showed nothing before
 
 Export web pages again to fix those that readers already have.
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the

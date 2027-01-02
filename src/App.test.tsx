@@ -260,6 +260,17 @@ describe("Editing", () => {
     expect(inspector().queryByText(/never returns/)).toBeNull();
   });
 
+  it("lets a scene that visits itself return", async () => {
+    show(blank);
+    act(() => editor.edit((p) => void (p.scenes["scn_first"]!.blocks = [{ type: "visit", id: "blk_v" }])));
+    await userEvent.click(inspector().getByRole("combobox", { name: "Scene to visit" }));
+    await userEvent.click(inspector().getByRole("option", { name: "Opening" }));
+    const scene = () => editor.state.project!.scenes["scn_first"]!;
+    expect(scene()).toMatchObject({ next: "return", blocks: [{ scene: "scn_first" }] });
+    act(() => editor.undo());
+    expect(scene()).toEqual({ name: "Opening", blocks: [{ type: "visit", id: "blk_v" }] });
+  });
+
   it("shows the names of values where the story has IDs", async () => {
     const project = readProject(samples.linear);
     show(project);

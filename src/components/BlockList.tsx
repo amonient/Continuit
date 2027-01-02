@@ -624,10 +624,10 @@ function Visit({ block, onChange }: { block: VisitBlock; onChange: Change<Block>
           // One that is not finished yet was most likely made for this.
           const { project } = editor.state;
           const chosen = project?.scenes[scene];
-          if (chosen && (chosen.next ?? "unset") === "unset" && reachesEnd(chosen.blocks) && !canReturn(project!, scene)) {
-            makeReturn(scene, key);
-          }
+          const isNew = chosen && (chosen.next ?? "unset") === "unset" && reachesEnd(chosen.blocks) && !canReturn(project!, scene);
           onChange({ ...block, scene }, key);
+          // Last, as the change above puts back the rest of this scene, which can be the one it visits.
+          if (isNew) makeReturn(scene, key);
         }}
       />
       {visited && !returns && (

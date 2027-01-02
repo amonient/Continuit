@@ -96,6 +96,31 @@ describe("Alerts", () => {
     expect(card("Dawn").classList.contains("dim")).toBe(false);
   });
 
+  it("says when there is no way to show, and tries again after an edit", async () => {
+    desktop.tried.alerts = [lie];
+    desktop.route = wayToLie;
+    desktop.faults = { alert_route: "no answer" };
+    show(linear);
+    await open("scn_carriage");
+    await userEvent.click(await inspector().findByRole("button", { name: "Show the way there" }));
+    expect(await inspector().findByText("The way there cannot be shown right now.")).toBeTruthy();
+
+    desktop.faults = {};
+    act(() => editor.edit((p) => void (p.scenes["scn_carriage"]!.repeatable = true)));
+    expect(await inspector().findByRole("list", { name: "The shortest way there" })).toBeTruthy();
+    expect(inspector().queryByText(/cannot be shown/)).toBeNull();
+  });
+
+  it.each(["fails", "no answer"] as const)("does not stay busy when trying the routes ends with: %s", async (fault) => {
+    desktop.faults = { check_routes: fault };
+    show(linear);
+    await waitFor(() => expect(status().getByText("Checks have stopped")).toBeTruthy());
+
+    desktop.faults = {};
+    act(() => editor.edit((p) => void (p.scenes["scn_carriage"]!.repeatable = true)));
+    expect(await status().findByText("No faults found")).toBeTruthy();
+  });
+
   it("says when something is not proven", async () => {
     desktop.tried.notProven = { softLocks: true, unreached: [scene("scn_dawn")], speakers: [], rules: [] };
     show(linear);

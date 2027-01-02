@@ -67,6 +67,14 @@ test("choosing a tag points out its scenes, and deleting it takes it off them", 
   expect(project().scenes.scn_end!.tags).toEqual(["tag_gone"]);
 });
 
+test("a tag that is gone can be taken off", async () => {
+  show(story);
+  await select("scenes", "scn_end");
+  await userEvent.click(inspector().getByRole("button", { name: "Take off missing tag" }));
+  expect(project().scenes.scn_end!.tags).toEqual(["tag_art"]);
+  expect(inspector().queryByRole("button", { name: "Take off missing tag" })).toBeNull();
+});
+
 test("there is room for them on the map, and new ones look different", () => {
   const { scn_end } = story.scenes;
   expect(cardHeight(scn_end!) - cardHeight({ ...scn_end!, tags: [] })).toBe(tagsHeight);

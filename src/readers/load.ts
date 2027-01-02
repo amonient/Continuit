@@ -1,4 +1,4 @@
-import type { PathStep } from "./path";
+import { isTooLong, mostMoves, type PathStep } from "./path";
 import type { Project, ReaderNote } from "../story/model";
 import { isLanguage } from "../translate/languages";
 
@@ -50,7 +50,7 @@ export function readSent(file: string): Sent {
         ...(about && { about }),
         ...(typeof language === "string" && isLanguage(language) && { language }),
         // With a step gone, the rest would lead somewhere else.
-        ...(steps.length > 0 && steps.length === (path as unknown[]).length && { path: steps }),
+        ...(steps.length > 0 && steps.length === (path as unknown[]).length && !isTooLong(steps) && { path: steps }),
       },
     ];
   });
@@ -58,7 +58,7 @@ export function readSent(file: string): Sent {
 }
 
 function isStep(step: unknown): step is PathStep {
-  if (typeof step === "number") return Number.isInteger(step) && step > 0 && step <= 100_000;
+  if (typeof step === "number") return Number.isInteger(step) && step > 0 && step <= mostMoves;
   return isId(step, "opt") || isId(step, "out") || isId(step, "scn");
 }
 
@@ -73,10 +73,11 @@ export function isAbout({ settings, scenes }: Project, { start, notes }: Sent): 
  */
 export function merge(known: ReaderNote[], sent: ReaderNote[]): { notes: ReaderNote[]; fresh: number } {
   const notes = [...known];
+  const places = new Map(notes.map(({ id }, at) => [id, at]));
   let fresh = 0;
   for (const note of sent) {
-    const at = notes.findIndex(({ id }) => id === note.id);
-    if (at < 0) notes.push(note);
+    const at = places.get(note.id);
+    if (at === undefined) places.set(note.id, notes.push(note) - 1);
     else if (notes[at]!.text !== note.text) notes[at] = note;
     else continue;
     fresh++;

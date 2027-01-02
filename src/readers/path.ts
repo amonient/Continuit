@@ -3,6 +3,14 @@ import type { Move } from "../simulator/model";
 /** So many lines read, or the ID of what was picked, came up or was walked into. */
 export type PathStep = number | string;
 
+/** More than anyone reads in one go. Each one is played again to get to a note. */
+export const mostMoves = 100_000;
+
+export function isTooLong(path: PathStep[]): boolean {
+  let moves = 0;
+  return path.some((step) => (moves += typeof step === "number" ? step : 1) > mostMoves);
+}
+
 /** What a reader did, short enough to keep with a note. */
 export function pathOf(moves: Move[]): PathStep[] {
   const path: PathStep[] = [];
@@ -19,10 +27,15 @@ export function pathOf(moves: Move[]): PathStep[] {
 }
 
 export function movesOf(path: PathStep[]): Move[] {
-  return path.flatMap((step): Move[] => {
-    if (typeof step === "number") return Array.from({ length: step }, () => ({ type: "continue" }));
-    if (step.startsWith("opt_")) return [{ type: "pick", option: step }];
-    if (step.startsWith("out_")) return [{ type: "chance", outcome: step }];
-    return [{ type: "enter", scene: step }];
-  });
+  const moves: Move[] = [];
+  for (const step of path) {
+    const left = mostMoves - moves.length;
+    if (left === 0) break;
+    if (typeof step === "number") {
+      for (let i = Math.min(step, left); i > 0; i--) moves.push({ type: "continue" });
+    } else if (step.startsWith("opt_")) moves.push({ type: "pick", option: step });
+    else if (step.startsWith("out_")) moves.push({ type: "chance", outcome: step });
+    else moves.push({ type: "enter", scene: step });
+  }
+  return moves;
 }

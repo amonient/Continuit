@@ -157,6 +157,18 @@ describe("Quest lanes", () => {
     expect(editor.state.selection).toEqual({ kind: "scenes", id: "scn_full" });
   });
 
+  it("says when the effect on endings cannot be told", async () => {
+    desktop.faults = { quest_effects: "fails" };
+    show(days);
+    await openLanes();
+    const effects = () => part("Effect on endings: A letter south");
+    await vi.waitFor(() => expect(effects().getByText("Could not be checked")).toBeTruthy());
+
+    desktop.faults = {};
+    act(() => editor.edit((p) => void (p.scenes["scn_full"]!.repeatable = true)));
+    await vi.waitFor(() => expect(effects().getByText("None depends on it")).toBeTruthy());
+  });
+
   it("points out a quest with the endings it matters to", async () => {
     desktop.effects = [{ quest: "qst_letter", ending: "scn_full", effect: "needed" }];
     show(days);

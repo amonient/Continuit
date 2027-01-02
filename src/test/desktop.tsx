@@ -50,6 +50,8 @@ export const desktop = {
   versions: [] as (Version & { project: Project })[],
   /** Downloads an update. Gives `false` when it was stopped. */
   update: (async () => false) as (progress: (percent: number) => void) => Promise<boolean>,
+  /** Commands that fail, or that give no answer. */
+  faults: {} as Record<string, "fails" | "no answer">,
   /** What the engine makes of a playthrough. */
   play: (() => null) as (playthrough: Playthrough) => Played | null,
 };
@@ -99,10 +101,13 @@ beforeEach(() => {
   desktop.effects = [];
   desktop.checks = [];
   desktop.replay = null;
+  desktop.faults = {};
   desktop.play = () => null;
   desktop.update = async () => false;
   desktop.versions = [];
   mockIPC((command, payload) => {
+    if (desktop.faults[command] === "fails") throw { kind: "other", message: "It failed.", files: [] };
+    if (desktop.faults[command]) return null;
     // Whole projects come as bytes.
     const sent: unknown = ArrayBuffer.isView(payload)
       ? JSON.parse(new TextDecoder().decode(payload))

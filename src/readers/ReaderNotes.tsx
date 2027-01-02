@@ -267,8 +267,7 @@ function Load() {
   async function load(files: File[]) {
     const { path } = editor.state;
     const failed: string[] = [];
-    let fresh = 0;
-    let notes = notesOf(editor.state.project!);
+    let loaded: ReaderNote[] = [];
     for (const file of files) {
       try {
         const sent = readSent(await file.text());
@@ -277,13 +276,14 @@ function Load() {
         if (!isAbout(editor.state.project, sent)) {
           throw new Error(`These notes are about another story${sent.story && `, “${sent.story}”`}.`);
         }
-        const merged = merge(notes, sent.notes);
-        notes = merged.notes;
-        fresh += merged.fresh;
+        loaded = loaded.concat(sent.notes);
       } catch (error) {
         failed.push(files.length > 1 ? `${file.name}: ${asFailure(error).message}` : asFailure(error).message);
       }
     }
+    if (editor.state.path !== path || !editor.state.project) return;
+    // Notes can be marked as done while the files are read.
+    const { notes, fresh } = merge(notesOf(editor.state.project), loaded);
     if (fresh > 0) {
       editor.edit((p) => {
         p.readerNotes = notes;

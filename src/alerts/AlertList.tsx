@@ -82,10 +82,12 @@ function TextButton(props: { pressed?: boolean; onClick: () => void; children: s
 /** The most steps listed at first. The end matters most. */
 const fewSteps = 12;
 
-function Steps({ way: { alert, route } }: { way: Way }) {
+function Steps({ way: { alert, route, hasFailed } }: { way: Way }) {
   const project = useProject((p) => p);
   const [showsAll, setShowsAll] = useState(false);
-  if (!route) return null;
+  if (!route) {
+    return hasFailed ? <p role="status" className="mt-1 pl-6">The way there cannot be shown right now.</p> : null;
+  }
   const steps = route.steps
     .map((step, index) => ({ step, text: explainStep(route.steps, index, project), index }))
     .filter(({ text }) => text !== null);

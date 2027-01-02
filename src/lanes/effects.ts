@@ -11,8 +11,8 @@ export interface QuestEffect {
   effect: "needed" | "rulesOut" | "affects" | "notProven";
 }
 
-/** `null` until the engine has answered. */
-export type Effects = readonly QuestEffect[] | null;
+/** `null` until the engine has answered, and "unknown" when it could not. */
+export type Effects = readonly QuestEffect[] | "unknown" | null;
 
 /**
  * What each quest means for each ending. A moment behind the story: the engine
@@ -32,7 +32,9 @@ export function useQuestEffects(isOn: boolean): Effects {
         // Without an answer there is a newer draft, which gets its own.
         if (effects && !isGone) setLast({ path, draft, effects });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!isGone) setLast({ path, draft, effects: "unknown" });
+      });
     return () => {
       isGone = true;
     };

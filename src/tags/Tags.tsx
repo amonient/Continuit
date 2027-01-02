@@ -24,9 +24,11 @@ export function TagChip({ tag }: { tag: Tag }) {
 export function TagsField({ value, onChange }: { value: string[]; onChange: (tags: string[]) => void }) {
   const all = useProject((p) => p.world.tags);
   const tags = value.flatMap((id) => all.find((tag) => tag.id === id) ?? []);
+  // Such as after the files were changed outside the app.
+  const missing = value.filter((id) => !all.some((tag) => tag.id === id));
   return (
     <Titled title="Tags">
-      {tags.length > 0 && (
+      {value.length > 0 && (
         <ul aria-label="Tags" className="mb-1.5 flex flex-wrap gap-1.5">
           {tags.map((tag) => (
             <li key={tag.id} className="flex max-w-full items-center rounded-[3px] bg-field pl-1.5">
@@ -42,6 +44,16 @@ export function TagsField({ value, onChange }: { value: string[]; onChange: (tag
                 icon="remove"
                 label={`Take off ${tag.name}`}
                 onClick={() => onChange(value.filter((id) => id !== tag.id))}
+              />
+            </li>
+          ))}
+          {missing.map((id) => (
+            <li key={id} className="flex max-w-full items-center rounded-[3px] bg-field pl-1.5 text-muted">
+              Missing tag
+              <IconButton
+                icon="remove"
+                label="Take off missing tag"
+                onClick={() => onChange(value.filter((other) => other !== id))}
               />
             </li>
           ))}

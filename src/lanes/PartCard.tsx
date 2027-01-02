@@ -82,11 +82,11 @@ function When({ condition, children }: { condition: Condition | undefined; child
 }
 
 function Endings({ part }: { part: Part & { type: "endings" } }) {
-  const { effects, more } = part;
+  const { effects, more, hasFailed } = part;
   const isUnavailable = useAlerts((s) => s.status === "unavailable");
   const hasEnding = useProject((p) => Object.values(p.scenes).some((s) => s.next === "ending"));
   if (!hasEnding) return <Nothing>The story has no ending yet</Nothing>;
-  if (!effects) return <Nothing>{isUnavailable ? "Could not be checked" : "Checking…"}</Nothing>;
+  if (!effects) return <Nothing>{isUnavailable || hasFailed ? "Could not be checked" : "Checking…"}</Nothing>;
   if (effects.length === 0) return <Nothing>None depends on it</Nothing>;
   return (
     <>

@@ -26,7 +26,7 @@ export type Part = { id: string; quest: Quest; at: Position; height: number } & 
   | { type: "opens"; way: "atOnce" | "when" | "link" }
   | { type: "closes" }
   /** `null` until the engine has answered. */
-  | { type: "endings"; effects: readonly QuestEffect[] | null; more: number }
+  | { type: "endings"; effects: readonly QuestEffect[] | null; more: number; hasFailed: boolean }
 );
 
 /** Something that helps a scene or quest open, or a quest close. */
@@ -65,7 +65,8 @@ const leastHeight = 120;
  * else is further to the right. That goes for links, and for whatever has to
  * happen before something opens or closes.
  */
-export function arrangeLanes(project: Project, effects: Effects): Lanes {
+export function arrangeLanes(project: Project, found: Effects): Lanes {
+  const effects = found === "unknown" ? null : found;
   const { scenes, settings, world } = project;
   const ids = Object.keys(scenes);
   const quests = new Map(world.quests.map((quest) => [quest.id, quest]));
@@ -249,10 +250,10 @@ export function arrangeLanes(project: Project, effects: Effects): Lanes {
       lane.to = closes.at.x + partWidth / 2;
       parts.push({ ...closes, type: "closes" });
     }
-    const found = shownEffects(quest.id);
-    const shown = found && found.slice(0, mostEndings);
-    const more = found && shown ? found.length - shown.length : 0;
-    parts.push({ ...card("endings"), type: "endings", effects: shown, more });
+    const all = shownEffects(quest.id);
+    const shown = all && all.slice(0, mostEndings);
+    const more = all && shown ? all.length - shown.length : 0;
+    parts.push({ ...card("endings"), type: "endings", effects: shown, more, hasFailed: found === "unknown" });
     for (const { ending } of shown ?? []) {
       ties.push({ type: "effect", from: `endings:${quest.id}`, exit: ending, to: ending });
     }

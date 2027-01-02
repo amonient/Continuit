@@ -8,7 +8,7 @@ import { blank, desktop, show } from "../test/desktop";
 import { languageName } from "../translate/languages";
 import { forPlayers } from "../translate/texts";
 import { merge, readSent } from "./load";
-import { movesOf, pathOf } from "./path";
+import { mostMoves, movesOf, pathOf } from "./path";
 
 const story: Project = {
   ...blank,
@@ -118,6 +118,29 @@ test("loads notes, shows them with their scene, and plays to where they were wri
   expect(here.getAllByRole("listitem")).toHaveLength(1);
   await user.click(here.getByRole("button", { name: "Play to here" }));
   await waitFor(() => expect(asked.at(-1)).toEqual({ scene: null, setup: [], moves: [{ type: "continue" }] }));
+});
+
+test("keeps what is marked as done while a file is read", async () => {
+  show({ ...story, readerNotes: [{ ...late, reader: "Ann" }] });
+  const user = userEvent.setup({ applyAccept: false });
+  act(() => editor.select({ kind: "readers" }));
+  const file = new File([], "ann.json");
+  let finish = (_: string) => {};
+  file.text = () => new Promise((resolve) => (finish = resolve));
+  await user.upload(panel().getByLabelText("Files from readers"), file);
+  await user.click(panel().getByRole("button", { name: "Done" }));
+  await act(async () => finish(sent([late, gold])));
+  expect(await panel().findByText("1 note loaded.")).toBeTruthy();
+  expect(editor.state.project!.readerNotes).toMatchObject([{ id: "not_late", done: true }, { id: "not_gold" }]);
+});
+
+test("a path cannot be endless", () => {
+  const pathIn = (path: unknown[]) => readSent(sent([{ ...late, path }])).notes[0]!.path;
+  expect(pathIn([mostMoves - 1, "opt_a"])).toEqual([mostMoves - 1, "opt_a"]);
+  expect(pathIn([mostMoves, "opt_a"])).toBeUndefined();
+  expect(pathIn([mostMoves, mostMoves])).toBeUndefined();
+  // One that is in the project already.
+  expect(movesOf([mostMoves - 1, mostMoves, "opt_a"])).toHaveLength(mostMoves);
 });
 
 test("says when notes are about another story", async () => {

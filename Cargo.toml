@@ -11,6 +11,13 @@ license = "MIT"
 [profile.dev.package.continuit-core]
 opt-level = 3
 
+# Builds pile up in "target". Line numbers in error messages are enough, and only for our own code.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 codegen-units = 1
 lto = true

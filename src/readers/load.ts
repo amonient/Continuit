@@ -1,5 +1,6 @@
 import type { PathStep } from "./path";
 import type { Project, ReaderNote } from "../story/model";
+import { isLanguage } from "../translate/languages";
 
 /** A file that a reader sent. */
 export interface Sent {
@@ -47,7 +48,7 @@ export function readSent(file: string): Sent {
         ...(isId(block, "blk") && { block }),
         text: words,
         ...(about && { about }),
-        ...(typeof language === "string" && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language) && { language }),
+        ...(typeof language === "string" && isLanguage(language) && { language }),
         // With a step gone, the rest would lead somewhere else.
         ...(steps.length > 0 && steps.length === (path as unknown[]).length && { path: steps }),
       },

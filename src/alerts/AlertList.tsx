@@ -5,7 +5,7 @@ import type { Project } from "../story/model";
 import { AlertIcon } from "./AlertIcon";
 import { hideWay, keyOf, showWay, useAlerts, type Way } from "./alerts";
 import type { Alert, Found, Spot } from "./model";
-import { explain, explainAfter, explainStep, placeName } from "./words";
+import { explain, explainAfter, explainStep, placeName, stillThere } from "./words";
 
 /** The alerts about one scene, or one thing in the world. */
 export function AlertsHere({ id }: { id: string }) {
@@ -136,12 +136,16 @@ const most = 100;
 
 /** Everything the checks found, for the inspector. */
 export function AllAlerts() {
+  const project = useProject((p) => p);
   const alerts = useAlerts((s) => s.alerts);
   const notProven = useAlerts((s) => s.notProven);
   const status = useAlerts((s) => s.status);
   const hasStart = useEditor(hasStartScene);
-  const broken = alerts.filter((a) => a.severity === "broken");
-  const warnings = alerts.filter((a) => a.severity === "warning");
+  // Until the next check, these can be about something that was just deleted.
+  const there = alerts.filter((alert) => stillThere(alert.place, project));
+  const spotsThere = (spots: Spot[]) => spots.filter((spot) => stillThere(spot, project));
+  const broken = there.filter((a) => a.severity === "broken");
+  const warnings = there.filter((a) => a.severity === "warning");
   const { softLocks, unreached, speakers, rules } = notProven;
   const isUnproven = softLocks || [unreached, speakers, rules].some((spots) => spots.length > 0);
   return (
@@ -167,9 +171,9 @@ export function AllAlerts() {
                 certain yet.
               </p>
               {softLocks && <p className="mt-2">There may be more dead ends than the ones listed.</p>}
-              <Spots title="Not reached so far" spots={unreached} />
-              <Spots title="Speakers who may not be there" spots={speakers} />
-              <Spots title="Rules that may be broken" spots={rules} />
+              <Spots title="Not reached so far" spots={spotsThere(unreached)} />
+              <Spots title="Speakers who may not be there" spots={spotsThere(speakers)} />
+              <Spots title="Rules that may be broken" spots={spotsThere(rules)} />
             </>
           ) : (
             <p className="text-muted">Nothing can be tried until there is a start scene.</p>

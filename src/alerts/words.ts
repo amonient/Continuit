@@ -102,7 +102,12 @@ export function explain({ place, problem }: Alert, project: Project): string {
     case "unused":
       return "Not used in the story yet.";
     case "contradiction":
-      if (found.words) return `“If ${describe(found.words.when!, project)}” can never be true, so those words are never shown.`;
+      if (found.words) {
+        const { when } = found.words;
+        // The next check will not have this one.
+        if (!when) return "This had a condition that can never be true.";
+        return `“If ${describe(when, project)}” can never be true, so those words are never shown.`;
+      }
       if (part) return `${part} has a condition that can never be true.`;
       if (found.block) return "This has a condition that can never be true.";
       if (place.kind === "rules") return "This condition can never be true, whatever happens in the story.";

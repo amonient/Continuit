@@ -115,6 +115,9 @@ class Editor {
   }
 
   select(selection: Selection | null, { naming = false } = {}) {
+    // A list can be behind the story, and still offer what was deleted.
+    const { project } = this.#state;
+    if (selection && !(project && exists(project, selection))) return;
     // Coming back to a field later starts a new step of undo.
     this.#lastMerge = null;
     const id = selection && "id" in selection ? selection.id : null;

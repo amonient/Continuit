@@ -9,7 +9,17 @@ export const usual = "en";
 const english = new Intl.DisplayNames(["en"], { type: "language" });
 
 export function languageName(code: string): string {
-  return english.of(code) ?? code;
+  try {
+    return english.of(code) ?? code;
+  } catch {
+    // Not a code at all.
+    return code;
+  }
+}
+
+/** Whether a project can have it. The same as `Language` in the engine, which opens no project with another. */
+export function isLanguage(code: string): boolean {
+  return /^(?!(?:aux|con|nul|prn)(?:-|$))[a-z]{2,3}(-[A-Z][a-z]{3})?(-(?:[A-Z]{2}|[0-9]{3}))?$/.test(code);
 }
 
 export const languages: [code: string, name: string][] = codes

@@ -3,6 +3,8 @@
 ## Not released yet
 
 - Fixed: **Project settings** under **Leads here**, on the start scene, left an empty window
+- Fixed: the same happened when choosing something in the alerts that was just deleted, when changing how
+  a wording varies while it had an alert, and with notes from readers in a language that does not exist
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the
   whole window went empty, and your last changes could be lost
 

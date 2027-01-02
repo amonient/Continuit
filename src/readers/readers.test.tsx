@@ -5,6 +5,7 @@ import { editor } from "../editor/editor";
 import type { Move } from "../simulator/model";
 import type { Project } from "../story/model";
 import { blank, desktop, show } from "../test/desktop";
+import { languageName } from "../translate/languages";
 import { forPlayers } from "../translate/texts";
 import { merge, readSent } from "./load";
 import { movesOf, pathOf } from "./path";
@@ -130,4 +131,21 @@ test("says when notes are about another story", async () => {
 
 test("nobody is sent what readers said", () => {
   expect(forPlayers({ ...story, readerNotes: [late] })).not.toHaveProperty("readerNotes");
+});
+
+test.each(["fr", "pt-BR", "zh-Hans", "zh-Hant-TW", "es-419"])("keeps the language %s", (language) => {
+  expect(readSent(sent([{ ...gold, language }])).notes[0]!.language).toBe(language);
+});
+
+test.each(["en-ab-cd", "en-gb", "FR", "con", "fr-", "zh-hans", "en-US-x"])(
+  "leaves out %s, which a project cannot have as a language",
+  (language) => {
+    const [note] = readSent(sent([{ ...gold, language }])).notes;
+    expect(note).toMatchObject({ id: gold.id, text: gold.text });
+    expect(note).not.toHaveProperty("language");
+  },
+);
+
+test("shows the code of a language that has no name", () => {
+  expect(languageName("en-ab-cd")).toBe("en-ab-cd");
 });

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { editor } from "../editor/editor";
 import { desktop, show } from "../test/desktop";
 import { readProject, samples } from "../test/samples";
+import type { Condition } from "../story/model";
 import type { Alert, Problem, Route, RouteStep, Spot } from "./model";
 import { explain, explainAfter, explainStep } from "./words";
 
@@ -126,6 +127,34 @@ describe("Alerts", () => {
     act(() => editor.select({ kind: "alerts" }));
     // Neither the list nor the map may trip over it before the next check.
     expect(inspector().getByRole("heading", { name: "Alerts" })).toBeTruthy();
+  });
+
+  it("lists nothing that was just deleted as not proven", async () => {
+    desktop.tried.notProven = {
+      softLocks: true,
+      unreached: [scene("scn_dawn"), scene("scn_carriage")],
+      speakers: [],
+      rules: [],
+    };
+    show(linear);
+    await userEvent.click(await status().findByRole("button", { name: "Not proven" }));
+    const section = () => within(inspector().getByRole("region", { name: "Not proven" }));
+    expect(section().getAllByRole("button")).toHaveLength(2);
+    act(() => editor.edit((p) => void delete p.scenes["scn_dawn"]));
+    expect(section().getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("copes with a condition that was just taken away", async () => {
+    const project = structuredClone(linear);
+    const when = { type: "day", compare: "<", value: 0 } as unknown as Condition;
+    project.world.wordings = [{ id: "wrd_sky", name: "Sky", cases: [{ id: "cas_a", when, text: "red" }] }];
+    desktop.instant = [alert({ kind: "wordings", id: "wrd_sky", part: "cas_a" }, { type: "contradiction" })];
+    show(project);
+    act(() => editor.select({ kind: "wordings", id: "wrd_sky" }));
+    expect(await inspector().findByText(/those words are never shown/)).toBeTruthy();
+    await userEvent.selectOptions(inspector().getByLabelText("It changes"), "random");
+    expect(inspector().getByText("This had a condition that can never be true.")).toBeTruthy();
+    expect(editor.state.project!.world.wordings[0]!.varies).toBe("random");
   });
 
   it("puts every kind of problem into words", () => {

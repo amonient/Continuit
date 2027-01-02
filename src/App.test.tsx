@@ -71,6 +71,20 @@ describe("Projects", () => {
   });
 });
 
+describe("Choosing something that is not there any more", () => {
+  it.each([
+    { kind: "scenes", id: "scn_gone" },
+    { kind: "npcs", id: "npc_gone" },
+    { kind: "translation", language: "fr" },
+  ] as const)("changes nothing: $kind", (gone) => {
+    show(blank);
+    const { selection, highlight } = editor.state;
+    act(() => editor.select(gone));
+    expect(editor.state.selection).toEqual(selection);
+    expect(editor.state.highlight).toEqual(highlight);
+  });
+});
+
 describe("What leads to the start scene", () => {
   it("includes the project settings, and opens them", async () => {
     const project = readProject(samples.linear);

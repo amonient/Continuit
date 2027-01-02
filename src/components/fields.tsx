@@ -85,27 +85,49 @@ interface NumberProps {
 /** The largest amounts the story format can hold. */
 const largest = 2_147_483_647;
 
+/** What is wrong with what was typed, but not when it is only half there. */
+function whyNot(text: string, min: number): string | null {
+  const typed = text.trim();
+  if (typed === "" || typed === "-") return null;
+  if (!/^-?\d+$/.test(typed)) return "Only whole numbers.";
+  if (Number(typed) > largest) return `At most ${largest.toLocaleString("en")}.`;
+  if (Number(typed) >= min) return null;
+  return min === -largest ? `At least ${min.toLocaleString("en")}.` : `Only ${min} or more.`;
+}
+
 export function NumberInput({ value, onChange, label, min = -largest, className = "w-full" }: NumberProps) {
   const merge = useId();
   // Half-typed numbers, such as "-", stay here until they mean something.
   // They give way when the value changes some other way, such as by undo.
   const [draft, setDraft] = useState<{ text: string; value: number } | null>(null);
+  const shown = draft?.value === value ? draft.text : String(value);
+  const problem = draft && whyNot(shown, min);
   return (
-    <input
-      type="text"
-      inputMode="numeric"
-      className={`${box} h-9 text-right tabular-nums ${className}`}
-      aria-label={label}
-      value={draft?.value === value ? draft.text : String(value)}
-      onChange={(event) => {
-        const text = event.target.value;
-        const number = Number(text);
-        const valid = /^\s*-?\d+\s*$/.test(text) && number >= min && number <= largest;
-        setDraft({ text, value: valid ? number : value });
-        if (valid) onChange(number, merge);
-      }}
-      onBlur={() => setDraft(null)}
-    />
+    <span className={`relative block ${className}`}>
+      <input
+        type="text"
+        inputMode="numeric"
+        className={`${box} h-9 w-full text-right tabular-nums`}
+        aria-label={label}
+        aria-invalid={problem ? true : undefined}
+        value={shown}
+        onChange={(event) => {
+          const text = event.target.value;
+          const isNumber = /\d/.test(text) && whyNot(text, min) === null;
+          setDraft({ text, value: isNumber ? Number(text) : value });
+          if (isNumber) onChange(Number(text), merge);
+        }}
+        onBlur={() => setDraft(null)}
+      />
+      {problem && (
+        <span
+          role="alert"
+          className="absolute top-full left-1/2 z-10 mt-1 w-max max-w-40 -translate-x-1/2 rounded-[3px] border border-line bg-paper px-2 py-1 text-left font-normal text-ink shadow-xl"
+        >
+          {problem}
+        </span>
+      )}
+    </span>
   );
 }
 

@@ -45,6 +45,13 @@
 - Large animated pictures keep moving. Before, only their first moment was left
 - Continuit now says so when the guide does not open, or when an update can no longer be stopped
 - An update that stops coming in is given up after 20 seconds
+- Number fields say why they do not take what you type, and a stat or faction whose lowest is above its
+  highest says so
+- Fixed: a new block could take the focus again when it came back by redo
+- **Find and replace** finds the names of your own details too
+- The first screen shows the new name of a project as soon as it is saved
+- Versions that Continuit named itself, such as *Changed outside Continuit*, stayed forever. They now get
+  fewer after a month. Those that you name stay
 
 Export web pages again to fix those that readers already have.
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the

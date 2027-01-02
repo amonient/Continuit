@@ -22,6 +22,10 @@ const ENDING: &str = ".json.gz";
 const MINUTE: u64 = 60;
 const DAY: u64 = 24 * 60 * MINUTE;
 
+/// What Continuit calls versions by itself. The interface gives the second.
+const OUTSIDE: &str = "Changed outside Continuit";
+const AUTOMATIC: [&str; 2] = [OUTSIDE, "Before going back"];
+
 /// What a version has in its first line, so that listing them reads no more.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct About {
@@ -141,7 +145,8 @@ fn keep(root: &Path, project: &Project, label: &str, now: u64) -> io::Result<u64
 }
 
 /// Keeps every version of the last day, then the last one of each day, and
-/// after a month the last one of each week.
+/// after a month the last one of each week. Those that the author named stay,
+/// and those that Continuit named stay for a month.
 fn thin_out(root: &Path, now: u64) -> io::Result<()> {
     let mut seen = HashSet::new();
     for id in ids(root)?.into_iter().rev() {
@@ -154,7 +159,8 @@ fn thin_out(root: &Path, now: u64) -> io::Result<()> {
             continue;
         }
         // One that cannot be read may still have a name, so it stays.
-        if reader(root, id).is_ok_and(|(about, _)| about.label.is_empty()) {
+        let is_spare = |label: &str| label.is_empty() || (span > DAY && AUTOMATIC.contains(&label));
+        if reader(root, id).is_ok_and(|(about, _)| is_spare(&about.label)) {
             fs::remove_file(file(root, id))?;
         }
     }
@@ -176,7 +182,7 @@ pub fn before_change(root: &Path, project: &Project) {
 
 /// Keeps what someone else made of the project, before it is replaced.
 pub fn before_overwriting(root: &Path, project: &Project) -> io::Result<()> {
-    keep(root, project, "Changed outside Continuit", now()).map(|_| ())
+    keep(root, project, OUTSIDE, now()).map(|_| ())
 }
 
 /// Copies files that cannot be read as a project, before they are replaced.
@@ -365,6 +371,25 @@ mod tests {
         assert!((10..=13).contains(&aged(30, 101)), "{}", aged(30, 101));
         assert_eq!(left.last().unwrap().about.label, "Keep me");
         assert_eq!(left[0].id, now);
+    }
+
+    #[test]
+    fn what_continuit_named_itself_gets_fewer_after_a_month() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = Project::new("Small");
+        let start = NOW / (7 * DAY) * (7 * DAY);
+        let labels = [OUTSIDE, "Before going back", "Mine", ""];
+        for (step, label) in (0..).zip(labels) {
+            keep(dir.path(), &project, label, start + step * MINUTE).unwrap();
+        }
+        let left = || {
+            let listed = list(dir.path()).unwrap().into_iter();
+            listed.map(|v| v.about.label).collect::<Vec<_>>()
+        };
+        thin_out(dir.path(), start + 29 * DAY).unwrap();
+        assert_eq!(left(), ["", "Mine", "Before going back", OUTSIDE]);
+        thin_out(dir.path(), start + 31 * DAY).unwrap();
+        assert_eq!(left(), ["", "Mine"]);
     }
 
     #[test]

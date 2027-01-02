@@ -119,6 +119,8 @@ export function BlockList({ value, marks, onChange }: Props) {
               block={block}
               marks={marks}
               takesFocus={block.id === added}
+              // Only once, and not again when it comes back by redo.
+              onFocused={() => setAdded(null)}
               isDragged={dragged === index}
               onDragStart={() => setDragged(index)}
               onDragEnd={() => {
@@ -170,6 +172,7 @@ interface BlockProps {
   block: Block;
   marks: Marks;
   takesFocus: boolean;
+  onFocused: () => void;
   isDragged: boolean;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -180,7 +183,7 @@ interface BlockProps {
 }
 
 function BlockEditor(props: BlockProps) {
-  const { block, marks, takesFocus, isDragged, onUp, onDown, onRemove, onChange } = props;
+  const { block, marks, takesFocus, onFocused, isDragged, onUp, onDown, onRemove, onChange } = props;
   const { onDragStart, onDragEnd } = props;
   const mark = marks.get(block.id);
   const card = useRef<HTMLDivElement>(null);
@@ -190,6 +193,7 @@ function BlockEditor(props: BlockProps) {
     // What is said comes before who says it, which is above it.
     const find = (what: string) => card.current?.querySelector<HTMLElement>(what);
     (find("textarea") ?? find("[data-body] input"))?.focus();
+    onFocused();
   }, [takesFocus]);
 
   return (

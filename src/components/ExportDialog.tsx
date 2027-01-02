@@ -128,7 +128,10 @@ function ExportAs({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const { about, care, place, extension, exportsKey, run: write } = kinds[kind];
   const isGame = kind === "unity" || kind === "godot";
   const path = useEditor((s) => s.path);
-  const [to, setTo] = useState<string | null>(() => lastExports(kind)[path] ?? null);
+  const [to, setTo] = useState<string | null>(() => {
+    const last: unknown = lastExports(kind)[path];
+    return typeof last === "string" ? last : null;
+  });
   const [state, setState] = useState<"ready" | "busy" | "done" | Failure>("ready");
 
   async function choose(): Promise<string | null> {

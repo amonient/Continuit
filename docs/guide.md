@@ -662,6 +662,9 @@ You can undo both. If the story was also changed outside Continuit and you choos
 in the files is kept as a version too. Files that cannot be read as a story are copied to a folder in
 `history` instead, whose name begins with `replaced`.
 
+Continuit calls such versions *Before going back* and *Changed outside Continuit*. They stay for a month, and
+then get fewer like the rest. To keep what is in one for good, go back to it and give that a name.
+
 ## Your files
 
 A project is an ordinary folder. Copy it to make a backup, or keep it in Git to work

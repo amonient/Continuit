@@ -108,8 +108,8 @@ export function Versions() {
         </AddButton>
         <h2 className="mt-1 text-xl font-semibold">Earlier versions</h2>
         <p className="text-muted">
-          While you write, Continuit keeps the story as it was every ten minutes. Older versions get fewer. Those with a
-          name stay.
+          While you write, Continuit keeps the story as it was every ten minutes. Older versions get fewer. Those that
+          you name stay.
         </p>
       </div>
       <KeepThis

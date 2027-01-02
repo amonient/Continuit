@@ -65,7 +65,10 @@ export function places(project: Project): Place[] {
     });
     add(["picture", "description"], scene.picture?.description, "Picture", "script");
     add(["notes"], scene.notes, "Notes", "notes");
-    scene.details?.forEach(({ name, text }, d) => add(["details", d, "text"], text, name || "Detail", "notes"));
+    scene.details?.forEach(({ name, text }, d) => {
+      add(["details", d, "name"], name, "Name of a detail", "notes");
+      add(["details", d, "text"], text, name || "Detail", "notes");
+    });
   }
 
   for (const kind of worldKinds) {
@@ -94,7 +97,10 @@ export function places(project: Project): Place[] {
       }
       add(["notes"], entity.notes, "Notes", "notes");
       const { details = [] } = entity as { details?: Detail[] };
-      details.forEach(({ name, text }, d) => add(["details", d, "text"], text, name || "Detail", "notes"));
+      details.forEach(({ name, text }, d) => {
+        add(["details", d, "name"], name, "Name of a detail", "notes");
+        add(["details", d, "text"], text, name || "Detail", "notes");
+      });
     });
   }
 

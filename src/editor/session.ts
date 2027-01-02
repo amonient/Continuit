@@ -73,6 +73,7 @@ async function saveOnce(overwrite: boolean, isQuiet = false): Promise<boolean> {
       await platform.saveProject(path, project, overwrite);
       retryIn = firstRetry;
       editor.wasSaved(project);
+      if (project.settings.name !== saved?.settings.name) remember(path, project.settings.name);
       return true;
     } catch (error) {
       const failure = platform.asFailure(error);
@@ -135,6 +136,7 @@ function leave(saved: Project | null) {
 export async function reload() {
   const opened = await platform.openProject(editor.state.path);
   editor.open(opened.path, opened.project);
+  remember(opened.path, opened.project.settings.name);
 }
 
 // ---- Recent projects ----
@@ -146,22 +148,33 @@ export interface Recent {
 
 const recentKey = "continuit.recent";
 
+function isRecent(one: unknown): one is Recent {
+  const { path, name } = (one ?? {}) as Partial<Recent>;
+  return typeof path === "string" && typeof name === "string";
+}
+
 export function recentProjects(): Recent[] {
   try {
     const list: unknown = JSON.parse(localStorage.getItem(recentKey) ?? "[]");
-    return Array.isArray(list) ? list : [];
+    return Array.isArray(list) ? list.filter(isRecent) : [];
   } catch {
     return [];
   }
 }
 
 function remember(path: string, name: string) {
-  forget(path);
-  const list = [{ path, name }, ...recentProjects()].slice(0, 8);
-  localStorage.setItem(recentKey, JSON.stringify(list));
+  const others = recentProjects().filter((recent) => recent.path !== path);
+  keepRecent([{ path, name }, ...others].slice(0, 8));
 }
 
 export function forget(path: string) {
-  const list = recentProjects().filter((recent) => recent.path !== path);
-  localStorage.setItem(recentKey, JSON.stringify(list));
+  keepRecent(recentProjects().filter((recent) => recent.path !== path));
+}
+
+function keepRecent(list: Recent[]) {
+  try {
+    localStorage.setItem(recentKey, JSON.stringify(list));
+  } catch {
+    // Only the list on the start screen is out of date then.
+  }
 }

@@ -48,6 +48,19 @@ test("replaces everywhere, and keeps to one part when asked", () => {
   expect([project.scenes.scn_a!.name, project.settings.name]).toEqual(["Quay", "The quay"]);
 });
 
+test("finds the names of details", () => {
+  const project = story();
+  project.scenes.scn_a!.details = [{ name: "Home", text: "" }];
+  const found = search(places(project), { ...plain, find: "home", with: "house" }, project.world);
+  expect(found.map(({ place: { title, type, part } }) => [title, type, part])).toEqual([
+    ["Harbour", "Name of a detail", "notes"],
+    ["Mara", "Name of a detail", "notes"],
+  ]);
+  replace(project, found);
+  expect(project.scenes.scn_a!.details).toEqual([{ name: "House", text: "" }]);
+  expect(project.world.npcs[0]!.details).toEqual([{ name: "House", text: "By the harbour" }]);
+});
+
 test("follows capitals unless the author chose them", () => {
   const texts = ["Harbour, harbour, HARBOUR"];
   expect(lines({ find: "harbour", with: "quay" }, ...texts)).toEqual(["Quay, quay, QUAY"]);

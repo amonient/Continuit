@@ -493,6 +493,7 @@ function Specifics({ kind, entity, onChange }: SpecificsProps): ReactNode {
               </Field>
             ))}
           </div>
+          {score.min > score.max && <p className="text-warning-ink">The lowest is above the highest.</p>}
           <ReadersSee thing={score} onChange={onChange} />
         </>
       );

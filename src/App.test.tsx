@@ -406,6 +406,49 @@ describe("Editing", () => {
     expect(editor.state.project!.scenes).toEqual(project.scenes);
   });
 
+  it("says why a number cannot be used, and when the limits are the wrong way round", async () => {
+    const stat = { id: "stt_x", name: "Nerve", min: 0, start: 1, max: 5 };
+    show({ ...blank, world: { ...blank.world, stats: [stat], items: [{ id: "itm_x", name: "Rope", max: 3 }] } });
+    act(() => editor.select({ kind: "items", id: "itm_x" }));
+    const most = inspector().getByRole("textbox", { name: "Most they can hold" });
+    await userEvent.clear(most);
+    // Nothing is wrong with a number that is still to come.
+    expect(inspector().queryByRole("alert")).toBeNull();
+    await userEvent.type(most, "-");
+    expect(inspector().queryByRole("alert")).toBeNull();
+    await userEvent.type(most, "2");
+    expect(inspector().getByRole("alert").textContent).toBe("Only 0 or more.");
+    expect(most.getAttribute("aria-invalid")).toBe("true");
+    await userEvent.clear(most);
+    await userEvent.type(most, "1.5");
+    expect(inspector().getByRole("alert").textContent).toBe("Only whole numbers.");
+    await userEvent.clear(most);
+    await userEvent.type(most, "9999999999");
+    expect(inspector().getByRole("alert").textContent).toBe("At most 2,147,483,647.");
+    await userEvent.tab();
+    expect(inspector().queryByRole("alert")).toBeNull();
+
+    act(() => editor.select({ kind: "stats", id: "stt_x" }));
+    const wrong = "The lowest is above the highest.";
+    expect(inspector().queryByText(wrong)).toBeNull();
+    await userEvent.type(inspector().getByLabelText("Lowest"), "9");
+    expect(editor.state.project!.world.stats[0]!.min).toBe(9);
+    expect(inspector().getByText(wrong)).toBeTruthy();
+  });
+
+  it("does not take the focus to a new block that comes back by redo", async () => {
+    show(blank);
+    await userEvent.click(inspector().getByRole("button", { name: "Add dialogue" }));
+    const line = () => inspector().getByRole("listitem", { name: "Dialogue, block 1" });
+    expect(line().contains(document.activeElement)).toBe(true);
+    act(() => editor.undo());
+    const name = inspector().getByLabelText("Name");
+    act(() => name.focus());
+    act(() => editor.redo());
+    expect(line()).toBeTruthy();
+    expect(document.activeElement).toBe(name);
+  });
+
   it("says so when the guide cannot be opened", async () => {
     show(blank);
     desktop.faults["show_guide"] = "fails";

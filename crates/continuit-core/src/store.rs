@@ -577,18 +577,36 @@ pub fn write(path: &Path, content: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let temporary = path.with_extension("json.tmp");
-    let result = fs::File::create(&temporary)
-        .and_then(|mut file| {
-            file.write_all(content)?;
-            file.sync_all()
-        })
+    let (temporary, mut file) = create_beside(path)?;
+    let result = (file.write_all(content))
+        .and_then(|()| file.sync_all())
+        // Windows does not move a file that is open.
+        .map(|()| drop(file))
         .and_then(|()| fs::rename(&temporary, path));
     if result.is_err() {
         // The original error matters more than a leftover temporary file.
         let _ = fs::remove_file(&temporary);
     }
     result
+}
+
+/// Makes a file to write to first. One that is there already is never used, as
+/// it can be someone's own.
+fn create_beside(path: &Path) -> io::Result<(PathBuf, fs::File)> {
+    let name = path.file_name().unwrap_or_default();
+    let mut count = 1;
+    loop {
+        let mut beside = name.to_owned();
+        beside.push(match count {
+            1 => ".tmp".to_owned(),
+            _ => format!(".{count}.tmp"),
+        });
+        let beside = path.with_file_name(beside);
+        match fs::File::create_new(&beside) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => count += 1,
+            result => return result.map(|file| (beside, file)),
+        }
+    }
 }
 
 fn io_error(file: &str, source: io::Error) -> StoreError {

@@ -84,3 +84,31 @@ test("copies of a copy get names of their own", () => {
   const names = [1, 2, 3].map(() => project.scenes[duplicateScene(project, id, scene)]!.name);
   expect(names).toEqual([`${scene.name} copy`, `${scene.name} copy 2`, `${scene.name} copy 3`]);
 });
+
+const inFrench = (texts: Record<string, string>) => ({
+  fr: { texts: Object.fromEntries(Object.entries(texts).map(([key, to]) => [key, { from: "x", to }])) },
+});
+
+test("a copy of a scene is translated as far as the scene was", () => {
+  const project = structuredClone(readProject(samples.linear));
+  const scene = project.scenes.scn_platform!;
+  const option = (of: typeof scene) => of.blocks.flatMap((block) => (block.type === "choice" ? block.options : []))[0]!.id;
+  const line = scene.blocks[0]!.id;
+  project.translations = inFrench({ [line]: "Le quai", [option(scene)]: "Oui", "picture:scn_platform": "Un quai", scn_platform: "Quai" });
+  const copy = duplicateScene(project, "scn_platform", scene);
+  const { texts } = project.translations.fr!;
+  expect(texts[project.scenes[copy]!.blocks[0]!.id]).toEqual({ from: "x", to: "Le quai" });
+  expect(texts[option(project.scenes[copy]!)]!.to).toBe("Oui");
+  expect(texts[`picture:${copy}`]!.to).toBe("Un quai");
+  // The copy has another name.
+  expect(Object.keys(texts)).toHaveLength(7);
+});
+
+test("knows which translations show something", () => {
+  const project = structuredClone(readProject(samples.linear));
+  const line = project.scenes.scn_platform!.blocks[0]!.id;
+  project.world.items.push({ id: "itm_new", name: "New", max: 1 });
+  project.translations = inFrench({ [line]: "Avec {itm_new}", blk_gone: "{itm_letter}", itm_new: "Neuf" });
+  expect(findUses(project, "itm_new")).toEqual([{ kind: "translation", id: "fr", name: "French translation" }]);
+  expect(findUses(project, "itm_letter").some(({ kind }) => kind === "translation")).toBe(false);
+});

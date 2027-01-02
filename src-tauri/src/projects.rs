@@ -279,7 +279,7 @@ fn check_place(path: &Path, to: &Path, is_export: fn(&[u8]) -> bool) -> Result<(
     if !to.is_absolute() {
         return Err(Failure::new("Choose where to put the file."));
     }
-    if to.starts_with(path) {
+    if is_inside(to, path) {
         return Err(Failure::new(
             "This is inside the project's own folder. Choose another place.",
         ));
@@ -300,6 +300,16 @@ fn check_place(path: &Path, to: &Path, is_export: fn(&[u8]) -> bool) -> Result<(
         ));
     }
     Ok(())
+}
+
+/// Whether a file is, or would be, somewhere in a folder, however its path is
+/// written.
+fn is_inside(file: &Path, folder: &Path) -> bool {
+    let real = (file.parent()).and_then(|parent| parent.canonicalize().ok());
+    match (real, folder.canonicalize()) {
+        (Some(parent), Ok(folder)) => parent.starts_with(folder),
+        _ => file.starts_with(folder),
+    }
 }
 
 impl OpenProject {
@@ -389,7 +399,25 @@ fn create_from(parent: &Path, mut project: Project) -> Result<(Store, Opened), F
 fn folder_name(name: &str) -> String {
     let allowed = |c: &char| !c.is_control() && !r#"<>:"/\|?*"#.contains(*c);
     let name: String = name.chars().filter(allowed).collect();
-    name.trim().trim_end_matches(['.', ' ']).to_owned()
+    let name = name.trim().trim_end_matches(['.', ' ']);
+    if is_reserved(name) {
+        format!("Story {name}")
+    } else {
+        name.to_owned()
+    }
+}
+
+/// Whether Windows keeps a name for a device, which it does whatever follows
+/// the first dot.
+fn is_reserved(name: &str) -> bool {
+    let name = name.split('.').next().unwrap_or_default();
+    let name = name.trim_end().to_ascii_uppercase();
+    let port = (name.strip_prefix("COM")).or_else(|| name.strip_prefix("LPT"));
+    ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&name.as_str())
+        || port.is_some_and(|number| {
+            let mut number = number.chars();
+            matches!(number.next(), Some('1'..='9' | '¹' | '²' | '³')) && number.next().is_none()
+        })
 }
 
 #[cfg(test)]
@@ -508,6 +536,60 @@ mod tests {
         }
         let kept = fs::read_to_string(game.join("package.json")).unwrap();
         assert_eq!(kept, r#"{"name": "mine"}"#);
+    }
+
+    #[test]
+    fn no_way_of_writing_it_puts_an_export_in_the_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_, opened) = create(dir.path(), "Story").unwrap();
+        fs::create_dir(dir.path().join("Game")).unwrap();
+        let export_to = |to: PathBuf| {
+            export(&Export {
+                path: opened.path.clone(),
+                to,
+                project: opened.project.clone(),
+            })
+        };
+        assert!(export_to(dir.path().join("Game/../Story/story.json")).is_err());
+        assert!(export_to(opened.path.join("../Game/story.json")).is_ok());
+        #[cfg(windows)]
+        assert!(export_to(dir.path().join("STORY/story.json")).is_err());
+        assert!(!opened.path.join("story.json").exists());
+    }
+
+    #[test]
+    fn an_export_leaves_files_with_names_like_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_, opened) = create(dir.path(), "Story").unwrap();
+        let mine = dir.path().join("story.json.tmp");
+        fs::write(&mine, "mine").unwrap();
+        export(&Export {
+            path: opened.path,
+            to: dir.path().join("story.json"),
+            project: opened.project,
+        })
+        .unwrap();
+        assert_eq!(fs::read_to_string(mine).unwrap(), "mine");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 3);
+    }
+
+    #[test]
+    fn a_project_can_have_a_name_that_windows_keeps_for_itself() {
+        for (name, folder) in [
+            ("CON", "Story CON"),
+            ("nul.txt", "Story nul.txt"),
+            ("Aux .b", "Story Aux .b"),
+            ("lpt1", "Story lpt1"),
+            ("COM²", "Story COM²"),
+            ("Con artists", "Con artists"),
+            ("com10", "com10"),
+        ] {
+            assert_eq!(folder_name(name), folder);
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let (_, opened) = create(dir.path(), "CON").unwrap();
+        assert_eq!(opened.project.settings.name, "CON");
+        assert!(Store::open(dir.path().join("Story CON")).is_ok());
     }
 
     #[test]

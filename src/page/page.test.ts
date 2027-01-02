@@ -1012,6 +1012,7 @@ test("begins in the reader's language, and can go on in another", async () => {
   const picker = id("language") as HTMLSelectElement;
   expect([...picker.options].map((o) => [o.value, o.textContent])).toEqual([["en", "English"], ["ar", "العربية"], ["fr", "français"]]);
   expect([picker.value, picker.ariaLabel, document.title, document.documentElement.lang]).toEqual(["fr", "Langue", "Le bac de nuit", "fr"]);
+  press("Begin");
   expect(said()).toEqual(["Eau noire, Toi."]);
   press("Continuer");
   // What is missing is as the author wrote it, and says so to screen readers.
@@ -1194,4 +1195,50 @@ test("has nothing about sound without any", async () => {
   await open(lamp(), { sounds: {}, music: { scn_jetty: "silence" } });
   expect(said()).toEqual(["<b>Dark</b> water."]);
   expect(id("sound").hidden).toBe(true);
+});
+
+test("starting again is kept before the reader begins", async () => {
+  const story = lamp(({ jetty }) => void (jetty.blocks[0] = line("blk_a", "Hello {player}.")));
+  await open(story);
+  press("Begin");
+  press("Continue");
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  id("again").click();
+  await open(story);
+  expect(buttons().map((b) => b.textContent)).toEqual(["Begin"]);
+
+  // Also where what was kept before could not be read.
+  const key = localStorage.key(0)!;
+  localStorage.setItem(key, JSON.stringify({ moves: [{ type: "strange" }], name: "Ash" }));
+  await open(story);
+  press("Continue");
+  id("again").click();
+  await open(story);
+  expect(buttons().map((b) => b.textContent)).toEqual(["Begin"]);
+});
+
+test("asks for a name that only a translation uses, when it is read in that", async () => {
+  speakers(["en"]);
+  const story = { ...lamp(), translations: { fr: { blk_a: "Bonjour {player}." } } };
+  const pick = (language: string) => {
+    const picker = id("language") as HTMLSelectElement;
+    picker.value = language;
+    picker.dispatchEvent(new Event("change"));
+  };
+  await open(story);
+  expect(id("now").querySelector("#name")).toBeNull();
+  pick("fr");
+  id("now").querySelector<HTMLInputElement>("#name")!.value = "Ash";
+  press("Begin");
+  expect(said()).toEqual(["Bonjour Ash."]);
+
+  // Nobody who is on their way has to start again for it.
+  localStorage.clear();
+  await open(story);
+  press("Continue");
+  pick("fr");
+  expect(said()[0]).toBe("Bonjour Player.");
+  await open(story);
+  expect(id("now").querySelector("#name")).toBeNull();
+  expect(said()[0]).toBe("Bonjour Player.");
 });

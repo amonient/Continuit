@@ -1,10 +1,13 @@
+import { languageName } from "../translate/languages";
+import { originals } from "../translate/texts";
 import type { WorldKind } from "./create";
 import type { Project } from "./model";
 import { valuesIn } from "./text";
 
 /** Somewhere that refers to a thing. */
 export interface Use {
-  kind: "project" | "scenes" | WorldKind;
+  kind: "project" | "scenes" | "translation" | WorldKind;
+  /** The language, for a translation. */
   id: string;
   name: string;
 }
@@ -12,6 +15,7 @@ export interface Use {
 /**
  * Finds everything that refers to an ID. References are always whole IDs, so
  * looking at every value finds them all without knowing where they can be.
+ * Translations of texts that are gone do not count.
  */
 export function findUses(project: Project, id: string): Use[] {
   const uses: Use[] = [];
@@ -26,6 +30,15 @@ export function findUses(project: Project, id: string): Use[] {
       if (entity.id !== id && references(entity).has(id)) {
         uses.push({ kind, id: entity.id, name: entity.name });
       }
+    }
+  }
+  for (const [language, { texts }] of Object.entries(project.translations ?? {})) {
+    const shows = ({ key, isScript }: { key: string; isScript: boolean }) => {
+      const to = isScript && texts[key]?.to;
+      return to && to.includes(id) && valuesIn(to).includes(id);
+    };
+    if (originals(project).some(shows)) {
+      uses.push({ kind: "translation", id: language, name: `${languageName(language)} translation` });
     }
   }
   return uses.sort(byName);

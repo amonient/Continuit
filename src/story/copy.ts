@@ -26,6 +26,31 @@ export function copyBlocks(blocks: Block[]): Block[] {
   });
 }
 
+/** A block's own ID, and those of its parts. */
+export function idsOf(block: Block): string[] {
+  const parts =
+    block.type === "choice"
+      ? block.options
+      : block.type === "check"
+        ? block.branches
+        : block.type === "chance"
+          ? block.outcomes
+          : [];
+  return [block.id, ...parts.map(({ id }) => id)];
+}
+
+/** Gives copies the translations of what they are copies of. */
+export function copyTranslations(project: Project, blocks: readonly Block[], copies: readonly Block[]) {
+  const from = blocks.flatMap(idsOf);
+  copyTexts(project, copies.flatMap(idsOf).map((to, index) => [from[index]!, to]));
+}
+
+function copyTexts(project: Project, keys: [from: string, to: string][]) {
+  for (const { texts } of Object.values(project.translations ?? {})) {
+    for (const [from, to] of keys) if (texts[from]) texts[to] = { ...texts[from] };
+  }
+}
+
 /**
  * Adds a copy of a scene beside it, and returns its ID. What the scene says
  * about itself, such as a link back to its start, the copy says about itself.
@@ -38,6 +63,9 @@ export function duplicateScene(project: Project, id: string, scene: Scene): stri
   for (let n = 2; names.has(name); n++) name = `${base} ${n}`;
   project.layout.scenes[copy] = freeSpot(project, id);
   project.scenes[copy] = { ...retarget(scene, id, copy), name, blocks: copyBlocks(retarget(scene.blocks, id, copy)) };
+  copyTranslations(project, scene.blocks, project.scenes[copy].blocks);
+  // Not that of its name, which is another.
+  copyTexts(project, [[`picture:${id}`, `picture:${copy}`]]);
   return copy;
 }
 

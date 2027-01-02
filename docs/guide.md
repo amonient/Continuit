@@ -312,6 +312,7 @@ what is said. To change what happens, use an *only if* or a check.
   scene. **Paste** then appears in every scene of the project.
 - The copy button at the top of a scene duplicates it. The copy leads to the same places, and
   nothing leads to the copy yet.
+- Copies keep their translations. Only the new name of a scene still needs one.
 
 ### Your own details
 

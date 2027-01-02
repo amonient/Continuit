@@ -5,7 +5,7 @@ import type { Severity } from "../alerts/model";
 import { copy, useCopied } from "../editor/clipboard";
 import { editor, useProject } from "../editor/editor";
 import { anyOtherAnswer, optionName } from "../story/answers";
-import { copyBlocks } from "../story/copy";
+import { copyBlocks, copyTranslations } from "../story/copy";
 import { arePercentages, share } from "../story/chance";
 import { newBlock, newBranch, newOption, newOutcome, unsetId } from "../story/create";
 import { limitOf } from "../story/limits";
@@ -71,7 +71,10 @@ export function BlockList({ value, marks, onChange }: Props) {
   function paste() {
     const blocks = copyBlocks([...copied]);
     setAdded(blocks[0]!.id);
-    onChange([...value, ...blocks]);
+    editor.together(() => {
+      onChange([...value, ...blocks]);
+      editor.edit((p) => copyTranslations(p, copied, blocks));
+    });
   }
 
   function drop() {

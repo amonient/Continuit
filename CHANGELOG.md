@@ -33,6 +33,13 @@
 - Fixed: in Unity and Godot, a game that was saved where the story was stuck stayed stuck after you
   mended the story. Update the player in your game for this
 - Fixed: when Twine passages had the same name, only the last was imported
+- Copies of scenes and blocks keep their translations
+- When you delete something, the translations that still show it are listed too
+- Fixed: a project could not be made with a name that Windows keeps for itself, such as "CON"
+- Fixed: a file could be exported into the project's own folder when its path was written in another way
+- Fixed: an export could replace a file of yours with a name that ends in `.json.tmp`
+- Fixed: on web pages, **Start again** was forgotten when the reader left before they pressed **Begin**.
+  A page also asks for a name now when only the translation that is read uses it
 
 Export web pages again to fix those that readers already have.
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the

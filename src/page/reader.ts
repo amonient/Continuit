@@ -64,6 +64,9 @@ const mostRolls = 1000;
 /** What takes the reader, or chance, to get past. */
 const isStop = ({ type }: PlayEvent) => ["line", "picked", "chanced", "roaming"].includes(type);
 
+/** Whether it was the reader who did something, and not chance. */
+const isReaders = (move: Move) => move.type !== "chance";
+
 export function read(story: Bundle, playWith: Play, look: Look = {}) {
   const [title, back, again, places, status, sound, limits, cover, told, now] = [
     "title",
@@ -82,13 +85,14 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   const { npcs = [], areas = [], wordings = [], answers = [] } = story.world;
   const place = `continuit:${story.start ?? ""}:${story.name}`;
   const hasName = (text = "") => valuesIn(text).includes("player");
-  const usesName =
+  const showsName =
     story.scenes.some((scene) =>
       scene.blocks.some((block) => {
         if (block.type === "dialogue") return hasName(block.text);
         return block.type === "choice" && (hasName(block.prompt) || block.options.some((o) => hasName(o.text)));
       }),
-    ) || wordings.some(({ text, cases = [] }) => hasName(text) || cases.some((one) => hasName(one.text)));
+    ) ||
+    wordings.some(({ text, cases = [] }) => hasName(text) || cases.some((one) => hasName(one.text)));
 
   const hasLimits = story.scenes.some(({ blocks }) => blocks.some((b) => b.type === "choice" && limitOf(b)));
   const endings = story.scenes.filter(({ next }) => next === "ending").map(({ id }) => id);
@@ -102,15 +106,17 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   /** Nothing when the author never said. */
   const original = story.language ?? (languages.length > 1 ? "en" : undefined);
   let language = languages.find((each) => each === picked) ?? preferred(languages);
+  /** In the language it is read in. A translation can use the name where the author did not. */
+  const usesName = () => showsName || Object.values(story.translations?.[language] ?? {}).some(hasName);
   const sounds = Object.keys(look.sounds ?? {}).length > 0 ? soundsOf(look.sounds!) : undefined;
   /**
    * Whether the reader has yet to begin, by saying what they are called. They
    * also have to do something before a browser lets the first line be heard.
    */
-  const isReadable = canPlay(moves, seed);
+  let isReadable = canPlay(moves, seed);
   // The story can always be played from the beginning.
   if (!isReadable) moves = [];
-  let isToBegin = (usesName && name === null) || (sounds !== undefined && moves.length === 0);
+  let isToBegin = needsName() || (sounds !== undefined && moves.length === 0);
   let hasEnded = false;
   /** What is not as it was when the story began. */
   let facts: Fact[] = [];
@@ -118,6 +124,11 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   let stopClock = () => {};
   /** How many events are on the page already. */
   let shown = 0;
+
+  /** Not once they are on their way, as they would have to start again. */
+  function needsName(): boolean {
+    return name === null && !moves.some(isReaders) && usesName();
+  }
 
   // ---- The reader's place ----
 
@@ -152,10 +163,11 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   function keep() {
     // A newer page can still read it, so it stays until there is something to put in its place.
     if (!isReadable && !moves.some(isReaders)) return;
+    isReadable = true;
     try {
       const kept = {
         moves,
-        name: isToBegin && usesName ? null : name,
+        name: isToBegin && usesName() ? null : name,
         language: picked,
         isQuiet: isQuiet || undefined,
         isUnhurried: isUnhurried || undefined,
@@ -545,10 +557,10 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     const label = own("label", "aside", "name");
     label.htmlFor = "name";
     const begin = own("button", "continue", "begin");
-    const form = make("form", "", ...(usesName ? [label, input] : []), begin);
+    const form = make("form", "", ...(usesName() ? [label, input] : []), begin);
     form.onsubmit = (event) => {
       event.preventDefault();
-      if (usesName) name = input.value.trim();
+      if (usesName()) name = input.value.trim();
       isToBegin = false;
       go([]);
     };
@@ -558,13 +570,10 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     back.hidden = again.hidden = status.hidden = true;
     offerPlaces();
     now.replaceChildren(form);
-    (usesName ? input : begin).focus({ preventScroll: true });
+    (usesName() ? input : begin).focus({ preventScroll: true });
   }
 
   // ---- Playing ----
-
-  /** Whether it was the reader who did something, and not chance. */
-  const isReaders = (move: Move) => move.type !== "chance";
 
   function go(next: Move[], isFirst = false) {
     stopClock();
@@ -653,6 +662,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   picker.onchange = () => {
     language = picked = picker.value;
     label();
+    isToBegin ||= needsName();
     redraw();
     keep();
     picker.focus({ preventScroll: true });
@@ -679,8 +689,10 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   back.onclick = () => go(moves.slice(0, moves.findLastIndex(isReaders)));
   again.onclick = () => {
     if (hasEnded || confirm(word("sure"))) {
-      isToBegin = usesName;
+      isToBegin = usesName();
       go([]);
+      // The reader can leave before they begin.
+      keep();
       scrollTo(0, 0);
     }
   };

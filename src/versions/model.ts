@@ -1,6 +1,6 @@
 import { freeSpot, placeAll } from "../story/arrange";
-import { copyBlocks } from "../story/copy";
-import type { Block, Project, World } from "../story/model";
+import { copyBlocks, copyTranslations, idsOf } from "../story/copy";
+import type { Project, World } from "../story/model";
 
 /** The project as it was at some time, without the story itself. */
 export interface Version {
@@ -38,20 +38,9 @@ export function bringBackScene(project: Project, then: Project, id: string) {
   );
   // Blocks that were moved to another scene since then are there already, and every ID is there once.
   const blocks = scene.blocks.map((block) => (idsOf(block).some((each) => taken.has(each)) ? copyBlocks([block])[0]! : block));
+  copyTranslations(project, scene.blocks, blocks);
   project.layout.scenes[id] ??= then.layout.scenes[id] ?? freeSpot(project, undefined);
   project.scenes[id] = { ...scene, blocks };
-}
-
-function idsOf(block: Block): string[] {
-  const parts =
-    block.type === "choice"
-      ? block.options
-      : block.type === "check"
-        ? block.branches
-        : block.type === "chance"
-          ? block.outcomes
-          : [];
-  return [block.id, ...parts.map(({ id }) => id)];
 }
 
 const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();

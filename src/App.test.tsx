@@ -315,6 +315,14 @@ describe("Editing", () => {
     expect(blocks("scn_carriage").slice(0, -1)).toEqual(before);
     expect(pasted).toEqual({ ...blocks("scn_platform")[0], id: pasted.id });
     expect(pasted.id).not.toBe(blocks("scn_platform")[0]!.id);
+    // With its translations, in the same step.
+    const original = blocks("scn_platform")[0]!.id;
+    act(() => editor.edit((p) => void (p.translations = { fr: { texts: { [original]: { from: "x", to: "Le quai" } } } })));
+    await userEvent.click(inspector().getByRole("button", { name: "Paste dialogue" }));
+    expect(editor.state.project!.translations!.fr!.texts[blocks("scn_carriage").at(-1)!.id]!.to).toBe("Le quai");
+    act(() => editor.undo());
+    expect(Object.keys(editor.state.project!.translations!.fr!.texts)).toEqual([original]);
+    expect(blocks("scn_carriage").at(-1)).toEqual(pasted);
 
     await userEvent.click(inspector().getByRole("button", { name: "Copy all blocks" }));
     expect(inspector().getByRole("button", { name: `Paste ${before.length + 1} blocks` })).toBeTruthy();
@@ -406,6 +414,21 @@ describe("Editing", () => {
     await userEvent.keyboard("{Enter}");
     const after = editor.state.project!.scenes["scn_platform"]!.blocks.map((b) => b.id);
     expect(after).toEqual([before[1], before[0], ...before.slice(2)]);
+  });
+
+  it("goes to a translation that shows something", async () => {
+    const project = structuredClone(readProject(samples.linear));
+    const line = project.scenes["scn_platform"]!.blocks[0]!.id;
+    project.world.items.push({ id: "itm_new", name: "Lamp", max: 1 });
+    project.translations = { fr: { texts: { [line]: { from: "x", to: "{itm_new}" } } } };
+    show(project);
+    act(() => editor.select({ kind: "items", id: "itm_new" }));
+    await userEvent.click(inspector().getByRole("button", { name: "Delete item" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("French translation")).toBeTruthy();
+    await userEvent.click(dialog.getByRole("button", { name: "Keep it" }));
+    await userEvent.click(inspector().getByRole("button", { name: "French translation" }));
+    expect(editor.state.selection).toEqual({ kind: "translation", language: "fr" });
   });
 
   it("shows what a deletion would break, and can undo it", async () => {

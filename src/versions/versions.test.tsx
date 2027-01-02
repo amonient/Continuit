@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { editor } from "../editor/editor";
+import { save } from "../editor/session";
 import type { Project, Scene } from "../story/model";
 import { blank, desktop, show } from "../test/desktop";
 import { bringBackAll, bringBackScene, when } from "./model";
@@ -120,4 +121,35 @@ test("a translation that was not there then is gone again", () => {
   const translated = { ...structuredClone(now), translations: { fr: { texts: {} } } };
   bringBackAll(translated, structuredClone(then));
   expect(translated).toEqual(then);
+});
+
+test("typing is compared once it stops, and a problem goes when it is over", async () => {
+  const user = start();
+  act(() => editor.select({ kind: "versions" }));
+  await user.click(await panel().findByRole("button", { name: /2 scenes/ }));
+  await panel().findByRole("button", { name: "Go back to this version" });
+  const rename = (name: string) => act(() => editor.edit((p) => void (p.scenes.scn_first!.name = name)));
+  const before = desktop.saves.length;
+  for (const name of ["A", "Ab", "Abb", "Abbe", "Abbey"]) {
+    rename(name);
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+  }
+  await waitFor(() => expect(desktop.saves.at(-1)?.project.scenes.scn_first!.name).toBe("Abbey"));
+  expect(desktop.saves).toHaveLength(before + 1);
+
+  desktop.failure = { kind: "other", message: "The disk is full.", files: [] };
+  rename("Priory");
+  expect((await panel().findByRole("alert")).textContent).toMatch(/^The story could not be saved/);
+  desktop.failure = null;
+  // Nothing else changes in the story.
+  await act(() => save());
+  await waitFor(() => expect(panel().queryByRole("alert")).toBeNull());
+  expect(panel().getByRole("button", { name: "Go back to this version" })).toBeTruthy();
+
+  desktop.faults["read_version"] = "fails";
+  rename("Chapel");
+  expect((await panel().findByRole("alert", {}, { timeout: 3000 })).textContent).toBe("It failed.");
+  desktop.faults = {};
+  rename("Tower");
+  await waitFor(() => expect(panel().queryByRole("alert")).toBeNull(), { timeout: 3000 });
 });

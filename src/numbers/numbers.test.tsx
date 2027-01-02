@@ -87,3 +87,14 @@ test("asks for a start scene when there is none", async () => {
   expect(panel().queryByText("Playing time")).toBeNull();
   expect(panel().getByText("4,200 words")).toBeTruthy();
 });
+
+test("counts again when something else stopped it", async () => {
+  desktop.numbers = numbers;
+  desktop.faults["story_numbers"] = "no answer";
+  show(story);
+  act(() => editor.select({ kind: "numbers" }));
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+  expect(panel().getByText("Counting…")).toBeTruthy();
+  desktop.faults = {};
+  expect(await panel().findByText("10 minutes")).toBeTruthy();
+});

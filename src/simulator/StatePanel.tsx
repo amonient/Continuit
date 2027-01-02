@@ -243,9 +243,14 @@ interface NumberProps {
 
 function NumberRow({ name, value, isChanged, min, max, onChange }: NumberProps) {
   return (
-    <div className="flex min-h-9 items-center gap-2" title={`${min} to ${max}`}>
-      <Name name={name} isChanged={isChanged} />
-      <NumberInput label={name} className="w-18 shrink-0" value={value} onChange={onChange} />
+    <div className="flex min-h-9 items-center gap-2">
+      <div className="flex min-w-0 flex-1 flex-col leading-tight">
+        <Name name={name} isChanged={isChanged} />
+        <span className="text-[13px] text-muted">
+          {min.toLocaleString("en")} to {max.toLocaleString("en")}
+        </span>
+      </div>
+      <NumberInput label={name} className="w-18 shrink-0" min={min} max={max} isAtEdge value={value} onChange={onChange} />
     </div>
   );
 }
@@ -254,7 +259,7 @@ function DayRow() {
   const lastDay = useProject((p) => p.settings.lastDay ?? 1);
   const { value, isChanged, change } = useFact("day", "day", 1);
   return (
-    <NumberRow name={`Day (of ${lastDay})`} value={value} isChanged={isChanged} min={1} max={lastDay} onChange={change} />
+    <NumberRow name="Day" value={value} isChanged={isChanged} min={1} max={lastDay} onChange={change} />
   );
 }
 

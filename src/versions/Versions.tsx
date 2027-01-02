@@ -191,6 +191,9 @@ const otherNames: Record<Comparison["others"][number], string> = {
   stickyNotes: "sticky notes",
 };
 
+/** In milliseconds. While the author types, nothing is compared. */
+const pause = 400;
+
 interface OneVersionProps {
   version: Version;
   notices: ReactNode;
@@ -202,25 +205,38 @@ interface OneVersionProps {
 function OneVersion({ version, notices, onClose, onGoBack }: OneVersionProps) {
   const project = useProject((p) => p);
   const path = useEditor((s) => s.path);
+  const saved = useEditor((s) => s.saved);
   const [found, setFound] = useState<Comparison | null>(null);
-  const [problem, setProblem] = useState("");
+  const [cannotSave, setCannotSave] = useState(false);
+  const [cannotRead, setCannotRead] = useState("");
+  const problem = cannotSave ? "The story could not be saved, so it cannot be compared." : cannotRead;
 
+  // It is compared with what is on disk, so changes go there first.
   useEffect(() => {
     let isOld = false;
-    (async () => {
-      try {
-        // It is compared with what is on disk.
-        if (!(await save())) throw new Error("The story could not be saved, so it cannot be compared.");
-        const comparison = await readVersion(path, version.id);
-        if (!isOld) setFound(comparison);
-      } catch (error) {
-        if (!isOld) setProblem(asFailure(error).message);
-      }
-    })();
+    const put = () => void save().then((isSaved) => isOld || setCannotSave(!isSaved));
+    const timer = setTimeout(put, found ? pause : 0);
+    return () => {
+      isOld = true;
+      clearTimeout(timer);
+    };
+    // Only a change of the story has to be saved.
+  }, [project]);
+  useEffect(() => {
+    let isOld = false;
+    setCannotSave(false);
+    readVersion(path, version.id).then(
+      (comparison) => {
+        if (isOld) return;
+        setFound(comparison);
+        setCannotRead("");
+      },
+      (error) => isOld || setCannotRead(asFailure(error).message),
+    );
     return () => {
       isOld = true;
     };
-  }, [path, version.id, project]);
+  }, [path, version.id, saved]);
 
   const { day, time } = when(version.id);
   const isSame = found && [found.gone, found.changed, found.added, found.others].every((list) => list.length === 0);

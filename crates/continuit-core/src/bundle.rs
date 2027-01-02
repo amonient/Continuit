@@ -156,7 +156,7 @@ pub fn render(project: &Project) -> String {
 /// Puts a bundle back together as a project, without notes, a map or
 /// translations, which are up to whatever shows the text. Returns nothing for a file that is not a bundle, or one of a newer version.
 pub fn read(text: &[u8]) -> Option<Project> {
-    let bundle: Bundle = serde_json::from_slice(text).ok()?;
+    let bundle: Bundle = serde_json::from_slice(without_mark(text)).ok()?;
     if bundle.continuit > BUNDLE_VERSION {
         return None;
     }
@@ -178,8 +178,12 @@ pub fn is_bundle(text: &[u8]) -> bool {
         #[serde(rename = "continuit")]
         _continuit: u32,
     }
-    let text = text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text);
-    serde_json::from_slice::<Head>(text).is_ok()
+    serde_json::from_slice::<Head>(without_mark(text)).is_ok()
+}
+
+/// Some editors put a mark at the start of a file that says how it is encoded.
+fn without_mark(text: &[u8]) -> &[u8] {
+    text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text)
 }
 
 /// Writes a bundle in one go, so that a game never finds half a story.

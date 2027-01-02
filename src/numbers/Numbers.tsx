@@ -45,13 +45,16 @@ export function StoryNumbers() {
       try {
         const numbers = await storyNumbers(project);
         if (isStale) return;
+        // An older question that came in late can stop this one.
+        if (!numbers) timer = setTimeout(() => void count(), pause);
+        if (!numbers) return;
         setFound({ numbers, of: project });
         setProblem("");
       } catch (error) {
         if (!isStale) setProblem(asFailure(error).message);
       }
     };
-    const timer = setTimeout(() => void count(), found ? pause : 0);
+    let timer = setTimeout(() => void count(), found ? pause : 0);
     return () => {
       isStale = true;
       clearTimeout(timer);

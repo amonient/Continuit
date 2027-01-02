@@ -81,6 +81,22 @@ describe("The simulator", () => {
     }
   });
 
+  it("says what the limits of a number are, and keeps to them", async () => {
+    const asked = stayAt({ now: choice });
+    const stat = { id: "stt_x", name: "Nerve", min: 1, start: 2, max: 5 };
+    show({ ...linear, world: { ...linear.world, stats: [stat] } });
+    await click(screen.getByRole("button", { name: "Play" }));
+    const nerve = state().getByRole("textbox", { name: "Nerve" });
+    expect(state().getByText("1 to 5")).toBeTruthy();
+    await userEvent.clear(nerve);
+    await userEvent.type(nerve, "9");
+    expect(state().getByRole("alert").textContent).toBe("At most 5.");
+    await userEvent.clear(nerve);
+    await userEvent.type(nerve, "4");
+    await waitFor(() => expect(asked.at(-1)!.setup).toEqual([{ type: "stat", id: "stt_x", value: 4 }]));
+    expect(JSON.stringify(asked)).not.toContain(":9");
+  });
+
   it("says what happens when nobody picks in time", async () => {
     const project = structuredClone(linear);
     const answer = project.scenes["scn_carriage"]!.blocks[1]!;

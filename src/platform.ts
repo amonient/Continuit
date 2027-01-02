@@ -39,8 +39,11 @@ export function saveProject(path: string, project: Project, overwrite: boolean):
   return invoke("save_project", pack({ path, overwrite }, project));
 }
 
-/** Says how long the story is, and where made-up players end up in it. */
-export function storyNumbers(project: Project): Promise<Numbers> {
+/**
+ * Says how long the story is, and where made-up players end up in it. Gives
+ * `null` when it was stopped, as it is by asking again.
+ */
+export function storyNumbers(project: Project): Promise<Numbers | null> {
   return invoke("story_numbers", pack({}, project));
 }
 

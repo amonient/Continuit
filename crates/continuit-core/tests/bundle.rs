@@ -116,6 +116,8 @@ fn only_a_story_with_chance_or_visits_needs_a_newer_player() {
 fn a_bundle_from_a_newer_version_is_not_guessed_at() {
     let text = bundle::render(&Project::new("x"));
     assert!(bundle::read(text.as_bytes()).is_some());
+    // Some editors put a mark before the text.
+    assert!(bundle::read(format!("\u{feff}{text}").as_bytes()).is_some());
     let newer = text.replace("\"continuit\": 2", "\"continuit\": 6");
     assert_ne!(newer, text);
     assert!(bundle::read(newer.as_bytes()).is_none());

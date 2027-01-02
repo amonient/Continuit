@@ -65,7 +65,7 @@ export function script(project: Project): Part[] {
       ...row,
       ...(isTurn && { isTurn }),
     }));
-    return { id, name: name || "Untitled", about: [], rows: all };
+    return { id, name: name.trim() || "Untitled", about: [], rows: all };
   });
   parts.set("wordings", { title: "Wordings", scenes: wordings });
   const found = [...parts.values()].filter((part) => part.scenes.length > 0);
@@ -103,7 +103,7 @@ export function readScene(project: Project, id: string, scene: Scene): ScriptSce
   if (scene.next && scene.next !== "unset") {
     rows.push({ type: "aside", text: "Then", to: placeOf(scene.next, project) });
   }
-  return { id, name: scene.name || "Untitled", about, rows };
+  return { id, name: scene.name.trim() || "Untitled", about, rows };
 }
 
 function rowsOf(block: Block, project: Project): Row[] {

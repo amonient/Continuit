@@ -10,20 +10,24 @@ use crate::story::Story;
 use crate::text::words;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy)]
-pub struct Limits {
+pub struct Limits<'a> {
     pub players: usize,
     /// Fewer players are sent when it takes longer than this.
     pub time: Duration,
+    /// Set this from another thread to send no more players.
+    pub cancel: Option<&'a AtomicBool>,
 }
 
-impl Default for Limits {
+impl Default for Limits<'_> {
     fn default() -> Self {
         Self {
             players: 1000,
             time: Duration::from_secs(3),
+            cancel: None,
         }
     }
 }
@@ -119,6 +123,7 @@ pub fn numbers(project: &Project, limits: Limits) -> Numbers {
     while story.start.is_some()
         && players < limits.players
         && (players == 0 || begun.elapsed() < limits.time)
+        && !(limits.cancel).is_some_and(|cancel| cancel.load(Ordering::Relaxed))
     {
         players += 1;
         let trip = travel(&story, &scenes, &script, &mut random);

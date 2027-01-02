@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { editor } from "../editor/editor";
@@ -132,4 +132,15 @@ test("says when a text is too long for a spreadsheet", async () => {
   expect(screen.queryByText(/too long for a cell/)).toBeNull();
   await userEvent.click(screen.getByRole("radio", { name: "Spreadsheet" }));
   expect(screen.getByText(/^One text is too long for a cell in Excel/)).toBeTruthy();
+});
+
+test("a scene without a name can still be gone to", async () => {
+  const say = (id: string) => ({ type: "dialogue" as const, id, speaker: "narrator" as const, text: `Line ${id}` });
+  const scenes = { scn_first: { name: "", blocks: [say("blk_a")] }, scn_b: { name: "  ", blocks: [say("blk_b")] } };
+  show({ ...blank, scenes, translations: { fr: { texts: {} } } });
+  act(() => editor.select({ kind: "translation", language: "fr" }));
+  const untitled = panel().getAllByRole("button", { name: "Untitled" });
+  expect(untitled).toHaveLength(2);
+  await userEvent.click(untitled[1]!);
+  expect(editor.state.selection).toEqual({ kind: "scenes", id: "scn_b" });
 });

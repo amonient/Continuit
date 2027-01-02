@@ -79,29 +79,33 @@ interface NumberProps {
   onChange: Change<number>;
   label?: string;
   min?: number;
+  max?: number;
   className?: string;
+  /** There is no room on its right for what is wrong. */
+  isAtEdge?: boolean;
 }
 
 /** The largest amounts the story format can hold. */
 const largest = 2_147_483_647;
 
 /** What is wrong with what was typed, but not when it is only half there. */
-function whyNot(text: string, min: number): string | null {
+function whyNot(text: string, min: number, max: number): string | null {
   const typed = text.trim();
   if (typed === "" || typed === "-") return null;
   if (!/^-?\d+$/.test(typed)) return "Only whole numbers.";
-  if (Number(typed) > largest) return `At most ${largest.toLocaleString("en")}.`;
+  if (Number(typed) > max) return `At most ${max.toLocaleString("en")}.`;
   if (Number(typed) >= min) return null;
   return min === -largest ? `At least ${min.toLocaleString("en")}.` : `Only ${min} or more.`;
 }
 
-export function NumberInput({ value, onChange, label, min = -largest, className = "w-full" }: NumberProps) {
+export function NumberInput(props: NumberProps) {
+  const { value, onChange, label, min = -largest, max = largest, className = "w-full", isAtEdge } = props;
   const merge = useId();
   // Half-typed numbers, such as "-", stay here until they mean something.
   // They give way when the value changes some other way, such as by undo.
   const [draft, setDraft] = useState<{ text: string; value: number } | null>(null);
   const shown = draft?.value === value ? draft.text : String(value);
-  const problem = draft && whyNot(shown, min);
+  const problem = draft && whyNot(shown, min, max);
   return (
     <span className={`relative block ${className}`}>
       <input
@@ -113,7 +117,7 @@ export function NumberInput({ value, onChange, label, min = -largest, className 
         value={shown}
         onChange={(event) => {
           const text = event.target.value;
-          const isNumber = /\d/.test(text) && whyNot(text, min) === null;
+          const isNumber = /\d/.test(text) && whyNot(text, min, max) === null;
           setDraft({ text, value: isNumber ? Number(text) : value });
           if (isNumber) onChange(Number(text), merge);
         }}
@@ -122,7 +126,7 @@ export function NumberInput({ value, onChange, label, min = -largest, className 
       {problem && (
         <span
           role="alert"
-          className="absolute top-full left-1/2 z-10 mt-1 w-max max-w-40 -translate-x-1/2 rounded-[3px] border border-line bg-paper px-2 py-1 text-left font-normal text-ink shadow-xl"
+          className={`absolute top-full z-10 mt-1 w-max max-w-40 ${isAtEdge ? "right-0" : "left-1/2 -translate-x-1/2"} rounded-[3px] border border-line bg-paper px-2 py-1 text-left font-normal text-ink shadow-xl`}
         >
           {problem}
         </span>

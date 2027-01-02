@@ -126,6 +126,7 @@ fn every_player_ends_up_somewhere() {
         let limits = Limits {
             players: 50,
             time: Duration::from_secs(60),
+            cancel: None,
         };
         let first = numbers(project, limits);
         let ended: usize = first.endings.iter().map(|e| e.players).sum();

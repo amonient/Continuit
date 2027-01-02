@@ -27,6 +27,8 @@ struct Latest {
     draft: Option<Arc<Draft>>,
     /// The last draft that had every route tried. It can be older than `draft`.
     finished: Option<Arc<Finished>>,
+    /// Stops the count of the story's numbers that began last.
+    counting: Option<Arc<AtomicBool>>,
 }
 
 /// One version of the story, without the words.
@@ -69,11 +71,12 @@ pub fn check_story(checks: State<Checks>, request: Request) -> Result<Instant, S
     Ok(checks.start(project))
 }
 
-/// Says how long the story is, and where players end up in it.
+/// Says how long the story is, and where players end up in it. Returns nothing
+/// when it was asked again, or the project was closed.
 #[tauri::command(async)]
-pub fn story_numbers(request: Request) -> Result<Numbers, String> {
+pub fn story_numbers(checks: State<Checks>, request: Request) -> Result<Option<Numbers>, String> {
     let Sent { project } = unpack(&request)?;
-    Ok(numbers::numbers(&project, numbers::Limits::default()))
+    Ok(checks.count(&project, numbers::Limits::default()))
 }
 
 /// Returns nothing when a newer draft has come in.
@@ -148,6 +151,17 @@ impl Checks {
         }
     }
 
+    fn count(&self, project: &Project, limits: numbers::Limits) -> Option<Numbers> {
+        let stop = Arc::new(AtomicBool::new(false));
+        self.latest().count_with(Some(stop.clone()));
+        let limits = numbers::Limits {
+            cancel: Some(&stop),
+            ..limits
+        };
+        let numbers = numbers::numbers(project, limits);
+        (!stop.load(Ordering::Relaxed)).then_some(numbers)
+    }
+
     fn try_routes(&self, number: u32) -> Option<Tried> {
         let draft = self.latest().draft.clone();
         let draft = draft.filter(|draft| draft.number == number)?;
@@ -198,10 +212,18 @@ impl Checks {
         latest.stop();
         latest.draft = None;
         latest.finished = None;
+        latest.count_with(None);
     }
 }
 
 impl Latest {
+    /// Stops the count that is going on, for another or for none.
+    fn count_with(&mut self, stop: Option<Arc<AtomicBool>>) {
+        if let Some(last) = std::mem::replace(&mut self.counting, stop) {
+            last.store(true, Ordering::Relaxed);
+        }
+    }
+
     fn stop(&self) {
         if let Some(draft) = &self.draft {
             draft.stop.store(true, Ordering::Relaxed);
@@ -293,6 +315,50 @@ mod tests {
         let fixed = checks.start(project);
         assert_ne!(fixed.number, first.number);
         assert_eq!(fixed.alerts, []);
+    }
+
+    #[test]
+    fn only_the_last_count_goes_on() {
+        // Round and round, which every player does until they are bored.
+        let mut project = wandering();
+        let start = project.settings.start.clone().unwrap();
+        let scene = project.scenes.get_mut(&start).unwrap();
+        scene.next = Next::Scene(start);
+        scene.blocks = vec![Block::Dialogue {
+            id: "blk_a".parse().unwrap(),
+            speaker: Speaker::Narrator,
+            emotion: String::new(),
+            when: None,
+            presence: None,
+            sound: None,
+            text: "On and on.".into(),
+        }];
+        let limits = || numbers::Limits {
+            players: usize::MAX,
+            time: std::time::Duration::from_secs(60),
+            ..numbers::Limits::default()
+        };
+        let checks = Checks::default();
+        let begun = std::time::Instant::now();
+        std::thread::scope(|threads| {
+            let first = threads.spawn(|| checks.count(&project, limits()));
+            while checks.latest().counting.is_none() {
+                std::thread::yield_now();
+            }
+            // Another one takes its place, and closing the project ends that.
+            assert!(
+                checks
+                    .count(&wandering(), numbers::Limits::default())
+                    .is_some()
+            );
+            assert!(first.join().unwrap().is_none());
+            let last = threads.spawn(|| checks.count(&project, limits()));
+            while !last.is_finished() {
+                checks.stop();
+            }
+            assert!(last.join().unwrap().is_none());
+        });
+        assert!(begun.elapsed().as_secs() < 30);
     }
 
     #[test]

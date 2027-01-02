@@ -52,6 +52,11 @@
 - The first screen shows the new name of a project as soon as it is saved
 - Versions that Continuit named itself, such as *Changed outside Continuit*, stayed forever. They now get
   fewer after a month. Those that you name stay
+- The simulator shows the limits of every number, and says so when what you type is outside them
+- An earlier version that is open no longer saves and compares on every letter you type, and a problem
+  goes away once it is over
+- **Story in numbers** stops counting for a story that has changed since, which took needless work
+- Fixed: a scene whose name is only spaces could not be clicked in the translations
 
 Export web pages again to fix those that readers already have.
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the

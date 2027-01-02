@@ -1,10 +1,9 @@
 # What changed
 
-## Not released yet
+## 1.6.0
 
 - Choices with a time limit: say how many seconds the player has, and which option is picked when time
   is up. It works on web pages, where readers can turn time limits off, and in Unity and Godot
-
 - Questions the player types an answer to, such as a password or a riddle. Say which answers are right,
   and what any other does. They work on web pages and in Unity and Godot, and text boxes in Twine
   stories become such questions when the story compares them with a few words
@@ -18,8 +17,9 @@
   and keep what should stay a secret hidden
 
 Projects are saved in a newer format, which 1.5.0 cannot open. Games need the new player for Unity or
-Godot for both. The older one does not open a story with typed answers, and gives players all the time
-they want.
+Godot for time limits and typed answers. The older one does not open a story with typed answers, and
+gives players all the time they want. Portraits, saved places, endings and the list of what readers have
+are only on web pages.
 
 ## 1.5.0
 

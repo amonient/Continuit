@@ -5,7 +5,7 @@ extends RefCounted
 ## It never changes, so one can be shared by any number of [ContinuitPlaythrough]s.
 
 ## The version of this player.
-const VERSION := "1.5.0"
+const VERSION := "1.6.0"
 ## The version of the exported file that this player reads.
 const BUNDLE_VERSION := 5
 

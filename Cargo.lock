@@ -348,7 +348,7 @@ dependencies = [
 
 [[package]]
 name = "continuit"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "base64 0.23.1",
  "continuit-core",
@@ -365,7 +365,7 @@ dependencies = [
 
 [[package]]
 name = "continuit-core"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "fastrand",
  "indexmap 2.15.0",
@@ -376,7 +376,7 @@ dependencies = [
 
 [[package]]
 name = "continuit-page"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "continuit-core",
  "serde_json",

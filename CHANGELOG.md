@@ -9,6 +9,12 @@
   was typed now stays
 - Fixed: a web page did not open any more when the browser had kept a place that it could not read
 - Fixed: Twine stories that compare a word with a variable that never changes could not be imported
+- When the last changes cannot be saved, **Close project** now asks what to do, and you can close without
+  saving. Before, it did nothing
+- After a save that failed, Continuit tries again by itself
+- Fixed: after a Twine import that failed, its folder stayed and kept you from trying again
+- Fixed: when files were changed outside Continuit, **Keep mine** only replaced some of them. It now lists
+  and replaces all of them, and always keeps a copy of what was there
 
 Export web pages again to fix those that readers already have.
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the

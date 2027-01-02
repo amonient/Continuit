@@ -103,8 +103,8 @@ fn words(project: &Project) -> usize {
         .sum()
 }
 
-/// Keeps a project as it is, and lets go of old versions that are too many.
-fn keep(root: &Path, project: &Project, label: &str, now: u64) -> io::Result<u64> {
+/// Where the versions are. Makes it when there are none yet.
+fn folder(root: &Path) -> io::Result<PathBuf> {
     let folder = root.join(FOLDER);
     fs::create_dir_all(&folder)?;
     // Git has a history of its own, and these files would only swell it.
@@ -112,6 +112,12 @@ fn keep(root: &Path, project: &Project, label: &str, now: u64) -> io::Result<u64
     if !ignore.exists() {
         fs::write(ignore, "*\n")?;
     }
+    Ok(folder)
+}
+
+/// Keeps a project as it is, and lets go of old versions that are too many.
+fn keep(root: &Path, project: &Project, label: &str, now: u64) -> io::Result<u64> {
+    let folder = folder(root)?;
     let mut id = now;
     while file(root, id).exists() {
         id += 1;
@@ -171,6 +177,28 @@ pub fn before_change(root: &Path, project: &Project) {
 /// Keeps what someone else made of the project, before it is replaced.
 pub fn before_overwriting(root: &Path, project: &Project) -> io::Result<()> {
     keep(root, project, "Changed outside Continuit", now()).map(|_| ())
+}
+
+/// Copies files that cannot be read as a project, before they are replaced.
+/// They are not in the list of versions, but the author can find them.
+pub fn keep_files(root: &Path, files: &[String]) -> io::Result<()> {
+    let folder = folder(root)?;
+    let mut id = now();
+    let mut copies = folder.join(format!("replaced-{id}"));
+    while copies.exists() {
+        id += 1;
+        copies = folder.join(format!("replaced-{id}"));
+    }
+    for file in files {
+        let from = root.join(file);
+        // One that was deleted is listed as well.
+        if from.is_file() {
+            let to = copies.join(file);
+            fs::create_dir_all(to.parent().unwrap_or(&copies))?;
+            fs::copy(from, to)?;
+        }
+    }
+    Ok(())
 }
 
 fn cannot(what: &str) -> impl Fn(io::Error) -> Failure + '_ {

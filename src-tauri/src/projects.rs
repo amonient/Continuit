@@ -5,7 +5,7 @@ use crate::office::{self, Part};
 use crate::packed::unpack;
 use crate::pictures;
 use continuit_core::id::SceneId;
-use continuit_core::model::{Project, Scene};
+use continuit_core::model::{FORMAT_VERSION, Project, Scene};
 use continuit_core::store::{Store, StoreError};
 use continuit_core::{bundle, page};
 use serde::{Deserialize, Serialize};
@@ -115,6 +115,21 @@ pub fn create_project(
     name: String,
 ) -> Result<Opened, Failure> {
     let (store, opened) = create(&parent, &name)?;
+    open.replace(store, &opened.project);
+    Ok(opened)
+}
+
+#[derive(Deserialize)]
+struct Import {
+    parent: PathBuf,
+    project: Project,
+}
+
+/// Makes a project out of a story that was written elsewhere.
+#[tauri::command(async)]
+pub fn import_project(open: State<OpenProject>, request: Request) -> Result<Opened, Failure> {
+    let Import { parent, project } = unpack(&request).map_err(Failure::new)?;
+    let (store, opened) = create_from(&parent, project)?;
     open.replace(store, &opened.project);
     Ok(opened)
 }
@@ -311,11 +326,12 @@ impl OpenProject {
             .filter(|open| open.store.root() == path)
             .ok_or_else(|| Failure::new("This project is no longer open."))?;
         if overwrite {
-            // Files that cannot be read as a project are no version of it.
-            if let Ok((_, theirs)) = Store::open(path) {
-                history::before_overwriting(path, &theirs)
-                    .map_err(|error| Failure::new(format!("Could not keep the files: {error}")))?;
+            match Store::open(path) {
+                Ok((_, theirs)) => history::before_overwriting(path, &theirs),
+                // No version of the project, but still someone's work.
+                Err(_) => history::keep_files(path, &open.store.changed_outside(project)?),
             }
+            .map_err(|error| Failure::new(format!("Could not keep the files: {error}")))?;
             open.store.overwrite(project)?;
         } else {
             if *project != open.project {
@@ -330,8 +346,19 @@ impl OpenProject {
 
 /// Makes a folder named after the project, with one scene to start from.
 fn create(parent: &Path, name: &str) -> Result<(Store, Opened), Failure> {
-    let name = name.trim();
-    let folder = folder_name(name);
+    let mut project = Project::new(name);
+    let start = SceneId::random();
+    project.settings.start = Some(start.clone());
+    project.scenes.insert(start, Scene::new("Opening"));
+    create_from(parent, project)
+}
+
+/// Makes a folder for a project, named after it. Leaves nothing behind when
+/// that fails, so that it can be tried again.
+fn create_from(parent: &Path, mut project: Project) -> Result<(Store, Opened), Failure> {
+    project.settings.format = FORMAT_VERSION;
+    project.settings.name = project.settings.name.trim().to_owned();
+    let folder = folder_name(&project.settings.name);
     if folder.is_empty() {
         return Err(Failure::new("Give the project a name."));
     }
@@ -346,12 +373,11 @@ fn create(parent: &Path, name: &str) -> Result<(Store, Opened), Failure> {
         )));
     }
 
-    let mut project = Project::new(name);
-    let start = SceneId::random();
-    project.settings.start = Some(start.clone());
-    project.scenes.insert(start, Scene::new("Opening"));
     let mut store = Store::create(&path);
-    store.save(&project)?;
+    if let Err(error) = store.save(&project) {
+        store.discard();
+        return Err(error.into());
+    }
     Ok((store, Opened { path, project }))
 }
 
@@ -390,6 +416,37 @@ mod tests {
         assert!(!dir.path().join("Taken/continuit.json").exists());
         assert!(create(dir.path(), " ... ").is_err());
         assert!(create(Path::new("relative"), "Name").is_err());
+    }
+
+    #[test]
+    fn an_import_has_everything_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut project = Project::new("Mill");
+        project.settings.format = 1;
+        project.scenes.insert(SceneId::random(), Scene::new("Gate"));
+        let (_, opened) = create_from(dir.path(), project.clone()).unwrap();
+        project.settings.format = FORMAT_VERSION;
+        assert_eq!(opened.project, project);
+        assert_eq!(Store::open(dir.path().join("Mill")).unwrap().1, project);
+    }
+
+    #[test]
+    fn an_import_that_fails_can_be_tried_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut project = Project::new("Mill");
+        let scene: Scene = serde_json::from_str(
+            r#"{"name": "Gate", "blocks": [{"type": "dialogue", "id": "blk_a", "speaker": "narrator", "text": "A gate."}]}"#,
+        )
+        .unwrap();
+        project
+            .scenes
+            .insert("scn_a".parse().unwrap(), scene.clone());
+        let fixed = project.clone();
+        // The same block twice.
+        project.scenes.insert("scn_b".parse().unwrap(), scene);
+        assert!(create_from(dir.path(), project).is_err());
+        assert!(!dir.path().join("Mill").exists());
+        create_from(dir.path(), fixed).unwrap();
     }
 
     #[test]
@@ -542,5 +599,32 @@ mod tests {
         let is_version = |name: &std::ffi::OsStr| name.to_string_lossy().ends_with(".gz");
         let kept = kept.filter(|entry| is_version(&entry.as_ref().unwrap().file_name()));
         assert_eq!(kept.count(), 2);
+    }
+
+    #[test]
+    fn files_that_cannot_be_read_are_kept_before_overwriting() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, opened) = create(dir.path(), "Story").unwrap();
+        let open = OpenProject::default();
+        open.replace(store, &opened.project);
+        fs::write(opened.path.join("continuit.json"), "<<<<<<< theirs").unwrap();
+        fs::write(opened.path.join("scenes/Copy of it.json"), "{").unwrap();
+
+        let mut project = opened.project;
+        project.settings.name = "Mine".into();
+        open.save(&opened.path, &project, true).unwrap();
+        assert_eq!(Store::open(&opened.path).unwrap().1, project);
+
+        let history = opened.path.join("history");
+        let kept = fs::read_dir(&history)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| path.is_dir())
+            .unwrap();
+        let text = |file: &str| fs::read_to_string(kept.join(file)).unwrap();
+        assert_eq!(text("continuit.json"), "<<<<<<< theirs");
+        assert_eq!(text("scenes/Copy of it.json"), "{");
+        // Git has no need of it.
+        assert!(history.join(".gitignore").exists());
     }
 }

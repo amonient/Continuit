@@ -8,7 +8,7 @@ use crate::id::{Language, SceneId};
 use crate::model::*;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::fs;
 use std::io::{self, Write};
@@ -20,6 +20,7 @@ const LAYOUT_FILE: &str = "layout.json";
 const NOTES_FILE: &str = "reader-notes.json";
 const SCENES_DIR: &str = "scenes";
 const TRANSLATIONS_DIR: &str = "translations";
+const WORLD_DIR: &str = "world";
 
 /// Something wrong with one file, worded for the author.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,46 +172,91 @@ impl Store {
         self.write_changes(project, false)
     }
 
-    /// Saves even over files that were edited outside Continuit.
+    /// Makes the folder hold this project and nothing else of one, whatever
+    /// was edited outside Continuit.
     pub fn overwrite(&mut self, project: &Project) -> Result<(), StoreError> {
         self.write_changes(project, true)
+    }
+
+    /// The files that [`Self::overwrite`] would replace or remove although
+    /// someone else changed or added them since they were read.
+    pub fn changed_outside(&self, project: &Project) -> Result<Vec<String>, StoreError> {
+        self.outside(&render_project(project)?)
+    }
+
+    fn outside(&self, files: &BTreeMap<String, String>) -> Result<Vec<String>, StoreError> {
+        let mut all: BTreeSet<String> = self.known.keys().chain(files.keys()).cloned().collect();
+        // Some systems do not tell names apart by their capitals.
+        let ours: HashSet<String> = all.iter().map(|file| file.to_lowercase()).collect();
+        let added = files_in(&self.root)?;
+        all.extend((added.into_iter()).filter(|file| !ours.contains(&file.to_lowercase())));
+        let mut changed = Vec::new();
+        for file in all {
+            if self.is_changed_outside(&file, files)? {
+                changed.push(file);
+            }
+        }
+        Ok(changed)
+    }
+
+    fn is_changed_outside(
+        &self,
+        file: &str,
+        files: &BTreeMap<String, String>,
+    ) -> Result<bool, StoreError> {
+        let on_disk = read(&self.root, file)?;
+        let expected = self.known.get(file).map(|k| k.bytes.as_slice());
+        let wanted = files.get(file).map(String::as_bytes);
+        // Someone else having already made the same change is no conflict.
+        Ok(on_disk.as_deref() != expected && on_disk.as_deref() != wanted)
+    }
+
+    /// Takes back what was written for a project that could not be finished.
+    /// Anything else in the folder stays, and so does the folder then.
+    pub fn discard(self) {
+        for file in self.known.keys() {
+            let _ = fs::remove_file(self.root.join(file));
+        }
+        // Only goes for what is empty.
+        for dir in [SCENES_DIR, TRANSLATIONS_DIR, WORLD_DIR] {
+            let _ = fs::remove_dir(self.root.join(dir));
+        }
+        let _ = fs::remove_dir(&self.root);
     }
 
     fn write_changes(&mut self, project: &Project, overwrite: bool) -> Result<(), StoreError> {
         reject_repeated_ids(project)?;
         let files = render_project(project)?;
 
-        let changed: Vec<_> = files
-            .iter()
-            .filter(|(file, text)| self.known.get(*file).is_none_or(|k| k.rendered != **text))
-            .collect();
-        let removed: Vec<_> = self
-            .known
-            .keys()
-            .filter(|file| !files.contains_key(*file))
+        let is_new = |(file, text): &(&String, &String)| {
+            (self.known.get(*file)).is_none_or(|known| known.rendered != **text)
+        };
+        let is_gone = |file: &&String| !files.contains_key(*file);
+        let mut touched: BTreeSet<String> = (files.iter().filter(is_new).map(|(file, _)| file))
+            .chain(self.known.keys().filter(is_gone))
             .cloned()
             .collect();
 
-        let mut conflicts = Vec::new();
-        for file in changed.iter().map(|(file, _)| *file).chain(&removed) {
-            let on_disk = read(&self.root, file)?;
-            let expected = self.known.get(file).map(|k| k.bytes.as_slice());
-            let wanted = files.get(file).map(String::as_bytes);
-            // Someone else having already made the same change is no conflict.
-            if on_disk.as_deref() != expected && on_disk.as_deref() != wanted {
-                conflicts.push(file.clone());
+        if overwrite {
+            touched.extend(self.outside(&files)?);
+        } else {
+            for file in &touched {
+                if self.is_changed_outside(file, &files)? {
+                    // The author decides about all of them at once.
+                    return Err(StoreError::ChangedOnDisk(self.outside(&files)?));
+                }
             }
         }
-        if !conflicts.is_empty() && !overwrite {
-            return Err(StoreError::ChangedOnDisk(conflicts));
-        }
+        let (changed, removed): (Vec<_>, Vec<_>) =
+            (touched.into_iter()).partition(|file| files.contains_key(file));
 
         // Each file is recorded as soon as it is done, so a save that fails
         // part-way can simply be tried again.
-        for (file, text) in changed {
-            write(&self.root.join(file), text).map_err(|e| io_error(file, e))?;
+        for file in changed {
+            let text = &files[&file];
+            write(&self.root.join(&file), text).map_err(|e| io_error(&file, e))?;
             self.known.insert(
-                file.clone(),
+                file,
                 Known {
                     bytes: text.clone().into_bytes(),
                     rendered: text.clone(),
@@ -226,6 +272,43 @@ impl Store {
         }
         Ok(())
     }
+}
+
+/// Every file in the folder that belongs to a project, also those that cannot
+/// be read as part of one.
+fn files_in(root: &Path) -> Result<Vec<String>, StoreError> {
+    let mut files = Vec::new();
+    for dir in [SCENES_DIR, TRANSLATIONS_DIR] {
+        let names = names_in(root, dir)?.into_iter();
+        files.extend((names.filter(|name| name.ends_with(".json"))).map(|n| format!("{dir}/{n}")));
+    }
+    macro_rules! world_files {
+        ($($field:ident),*) => {
+            files.extend([$(format!("{WORLD_DIR}/{}.json", stringify!($field))),*])
+        };
+    }
+    world_files!(
+        chapters, quests, npcs, items, factions, stats, areas, flags, rules, wordings, answers,
+        tags
+    );
+    files.extend([SETTINGS_FILE, LAYOUT_FILE, NOTES_FILE].map(String::from));
+    Ok(files)
+}
+
+/// The names of what is in a folder, in order. None when there is no folder.
+fn names_in(root: &Path, dir: &str) -> Result<Vec<String>, StoreError> {
+    let entries = match fs::read_dir(root.join(dir)) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(io_error(dir, e)),
+    };
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|e| io_error(dir, e))?;
+        names.push(entry.file_name().to_string_lossy().into_owned());
+    }
+    names.sort();
+    Ok(names)
 }
 
 struct Reader {
@@ -272,19 +355,7 @@ impl Reader {
         T: Serialize + DeserializeOwned,
     {
         let mut found = BTreeMap::new();
-        let entries = match fs::read_dir(self.root.join(dir)) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(found),
-            Err(e) => return Err(io_error(dir, e)),
-        };
-        let mut names = Vec::new();
-        for entry in entries {
-            let entry = entry.map_err(|e| io_error(dir, e))?;
-            names.push(entry.file_name().to_string_lossy().into_owned());
-        }
-        names.sort();
-
-        for name in names {
+        for name in names_in(&self.root, dir)? {
             let Some(stem) = name.strip_suffix(".json") else {
                 continue;
             };

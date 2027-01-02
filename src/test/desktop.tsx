@@ -17,6 +17,8 @@ const proven: NotProven = { softLocks: false, unreached: [], speakers: [], rules
 /** Stands in for the desktop app. */
 export const desktop = {
   saves: [] as { path: string; project: Project; overwrite: boolean }[],
+  /** The stories that became projects. */
+  imports: [] as Project[],
   /** What was asked of the guide, the samples and the player. */
   asked: [] as string[],
   /** A game that has no player yet. */
@@ -79,6 +81,7 @@ beforeEach(() => {
   editor.close();
   localStorage.clear();
   desktop.saves = [];
+  desktop.imports = [];
   desktop.exports = [];
   desktop.pages = [];
   desktop.scripts = [];
@@ -115,6 +118,10 @@ beforeEach(() => {
           path: `C:\\Documents\\${args.name}`,
           project: { ...blank, settings: { ...blank.settings, name: args.name } },
         };
+      case "import_project":
+        if (desktop.failure) throw desktop.failure;
+        desktop.imports.push(args.project);
+        return { path: `${args.parent}\\${args.project.settings.name}`, project: args.project };
       case "open_project":
         if (!desktop.disk) throw { kind: "other", message: "Not a project.", files: [] };
         return { path: args.path, project: desktop.disk };

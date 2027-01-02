@@ -59,6 +59,8 @@ export interface EditorState {
   naming: string | null;
   past: Moment[];
   future: Moment[];
+  /** What the author wanted to close, and why the last changes could not be saved first. */
+  closing: { what: "project" | "window"; why: string } | null;
 }
 
 export interface EditOptions {
@@ -82,6 +84,7 @@ const empty: EditorState = {
   naming: null,
   past: [],
   future: [],
+  closing: null,
 };
 
 /** The open project, everything done to it, and the way back. */
@@ -204,11 +207,23 @@ class Editor {
   /** `project` is what was written, which may be behind what is on screen. */
   wasSaved(project: Project) {
     const save: SaveState = { state: project === this.#state.project ? "saved" : "waiting" };
-    this.#set({ ...this.#state, saved: project, save });
+    // Once all is saved there is nothing left to ask about.
+    const closing = save.state === "saved" ? null : this.#state.closing;
+    this.#set({ ...this.#state, saved: project, save, closing });
   }
 
   saveFailed(failure: Failure) {
     this.#set({ ...this.#state, save: { state: "failed", failure } });
+  }
+
+  /** Asks what to do when something cannot be closed without losing changes. */
+  askToClose(what: "project" | "window") {
+    const { save } = this.#state;
+    this.#set({ ...this.#state, closing: { what, why: save.state === "failed" ? save.failure.message : "" } });
+  }
+
+  stayOpen() {
+    this.#set({ ...this.#state, closing: null });
   }
 
   #change(change: Partial<EditorState> & { project: Project }) {

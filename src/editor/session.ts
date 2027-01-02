@@ -5,11 +5,19 @@ import { editor } from "./editor";
 /** How long a change waits, so that a burst of typing is one save. */
 export const saveDelay = 1000;
 
+/** How long to wait after a save that failed. Each time it is twice as long, up to the longest. */
+const firstRetry = 2000;
+const longestRetry = 60_000;
+
 let timer: ReturnType<typeof setTimeout> | undefined;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let retryIn = firstRetry;
+let isAutomatic = false;
 let running: Promise<boolean> | null = null;
 
 /** Saves the project soon after every change. Returns a way to stop. */
 export function startAutosave(): () => void {
+  isAutomatic = true;
   let last = editor.state.project;
   const stop = editor.subscribe(() => {
     const { project, saved, save } = editor.state;
@@ -21,9 +29,22 @@ export function startAutosave(): () => void {
   });
   return () => {
     stop();
-    clearTimeout(timer);
-    timer = undefined;
+    isAutomatic = false;
+    forgetTimers();
   };
+}
+
+function forgetTimers() {
+  clearTimeout(timer);
+  clearTimeout(retryTimer);
+  timer = retryTimer = undefined;
+}
+
+/** What was in the way may be gone in a while, such as another program that had a file open. */
+function retryLater() {
+  if (!isAutomatic) return;
+  retryTimer = setTimeout(() => void saveOnce(false, true), retryIn);
+  retryIn = Math.min(retryIn * 2, longestRetry);
 }
 
 /**
@@ -37,22 +58,28 @@ export async function save({ overwrite = false } = {}): Promise<boolean> {
   return true;
 }
 
-async function saveOnce(overwrite: boolean): Promise<boolean> {
-  clearTimeout(timer);
-  timer = undefined;
+/** A quiet one only tells the author when something is different from before. */
+async function saveOnce(overwrite: boolean, isQuiet = false): Promise<boolean> {
+  forgetTimers();
   // One at a time, so that an older version can never land last.
   while (running) await running;
   const { path, project, saved } = editor.state;
   if (!project || project === saved) return true;
 
   running = (async () => {
-    editor.saving();
+    const before = editor.state.save;
+    if (!isQuiet) editor.saving();
     try {
       await platform.saveProject(path, project, overwrite);
+      retryIn = firstRetry;
       editor.wasSaved(project);
       return true;
     } catch (error) {
-      editor.saveFailed(platform.asFailure(error));
+      const failure = platform.asFailure(error);
+      const isKnown = isQuiet && before.state === "failed" && before.failure.message === failure.message;
+      if (!isKnown) editor.saveFailed(failure);
+      // Only the author can settle a conflict.
+      if (failure.kind === "other") retryLater();
       return false;
     } finally {
       running = null;
@@ -78,21 +105,30 @@ export async function create(parent: string, name: string) {
 /** Makes a new project out of a story that was written elsewhere. */
 export async function createFrom(parent: string, project: Project) {
   if (!(await save())) return;
-  const { path, project: made } = await platform.createProject(parent, project.settings.name);
-  const { format, name } = made.settings;
-  const filled = { ...project, settings: { ...project.settings, format, name } };
-  await platform.saveProject(path, filled, false);
-  editor.open(path, filled);
-  remember(path, name);
+  const opened = await platform.importProject(parent, project);
+  editor.open(opened.path, opened.project);
+  remember(opened.path, opened.project.settings.name);
 }
 
-/** Goes back to the start screen, unless the last changes cannot be saved. */
+/** Goes back to the start screen. Asks first when the last changes cannot be saved. */
 export async function close() {
-  if (await save()) {
-    const { path, project } = editor.state;
-    if (project) remember(path, project.settings.name);
-    editor.close();
-  }
+  if (await save()) leave(editor.state.project);
+  else editor.askToClose("project");
+}
+
+/** Goes back to the start screen without the last changes. */
+export async function closeWithoutSaving() {
+  forgetTimers();
+  // It would otherwise report back about a project that is closed.
+  while (running) await running;
+  forgetTimers();
+  leave(editor.state.saved);
+}
+
+function leave(saved: Project | null) {
+  if (saved) remember(editor.state.path, saved.settings.name);
+  retryIn = firstRetry;
+  editor.close();
 }
 
 /** Gives up unsaved changes for what is on disk. */

@@ -32,6 +32,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             engine_info,
             projects::create_project,
+            projects::import_project,
             projects::open_project,
             projects::save_project,
             projects::export_story,

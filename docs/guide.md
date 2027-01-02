@@ -326,7 +326,8 @@ The story does not depend on them. In Unity and Godot your game can read them by
 - Continuit can be light or dark. Choose at the bottom right, or leave it at **Same as computer**. It
   only changes the app. A web page of your story has [colours of its own](#share-as-a-web-page).
 - Changes save themselves about a second after you stop. If a file was also
-  changed outside Continuit, it asks before replacing anything.
+  changed outside Continuit, it asks before replacing anything. When it cannot save, such as on a full
+  disk, it says so and keeps trying.
 - Ctrl+Z undoes and Ctrl+Y redoes, back to when the project was opened.
 - You can rename anything at any time. Nothing refers to names.
 - Type a new name in any list to make that thing on the spot.
@@ -651,7 +652,8 @@ the last version of each day, and after a month to the last of each week.
   first. Notes from readers stay as they are.
 
 You can undo both. If the story was also changed outside Continuit and you choose your own, what was
-in the files is kept as a version too.
+in the files is kept as a version too. Files that cannot be read as a story are copied to a folder in
+`history` instead, whose name begins with `replaced`.
 
 ## Your files
 

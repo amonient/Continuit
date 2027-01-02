@@ -38,6 +38,24 @@ describe("Projects", () => {
     expect(editor.state.path).toBe("C:\\Documents\\hub");
   });
 
+  it("waits for an import that is going on, and can try again when it fails", async () => {
+    render(<App />);
+    const file = new File([":: StoryTitle\nThe Mill\n\n:: Start\nA mill."], "mill.twee");
+    await userEvent.upload(screen.getByLabelText("Twine file"), file, { applyAccept: false });
+    await screen.findByDisplayValue("The Mill");
+    desktop.failure = { kind: "other", message: "The disk is full.", files: [] };
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(true);
+    // As Escape does.
+    act(() => screen.getByRole<HTMLDialogElement>("dialog").close());
+    expect(screen.getByRole("dialog", { name: "Import from Twine" })).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toContain("The disk is full.");
+    desktop.failure = null;
+    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+    await screen.findByRole("dialog", { name: "The Mill is imported" });
+    expect(desktop.imports).toHaveLength(1);
+  });
+
   it("imports a Twine story, and says what is left to do", async () => {
     render(<App />);
     const choose = (...parts: string[]) => {
@@ -54,8 +72,9 @@ describe("Projects", () => {
 
     const report = within(await screen.findByRole("dialog", { name: "The Mill is imported" }));
     expect(report.getByText(/It has 2 scenes. 1 thing did not carry over./)).toBeTruthy();
-    expect(desktop.saves.map(({ path }) => path)).toEqual(["C:\\Documents\\The Mill"]);
-    expect(Object.values(desktop.saves[0]!.project.scenes).map(({ name }) => name)).toEqual(["Start", "Hall"]);
+    expect(editor.state.path).toBe("C:\\Documents\\The Mill");
+    expect(editor.state.save.state).toBe("saved");
+    expect(Object.values(desktop.imports[0]!.scenes).map(({ name }) => name)).toEqual(["Start", "Hall"]);
     await userEvent.click(report.getByRole("button", { name: "Hall" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(inspector().getByDisplayValue("Hall")).toBeTruthy();
@@ -416,5 +435,31 @@ describe("Saving", () => {
     await userEvent.click(screen.getByRole("button", { name: "Close project" }));
     expect((await screen.findByRole("alert")).textContent).toContain("The disk is full.");
     expect(editor.state.project!.scenes["scn_first"]!.name).toBe("Mine");
+
+    const asked = () => screen.getByRole("dialog", { name: "Your last changes are not saved" });
+    expect(asked().textContent).toContain("The disk is full.");
+    await userEvent.click(within(asked()).getByRole("button", { name: "Go back" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(editor.state.project).not.toBeNull();
+  });
+
+  it("can close the project without the last changes, or after trying again", async () => {
+    const closeUnsaved = async () => {
+      act(() => editor.open("C:\\Stories\\Test", blank));
+      desktop.failure = { kind: "other", message: "The disk is full.", files: [] };
+      rename("Mine");
+      await userEvent.click(screen.getByRole("button", { name: "Close project" }));
+      return within(await screen.findByRole("dialog"));
+    };
+    show(blank);
+    await userEvent.click((await closeUnsaved()).getByRole("button", { name: "Close without saving" }));
+    await waitFor(() => expect(editor.state.project).toBeNull());
+    expect([desktop.saves.length, screen.queryByRole("dialog")]).toEqual([0, null]);
+
+    const asked = await closeUnsaved();
+    desktop.failure = null;
+    await userEvent.click(asked.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(editor.state.project).toBeNull());
+    expect([desktop.saves.length, screen.queryByRole("dialog")]).toEqual([1, null]);
   });
 });

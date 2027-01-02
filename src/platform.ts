@@ -26,6 +26,11 @@ export function createProject(parent: string, name: string): Promise<Opened> {
   return invoke("create_project", { parent, name });
 }
 
+/** Makes a project with everything in it, or nothing at all. */
+export function importProject(parent: string, project: Project): Promise<Opened> {
+  return invoke("import_project", pack({ parent }, project));
+}
+
 export function openProject(path: string): Promise<Opened> {
   return invoke("open_project", { path });
 }

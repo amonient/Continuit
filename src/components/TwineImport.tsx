@@ -48,7 +48,7 @@ export function ImportDialog({ stories, folder, onFolder, onClose, onImport }: I
   }
 
   return (
-    <Dialog title="Import from Twine" onClose={onClose}>
+    <Dialog title="Import from Twine" onClose={onClose} isBusy={busy}>
       <form className="mt-3 space-y-4" onSubmit={(event) => void onSubmit(event)}>
         {stories.length > 1 && (
           <Field label="Story">
@@ -72,7 +72,9 @@ export function ImportDialog({ stories, folder, onFolder, onClose, onImport }: I
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
           <PrimaryButton type="submit" disabled={busy || !name.trim() || !folder.trim()}>
             Import
           </PrimaryButton>

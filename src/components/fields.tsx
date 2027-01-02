@@ -248,9 +248,11 @@ interface DialogProps {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  /** Cannot be closed now, because something is going on. */
+  isBusy?: boolean;
 }
 
-export function Dialog({ title, children, onClose }: DialogProps) {
+export function Dialog({ title, children, onClose, isBusy = false }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => ref.current?.showModal(), []);
@@ -259,7 +261,11 @@ export function Dialog({ title, children, onClose }: DialogProps) {
       ref={ref}
       aria-labelledby={titleId}
       className="m-auto w-[460px] rounded-[3px] bg-paper p-5 text-ink shadow-xl backdrop:bg-veil"
-      onClose={onClose}
+      onClose={(event) => {
+        // Escape closes it without asking.
+        if (isBusy) event.currentTarget.showModal();
+        else onClose();
+      }}
     >
       <h2 id={titleId} className="text-xl font-semibold">
         {title}

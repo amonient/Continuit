@@ -177,7 +177,9 @@ fn creating_never_overwrites_an_existing_project() {
     let dir = copy();
     let before = snapshot(dir.path());
     let result = Store::create(dir.path()).save(&Project::new("Other"));
-    assert!(matches!(result, Err(StoreError::ChangedOnDisk(files)) if files == ["continuit.json"]));
+    assert!(
+        matches!(result, Err(StoreError::ChangedOnDisk(files)) if files.contains(&"continuit.json".into()))
+    );
     assert_eq!(snapshot(dir.path()), before);
 }
 
@@ -222,6 +224,64 @@ fn overwriting_settles_a_conflict() {
     assert_eq!(Store::open(dir.path()).unwrap().1, project);
     project.settings.name = "Renamed".into();
     store.save(&project).unwrap();
+}
+
+#[test]
+fn a_conflict_lists_all_that_overwriting_replaces() {
+    let dir = copy();
+    let (mut store, mut project) = Store::open(dir.path()).unwrap();
+    edit(&dir, "scenes/scn_vault.json", "The vault", "Their name");
+    edit(&dir, "world/npcs.json", "Mara", "Marta");
+    fs::remove_file(dir.path().join("world/items.json")).unwrap();
+    fs::write(
+        dir.path().join("scenes/scn_new.json"),
+        "{\"name\": \"New\"}",
+    )
+    .unwrap();
+    // Not a part of any project.
+    fs::write(dir.path().join("scenes/notes.txt"), "mine").unwrap();
+
+    let vault = "scn_vault".parse().unwrap();
+    project.scenes.get_mut(&vault).unwrap().name = "My name".into();
+    let all = [
+        "scenes/scn_new.json",
+        "scenes/scn_vault.json",
+        "world/items.json",
+        "world/npcs.json",
+    ];
+    assert!(matches!(store.save(&project), Err(StoreError::ChangedOnDisk(files)) if files == all));
+    assert_eq!(store.changed_outside(&project).unwrap(), all);
+
+    store.overwrite(&project).unwrap();
+    assert_eq!(Store::open(dir.path()).unwrap().1, project);
+    assert!(dir.path().join("scenes/notes.txt").exists());
+    assert!(store.changed_outside(&project).unwrap().is_empty());
+}
+
+#[test]
+fn overwriting_leaves_files_that_nobody_changed() {
+    let dir = copy();
+    let path = dir.path().join("scenes/scn_vault.json");
+    let by_hand = fs::read_to_string(&path).unwrap().replace('\n', "\r\n");
+    fs::write(&path, &by_hand).unwrap();
+    let (mut store, mut project) = Store::open(dir.path()).unwrap();
+    project.settings.name = "Renamed".into();
+    store.overwrite(&project).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), by_hand);
+}
+
+#[test]
+fn what_was_written_can_be_taken_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("New");
+    let (_, project) = Store::open(fixture()).unwrap();
+    let mut store = Store::create(&root);
+    store.save(&project).unwrap();
+    fs::write(root.join("world/mine.txt"), "mine").unwrap();
+    store.discard();
+    let left = snapshot(&root);
+    assert_eq!(left.keys().collect::<Vec<_>>(), ["world/mine.txt"]);
+    assert!(!root.join("scenes").exists());
 }
 
 #[test]

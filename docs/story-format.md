@@ -313,7 +313,11 @@ limits to be able to prove anything.
 ## Saving
 
 Only files whose content changed are written. If one of those was edited outside
-Continuit since it was read, nothing is written and the save reports the files.
+Continuit since it was read, nothing is written and the save reports the files,
+with any others that were changed, added or deleted there. When the author keeps
+their own version, all of those are replaced or removed, so that the folder holds
+just that version. What was in them goes to `history` first: as a version, or as
+plain copies in `history/replaced-*` when they cannot be read as a project.
 Links to things that do not exist can be saved: reporting them is the checker's
 job.
 

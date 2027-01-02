@@ -252,8 +252,10 @@ function Map({ view, effects, left, children }: Props) {
     const { scenes } = project;
     const bounds = frame.current!.getBoundingClientRect();
     const outside = ids.filter((id) => {
-      const { x, y } = places[id]!;
-      const middle = { x: x + cardWidth / 2, y: y + cardHeight(scenes[id]!) / 2 };
+      const [place, scene] = [places[id], scenes[id]];
+      // The lanes can be a moment behind the story.
+      if (!place || !scene) return false;
+      const middle = { x: place.x + cardWidth / 2, y: place.y + cardHeight(scene) / 2 };
       const at = flow.flowToScreenPosition(middle);
       const { right, top, bottom } = bounds;
       const left = bounds.left + (lanes ? laneNamesWidth(bounds.width) : 0);
@@ -409,7 +411,10 @@ function Map({ view, effects, left, children }: Props) {
     if (scene) return link(from.nodeId, from.id, scene);
     if (!under?.classList.contains("react-flow__pane")) return;
     const { x, y } = flow.screenToFlowPosition({ x: clientX, y: clientY });
-    const { chapter, quest: own } = project.scenes[from.nodeId]!;
+    // It can be undone while the link is being drawn.
+    const source = project.scenes[from.nodeId];
+    if (!source) return;
+    const { chapter, quest: own } = source;
     const quest = lanes ? laneAt(lanes.lanes, y).quest?.id : own;
     const exit = from.id;
     // The lanes say nothing about where on the map it should go.
@@ -489,7 +494,7 @@ function Map({ view, effects, left, children }: Props) {
 
   /** Goes to the next scene or note that is pointed out, from left to right. */
   function step(by: 1 | -1) {
-    const place = (id: string) => places[id] ?? noteBy(id)!;
+    const place = (id: string) => places[id] ?? noteBy(id) ?? { x: 0, y: 0 };
     const ids = [...(lit?.keys() ?? []), ...foundNotes.map((note) => note.id)];
     // A way already has an order.
     if (!glow) ids.sort((a, b) => place(a).x - place(b).x || place(a).y - place(b).y);

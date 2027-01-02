@@ -144,3 +144,19 @@ test("a scene without a name can still be gone to", async () => {
   await userEvent.click(untitled[1]!);
   expect(editor.state.selection).toEqual({ kind: "scenes", id: "scn_b" });
 });
+
+test("a file that is still being read does not end up in another project", async () => {
+  const user = await addFrench();
+  const file = new File(["ID,Text,French (fr)\nblk_b,Night falls.,La nuit tombe."], "back.csv");
+  const whole = await file.arrayBuffer();
+  let finish = () => {};
+  file.arrayBuffer = () => new Promise((done) => (finish = () => done(whole)));
+  await user.upload(panel().getByLabelText("Translated spreadsheet"), file);
+  act(() => {
+    editor.open("C:\\Stories\\Copy", { ...story, translations: { fr: { texts: {} } } });
+    editor.select({ kind: "translation", language: "fr" });
+  });
+  await act(async () => finish());
+  await act(() => new Promise((done) => setTimeout(done, 20)));
+  expect(texts("fr")).toEqual({});
+});

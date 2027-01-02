@@ -19,7 +19,7 @@ export type Selection =
   | { kind: "scenes"; id: string }
   | { kind: WorldKind; id: string };
 
-/** Chooses what something refers to. The project is the only one, and has no ID. */
+/** Chooses what something refers to. Use this instead of a cast. The project is the only one, and has no ID. */
 export function selectionOf({ kind, id }: { kind: "project" | "scenes" | "translation" | WorldKind; id: string }): Selection {
   if (kind === "project") return { kind };
   return kind === "translation" ? { kind, language: id } : { kind, id };
@@ -245,6 +245,10 @@ class Editor {
   }
 }
 
+/**
+ * Whether there is such a thing. Casts can hide that a selection is made wrongly, and showing one
+ * that is fails, so this does not count on the types.
+ */
 export function exists(project: Project, selection: Selection): boolean {
   switch (selection.kind) {
     case "project":
@@ -253,13 +257,14 @@ export function exists(project: Project, selection: Selection): boolean {
     case "versions":
     case "numbers":
     case "replace":
-      return true;
+      // These are the only ones of their kind. With an ID, something else was meant.
+      return !("id" in selection);
     case "translation":
-      return selection.language in (project.translations ?? {});
+      return Object.hasOwn(project.translations ?? {}, selection.language);
     case "scenes":
-      return selection.id in project.scenes;
+      return Object.hasOwn(project.scenes, selection.id);
     default:
-      return project.world[selection.kind].some((entity) => entity.id === selection.id);
+      return Object.hasOwn(project.world, selection.kind) && project.world[selection.kind].some(({ id }) => id === selection.id);
   }
 }
 

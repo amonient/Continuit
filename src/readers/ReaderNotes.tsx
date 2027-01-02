@@ -174,14 +174,16 @@ function inOrder(project: Project, notes: ReaderNote[]) {
   const groups: { id: string; scene?: Scene; notes: ReaderNote[] }[] = [];
   for (const { id } of script(project).flatMap((part) => part.scenes)) {
     const here = notes.filter((note) => note.scene === id);
-    const scene = project.scenes[id]!;
+    const scene = project.scenes[id];
+    // The script has the wordings in it as well.
+    if (!scene) continue;
     const place = (note: ReaderNote) => {
       const index = scene.blocks.findIndex((block) => block.id === note.block);
       return index < 0 ? scene.blocks.length : index;
     };
     if (here.length > 0) groups.push({ id, scene, notes: here.sort((a, b) => place(a) - place(b)) });
   }
-  const gone = notes.filter((note) => !(note.scene in project.scenes));
+  const gone = notes.filter((note) => !Object.hasOwn(project.scenes, note.scene));
   if (gone.length > 0) groups.push({ id: "gone", notes: gone });
   return groups;
 }

@@ -305,14 +305,16 @@ function Exchange({ language, onLoad }: { language: string; onLoad: () => void }
   }
 
   function take(returned: Returned, column: number) {
-    const project = editor.state.project!;
-    const before = project.translations![language]!.texts;
+    // While the file was read, another project can have been opened, or the language removed.
+    const { project } = editor.state;
+    const before = project?.translations?.[language]?.texts;
+    if (editor.state.path !== path || !project || !before) return;
     const { texts, gone, cut } = load(project, returned, column);
     const isNew = ([key, { from, to }]: [string, { from: string; to: string }]) =>
       before[key]?.to !== to || before[key].from !== from;
     const fresh = Object.entries(texts).filter(isNew);
     editor.edit((p) => {
-      Object.assign(p.translations![language]!.texts, Object.fromEntries(fresh));
+      Object.assign(p.translations?.[language]?.texts ?? {}, Object.fromEntries(fresh));
     });
     const were = (count: number) => (count === 1 ? "was" : "were");
     setSaid(

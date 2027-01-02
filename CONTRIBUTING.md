@@ -127,9 +127,10 @@ the parts of the app that it names.
    `godot/addons/continuit/continuit_story.gd`, and run `cargo check` to update `Cargo.lock`.
 2. Say what changed in `CHANGELOG.md`, and commit.
 3. Tag the commit with `v` and the version, such as `v0.2.0`, and push the tag.
-4. GitHub builds the installers and puts them in a draft release. Install the Windows one,
-   follow the tutorial with it, and then publish the draft. The last job checks that there is an
-   update for every system. If only that one fails, run the builds again before publishing.
+4. GitHub runs all the tests. Only when they pass does it build the installers and put them in a
+   draft release. Install the Windows one, follow the tutorial with it, and then publish the draft.
+   The last job checks that there is an update for every system. If only that one fails, run the
+   builds again before publishing.
 
 Installed copies look for `latest.json` in the newest release that is published, and only accept
 an update that is signed with the project's key. The public half is `pubkey` in
@@ -137,6 +138,11 @@ an update that is signed with the project's key. The public half is `pubkey` in
 GitHub, `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep a copy of both
 somewhere safe, and never in the repository. Without them, nobody who has Continuit can get an
 update from within it again. `npx tauri signer generate` makes a new pair.
+
+The workflows name each action by its commit, with the version after it, since a tag can be moved to
+other code. To update one, look up the commit of its new version with
+`git ls-remote https://github.com/actions/checkout`. Where a tag is listed twice, take the one that
+ends in `^{}`.
 
 To build an installer yourself, run `npm run tauri build`. It ends up in
 `target/release/bundle`.

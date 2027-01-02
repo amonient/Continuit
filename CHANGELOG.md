@@ -68,6 +68,8 @@ Export web pages again to fix those that readers already have.
 - Fixed: a translated spreadsheet with a cell far to the right could take very long to read
 - Unity: the same signs count as spaces as everywhere else
 - Godot: a damaged save no longer causes script errors
+- Fixed: a translated spreadsheet could end up in another project, when that was opened while the file was
+  still being read
 
 ## 1.6.0
 

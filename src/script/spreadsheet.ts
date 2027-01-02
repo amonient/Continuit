@@ -13,6 +13,17 @@ const kind = (name: string) =>
 /** The most that fits in a cell. */
 const longest = 32_767;
 
+function cut(text: string): string {
+  if (text.length <= longest) return text;
+  // Half of a sign, such as an emoji, would break the file.
+  return text.slice(0, /[\ud800-\udbff]/.test(text[longest - 1]!) ? longest - 1 : longest);
+}
+
+/** Whether a cell is so full that the end of the text may not be in it. */
+export function mayBeCut(cell: string): boolean {
+  return cell.length >= longest - 1;
+}
+
 const columns: [name: string, width: number][] = [
   ["ID", 18],
   ["Part", 22],
@@ -35,6 +46,15 @@ const toDo: Record<State, string> = {
 
 /** With a language, it has what there is to translate, and room to do it in. */
 export function spreadsheetRows(project: Project, language?: string): string[][] {
+  return wholeRows(project, language).map((row) => row.map(cut));
+}
+
+/** How many texts do not fit in the file as a whole. */
+export function countCut(project: Project, language?: string): number {
+  return wholeRows(project, language).filter((row) => row.some((text) => text.length > longest)).length;
+}
+
+function wholeRows(project: Project, language?: string): string[][] {
   const texts = (language && project.translations?.[language]?.texts) || {};
   const found = language ? originals(project) : scriptTexts(project);
   const rows = found.map((original) => {
@@ -106,7 +126,7 @@ export function spreadsheetParts(project: Project, language?: string): FilePart[
 
 /** Excel reads "_x0041_" as the character with that number. */
 function written(text: string): string {
-  return xml(text.slice(0, longest).replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_"));
+  return xml(text.replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_"));
 }
 
 const styles = `<styleSheet xmlns="${sheet}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;

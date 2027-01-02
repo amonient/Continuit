@@ -47,6 +47,8 @@ var _place := _At.STUCK
 var _scene := -1
 var _block := 0
 var _reason := ContinuitMoment.Reason.NO_START
+# The option or outcome that was last taken, which can be where the story is stuck.
+var _taken := ""
 var _player_name := ""
 # What the player typed, by the ID of the answer.
 var _answers := {}
@@ -84,6 +86,7 @@ func copy() -> ContinuitPlaythrough:
 	other._scene = _scene
 	other._block = _block
 	other._reason = _reason
+	other._taken = _taken
 	other._player_name = _player_name
 	other._answers = _answers.duplicate()
 	other._waiting = _waiting.duplicate()
@@ -109,6 +112,7 @@ func pick(option_id: String) -> void:
 		for option in story._scenes[_scene].steps[_block].options:
 			if option.id == option_id and _holds(option.when):
 				_go_on_wordings()
+				_taken = option.id
 				_apply(option.changes)
 				_follow(option.to)
 				_proceed()
@@ -340,8 +344,16 @@ func save() -> String:
 	}
 	if _scene >= 0:
 		saved["scene"] = story.scenes[_scene].id
-	if _place == _At.BLOCK:
-		saved["block"] = story._scenes[_scene].steps[_block].id
+	# Where the story is stuck is kept as well, to go on from once it is mended.
+	if _place == _At.BLOCK or _place == _At.STUCK and _scene >= 0:
+		var steps := story._scenes[_scene].steps
+		if _block < steps.size():
+			saved["block"] = steps[_block].id
+		if _place == _At.STUCK and _reason != ContinuitMoment.Reason.LOOP:
+			if _block >= steps.size():
+				saved["exit"] = "next"
+			elif steps[_block].does in [ContinuitStory._Does.CHOICE, ContinuitStory._Does.CHANCE]:
+				saved["exit"] = _taken
 		if _waiting:
 			saved["waiting"] = _waiting.map(func(at: Vector2i) -> Dictionary:
 				return {"scene": story.scenes[at.x].id, "block": story._scenes[at.x].steps[at.y].id})
@@ -364,7 +376,8 @@ func save() -> String:
 ## Goes on from a save. When the story has changed since, anything new in it starts as in
 ## a new game. If the place the player was at is gone, they are put at the start of that
 ## scene, or in free roam without it. A scene that was to go on after a visit, at a place
-## that is gone, is left instead. Gives [code]null[/code] when it is not a save.
+## that is gone, is left instead. Where the story was stuck, it goes on if that was mended.
+## Gives [code]null[/code] when it is not a save.
 ## Whether the game is asked for chance is not in the save.
 static func from_save(of_story: ContinuitStory, text: String, asks_chance := false) -> ContinuitPlaythrough:
 	var json := JSON.new()
@@ -424,8 +437,12 @@ func _restore(saved: Dictionary) -> void:
 
 	var place: Variant = saved.get("place")
 	_scene = story._index_of_scene(str(saved.get("scene", "")))
-	if place in _REASONS:
-		_get_stuck(_REASONS.find(place) as ContinuitMoment.Reason, _scene)
+	if place == _REASONS[ContinuitMoment.Reason.NO_START]:
+		if story._start < 0:
+			_get_stuck(ContinuitMoment.Reason.NO_START, -1)
+		else:
+			_go_to(story._start, 0)
+			_run()
 	elif place == _PLACES[_At.ROAMING] or _scene < 0:
 		_place = _At.ROAMING
 		_scene = -1
@@ -433,6 +450,8 @@ func _restore(saved: Dictionary) -> void:
 		_expire()
 	elif place == _PLACES[_At.ENDED]:
 		_place = _At.ENDED
+	elif place in _REASONS:
+		_try_again(str(saved.get("block", "")), str(saved.get("exit", "")))
 	else:
 		var steps := story._scenes[_scene].steps
 		var index := steps.size() - 1
@@ -445,6 +464,33 @@ func _restore(saved: Dictionary) -> void:
 		if index < 0 or steps[index].does == ContinuitStory._Does.CHANCE:
 			_run()
 	now = _look()
+
+
+## Goes on from where the story was stuck. What the player picked there has done its
+## changes already, so only where it leads is looked at again.
+func _try_again(id: String, exit: String) -> void:
+	var steps := story._scenes[_scene].steps
+	var index := steps.size() if id == "" and exit == "next" else 0
+	for i in steps.size():
+		if id != "" and steps[i].id == id:
+			index = i
+	_go_to(_scene, index)
+	_stop_waiting()
+	_expire()
+	if id != "" and index < steps.size() and steps[index].id == id:
+		for option in steps[index].options:
+			if option.id == exit:
+				_taken = exit
+				_follow(option.to)
+				_run()
+				return
+		for outcome in steps[index].outcomes:
+			if outcome.id == exit:
+				_taken = exit
+				_follow(outcome.to)
+				_run()
+				return
+	_run()
 
 
 func _runs(text: String) -> Array[Text.Run]:
@@ -638,6 +684,7 @@ func _run() -> void:
 
 
 func _take(outcome: ContinuitStory._Outcome) -> void:
+	_taken = outcome.id
 	_apply(outcome.changes)
 	_follow(outcome.to)
 

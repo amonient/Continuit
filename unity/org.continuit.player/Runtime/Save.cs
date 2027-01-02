@@ -17,10 +17,24 @@ namespace Continuit
                 text.Append(",\"scene\":");
                 Json.Write(text, Story.Scenes[scene].Id);
             }
-            if (place == Place.Block)
+            // Where the story is stuck is kept as well, to go on from once it is mended.
+            if (place == Place.Block || place == Place.Stuck && scene >= 0)
             {
-                text.Append(",\"block\":");
-                Json.Write(text, Story.Steps[scene].Steps[block].Id);
+                var steps = Story.Steps[scene].Steps;
+                if (block < steps.Count)
+                {
+                    text.Append(",\"block\":");
+                    Json.Write(text, steps[block].Id);
+                }
+                var exit = place == Place.Block || reason == StuckReason.Loop ? null
+                    : block >= steps.Count ? "next"
+                    : steps[block] is ChoiceStep || steps[block] is ChanceStep ? taken
+                    : null;
+                if (exit != null)
+                {
+                    text.Append(",\"exit\":");
+                    Json.Write(text, exit);
+                }
                 if (waiting.Count > 0)
                 {
                     text.Append(",\"waiting\":[");
@@ -89,7 +103,8 @@ namespace Continuit
         /// Goes on from a save. When the story has changed since, anything new in
         /// it starts as in a new game. If the place the player was at is gone, they
         /// are put at the start of that scene, or in free roam without it. A scene that
-        /// was to go on after a visit, at a place that is gone, is left instead.
+        /// was to go on after a visit, at a place that is gone, is left instead. Where the
+        /// story was stuck, it goes on if that was mended.
         /// </summary>
         /// <param name="asksChance">As when beginning a new game. It is not in the save.</param>
         /// <exception cref="FormatException">The text is not a save.</exception>
@@ -144,7 +159,16 @@ namespace Continuit
 
             var name = json.Text("place");
             scene = Story.SceneIndex(json.Text("scene"));
-            if (Enum.TryParse<StuckReason>(name, out var why)) GetStuck(why, scene);
+            var wasStuck = Enum.TryParse<StuckReason>(name, out var why);
+            if (wasStuck && why == StuckReason.NoStart)
+            {
+                if (Story.Start < 0) GetStuck(why, -1);
+                else
+                {
+                    GoTo(Story.Start, 0);
+                    Run();
+                }
+            }
             else if (name == nameof(Place.Roaming) || scene < 0)
             {
                 place = Place.Roaming;
@@ -153,6 +177,7 @@ namespace Continuit
                 Expire();
             }
             else if (name == nameof(Place.Ended)) place = Place.Ended;
+            else if (wasStuck) TryAgain(json.Text("block"), json.Text("exit"));
             else
             {
                 var id = json.Text("block");
@@ -165,6 +190,28 @@ namespace Continuit
                 if (index < 0 || steps[index] is ChanceStep) Run();
             }
             Now = Look();
+        }
+
+        /// <summary>
+        /// Goes on from where the story was stuck. What the player picked there has done its
+        /// changes already, so only where it leads is looked at again.
+        /// </summary>
+        void TryAgain(string id, string exit)
+        {
+            var steps = Story.Steps[scene].Steps;
+            var index = id != null ? steps.FindIndex(s => s.Id == id) : exit == "next" ? steps.Count : 0;
+            GoTo(scene, Math.Max(0, index));
+            StopWaiting();
+            Expire();
+            var step = index >= 0 && index < steps.Count ? steps[index] : null;
+            var option = (step as ChoiceStep)?.Options.Find(o => o.Id == exit);
+            var outcome = (step as ChanceStep)?.Outcomes.Find(o => o.Id == exit);
+            if (option != null || outcome != null)
+            {
+                taken = exit;
+                Follow(option != null ? option.To : outcome.To);
+            }
+            Run();
         }
 
         static string NameOf(Variable variable) =>

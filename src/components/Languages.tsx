@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { editor, useEditor, useProject, type Failure } from "../editor/editor";
 import { asFailure, chooseExport, exportSpreadsheet } from "../platform";
+import { countCut } from "../script/spreadsheet";
 import { kindOf } from "../story/create";
 import type { Project } from "../story/model";
 import { withNames } from "../story/text";
@@ -244,6 +245,13 @@ function Text({ original, language, translated }: TextProps) {
   );
 }
 
+/** Says that a spreadsheet does not have everything. */
+export function sayCut(count: number): string {
+  return count === 1
+    ? "One text is too long for a cell in Excel, so only the start of it is in the file."
+    : `${count.toLocaleString("en")} texts are too long for a cell in Excel, so only the start of them is in the file.`;
+}
+
 /** Where the last spreadsheet went, by project and language. */
 const placesKey = "continuit.translations";
 
@@ -283,7 +291,8 @@ function Exchange({ language, onLoad }: { language: string; onLoad: () => void }
     if (!to) return;
     await exportSpreadsheet(path, to, project, language);
     localStorage.setItem(placesKey, JSON.stringify({ ...places(), [place]: to }));
-    setSaid("Exported");
+    const cut = countCut(project, language);
+    setSaid(cut > 0 ? `Exported. ${sayCut(cut)}` : "Exported");
   }
 
   async function read(chosen: File) {
@@ -298,7 +307,7 @@ function Exchange({ language, onLoad }: { language: string; onLoad: () => void }
   function take(returned: Returned, column: number) {
     const project = editor.state.project!;
     const before = project.translations![language]!.texts;
-    const { texts, gone } = load(project, returned, column);
+    const { texts, gone, cut } = load(project, returned, column);
     const isNew = ([key, { from, to }]: [string, { from: string; to: string }]) =>
       before[key]?.to !== to || before[key].from !== from;
     const fresh = Object.entries(texts).filter(isNew);
@@ -312,6 +321,7 @@ function Exchange({ language, onLoad }: { language: string; onLoad: () => void }
           ? "There is nothing new in this file."
           : `${fresh.length.toLocaleString("en")} ${fresh.length === 1 ? "translation" : "translations"} loaded.`,
         gone > 0 && `${gone.toLocaleString("en")} ${were(gone)} for texts that are not in the story any more.`,
+        cut > 0 && `${cut.toLocaleString("en")} ${were(cut)} left out, as the end may be missing: a cell in Excel was full. Write ${cut === 1 ? "it" : "them"} below.`,
       ]
         .filter(Boolean)
         .join(" "),

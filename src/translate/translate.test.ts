@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { spreadsheetParts, spreadsheetRows } from "../script/spreadsheet";
+import { countCut, spreadsheetParts, spreadsheetRows } from "../script/spreadsheet";
 import type { Block, Project } from "../story/model";
 import { readProject, samples } from "../test/samples";
 import { load, look } from "./load";
@@ -237,4 +237,23 @@ test("every language has a name, and a code that the project can hold", () => {
     expect(code).toMatch(/^(?!aux|con|nul|prn)[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|\d{3}))?$/);
   }
   expect(new Set(languages.map(([, name]) => name)).size).toBe(languages.length);
+});
+
+test("a text that is too long for a cell is not taken for the whole one", () => {
+  const long = "Rain. ".repeat(6000);
+  // The end would be half of a sign.
+  const signs = "😀".repeat(20_000).replace("😀", "a");
+  const before = story([say("blk_a", long), say("blk_b", signs), say("blk_c", "Hi")]);
+  before.translations = { fr: { texts: { blk_b: { from: signs, to: signs } } } };
+  const rows = spreadsheetRows(before, "fr");
+  expect(Math.max(...rows.flat().map((cell) => cell.length))).toBe(32_767);
+  expect(rows.flat().every((cell) => !/\p{Surrogate}/u.test(cell))).toBe(true);
+  expect(countCut(before)).toBe(2);
+  expect(countCut(before, "fr")).toBe(2);
+  expect(countCut(story([say("blk_c", "Hi")]))).toBe(0);
+
+  // The translation of a long text can be short, and is of the text as it is.
+  const { texts, cut } = back(before, (_, text) => (text === "Hi" ? "Salut" : text.startsWith("Rain") ? "Pluie" : undefined));
+  expect(texts).toEqual({ blk_a: { from: long, to: "Pluie" }, blk_c: { from: "Hi", to: "Salut" } });
+  expect(cut).toBe(1);
 });

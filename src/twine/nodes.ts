@@ -45,5 +45,6 @@ export type Why =
   | "condition"
   | "reveal"
   | "missing"
+  | "double"
   | "target"
   | "special";

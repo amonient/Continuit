@@ -26,6 +26,8 @@ namespace Continuit
         Place place;
         int scene = -1, block;
         StuckReason reason;
+        /// <summary>The option or outcome that was last taken, which can be where the story is stuck.</summary>
+        string taken;
         string playerName;
         /// <summary>What the player typed, by the ID of the answer.</summary>
         readonly Dictionary<string, string> answers = new Dictionary<string, string>();
@@ -65,6 +67,7 @@ namespace Continuit
             scene = other.scene;
             block = other.block;
             reason = other.reason;
+            taken = other.taken;
             playerName = other.playerName;
             foreach (var answer in other.answers) answers.Add(answer.Key, answer.Value);
             Now = other.Now;
@@ -135,6 +138,7 @@ namespace Continuit
                     if (open.Id != optionId) continue;
                     GoOn();
                     var step = ((ChoiceStep)Story.Steps[scene].Steps[block]).Options.Find(o => o.Id == open.Id);
+                    taken = step.Id;
                     Apply(step.Changes);
                     Follow(step.To);
                     Proceed();
@@ -179,6 +183,7 @@ namespace Continuit
 
         void Take(OutcomeStep outcome)
         {
+            taken = outcome.Id;
             Apply(outcome.Changes);
             Follow(outcome.To);
         }

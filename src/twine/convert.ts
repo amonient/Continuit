@@ -113,6 +113,9 @@ class Import {
     };
     const first: Node[] = [];
     const inStory: TwinePassage[] = [];
+    const names = new Set(this.#story.passages.map(({ name }) => name));
+    /** What passages were called before they made way for another by that name. */
+    const doubles = new Map<string, string>();
     if (this.#story.hasScript) this.#lose(undefined, "code", "The story has scripts of its own.");
     for (const passage of this.#story.passages) {
       const { name, tags, text } = passage;
@@ -124,6 +127,19 @@ class Import {
       } else if (has("widget", "script", "stylesheet") || tags.some((tag) => tag.startsWith("Twine."))) {
         if (!has("stylesheet")) this.#lose(undefined, has("widget", "script") ? "code" : "media", `${name}: ${text}`);
       } else {
+        // Links go to the last one, as they do in Twine's tools.
+        const at = this.#passages.has(name) ? inStory.findIndex((other) => other.name === name) : -1;
+        const other = inStory[at];
+        if (other && other.text === text) inStory.splice(at, 1);
+        else if (other) {
+          let count = 2;
+          while (names.has(`${name} (${count})`)) count++;
+          const free = `${name} (${count})`;
+          names.add(free);
+          doubles.set(free, name);
+          inStory[at] = { ...other, name: free };
+          this.#passages.set(free, this.#passages.get(name)!);
+        }
         inStory.push(passage);
         this.#passages.set(name, nodesOf(passage));
       }
@@ -145,6 +161,7 @@ class Import {
     const { start } = this.#story;
     const scenes = inStory.filter(({ name }) => !included.has(name) || linked.has(name) || name === start);
     for (const { name } of scenes) this.#scenes.set(name, newId("scenes"));
+    for (const [free, name] of doubles) this.#lose(this.#scenes.get(free), "double", name);
     if (start) this.#project.settings.start = this.#scenes.get(start);
 
     // What the first passage sets before anything else is where values begin.
@@ -265,6 +282,7 @@ export const whyNames: Record<Why, string> = {
   condition: "Condition",
   reveal: "Text that appears later",
   missing: "Link to a passage that does not exist",
+  double: "Nothing leads here, as a later passage has the same name",
   target: "Link without a clear destination",
   special: "Shown around every passage",
 };

@@ -145,6 +145,7 @@ do one after the other. In the story itself:
   set it, or pick another condition instead.
 - A value that could not be shown leaves its code in the text.
 - A link that is not clear has nothing to lead to yet.
+- When passages have the same name, links go to the last one. The others get a number after their name.
 
 Two things to look at yourself:
 
@@ -479,7 +480,8 @@ when it is not. Very large stories get fewer players, so that you do not have to
 
 That makes one `.html` file with the whole story in it. Send it any way you send files.
 Whoever gets it opens it in their web browser. They do not need Continuit, an account or
-the internet, and nothing they do is sent anywhere.
+the internet, and nothing they do is sent anywhere. It takes a browser from 2022 or later: Safari
+15.4, Firefox 104, Chrome or Edge 97. An older one says that it cannot play the story.
 
 **Web page** in the project settings says how it looks: the colours, the lettering and a
 cover. In a scene, **Picture** under **Details** is shown when that scene begins. Describe
@@ -573,6 +575,8 @@ Good to know for whoever translates:
 - Words that depend on what happened are at the end, one row for each case, and **Only if** says when
   each is used. The line that shows them has their name in braces.
 - The file can come back as an Excel file (`.xlsx`) or as CSV.
+- A cell in Excel holds 32,767 characters. Continuit says so when a text is longer, and leaves out a
+  translation that fills a whole cell, as the end may be missing. Write that one in Continuit.
 - Leave empty what is not done. It shows in the story's own language.
 
 A web page then has a menu with all the languages, and begins in the reader's own if it is there.

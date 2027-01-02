@@ -7,8 +7,21 @@
 import type { ChoiceBlock, ChoiceOption, World } from "./model";
 import { inShort } from "./text";
 
-/** A comma between two digits is part of a number, and one after a backslash is a plain comma. */
-const between = /(?<!\\)(?:,(?![0-9])|(?<![0-9]),)|[،，、]/;
+/**
+ * Takes answers apart at the commas. One between two digits is part of a number, and one after a
+ * backslash is a plain comma. Older browsers cannot open a page with the regular expression for it.
+ */
+function apart(answers: string): string[] {
+  const isDigit = (sign = "") => /^[0-9]$/.test(sign);
+  const found = [""];
+  for (let at = 0; at < answers.length; at++) {
+    const [before, sign, after] = [answers[at - 1], answers[at]!, answers[at + 1]];
+    const isComma = sign === "," && before !== "\\" && !(isDigit(before) && isDigit(after));
+    if (isComma || "،，、".includes(sign)) found.push("");
+    else found[found.length - 1] += sign;
+  }
+  return found;
+}
 
 /** What matters of an answer: its letters and digits, whatever their case. */
 function bare(text: string): string {
@@ -25,7 +38,7 @@ function bare(text: string): string {
 /** Whether what the player typed is one of the answers, which have commas between them. */
 export function accepts(answers: string, typed: string): boolean {
   const given = bare(typed);
-  return given !== "" && answers.split(between).some((answer) => bare(answer) === given);
+  return given !== "" && apart(answers).some((answer) => bare(answer) === given);
 }
 
 /**

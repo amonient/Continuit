@@ -25,6 +25,14 @@
 - Fixed: a damaged or harmful file with notes could make the app stop responding
 - Quest lanes, the checks and **Show the way there** now say so when there is no answer, where they
   stayed busy or showed nothing before
+- Fixed: when writing a Word or Excel file was interrupted, the one that was there was lost
+- Texts that are too long for a cell in Excel were cut without a word. Continuit now says so, and does
+  not take a cut translation for the whole one
+- Fixed: on older browsers, web pages showed nothing useful. They now open in Safari from version 15.4,
+  and older ones say that they cannot play the story
+- Fixed: in Unity and Godot, a game that was saved where the story was stuck stayed stuck after you
+  mended the story. Update the player in your game for this
+- Fixed: when Twine passages had the same name, only the last was imported
 
 Export web pages again to fix those that readers already have.
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the

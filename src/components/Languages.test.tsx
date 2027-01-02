@@ -124,3 +124,12 @@ test("an export says which translations have gaps", async () => {
   editor.undo();
   expect(texts("fr")).toEqual({});
 });
+
+test("says when a text is too long for a spreadsheet", async () => {
+  const long = { type: "dialogue" as const, id: "blk_long", speaker: "narrator" as const, text: "a".repeat(40_000) };
+  show({ ...blank, scenes: { scn_first: { name: "Opening", blocks: [long] } } });
+  await userEvent.click(screen.getByRole("button", { name: "Export" }));
+  expect(screen.queryByText(/too long for a cell/)).toBeNull();
+  await userEvent.click(screen.getByRole("radio", { name: "Spreadsheet" }));
+  expect(screen.getByText(/^One text is too long for a cell in Excel/)).toBeTruthy();
+});

@@ -184,5 +184,5 @@ pub fn is_bundle(text: &[u8]) -> bool {
 
 /// Writes a bundle in one go, so that a game never finds half a story.
 pub fn write(path: &Path, project: &Project) -> io::Result<()> {
-    crate::store::write(path, &render(project))
+    crate::store::write(path, render(project).as_bytes())
 }

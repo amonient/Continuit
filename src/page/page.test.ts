@@ -24,6 +24,27 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
+test("an older browser says that it cannot play the story", async () => {
+  const script = [...new DOMParser().parseFromString(page, "text/html").scripts].at(-1)!.textContent;
+  // One of these anywhere, and older ones would not even begin.
+  expect(/\(\?<[=!]/.test(script)).toBe(false);
+  // Newer than what it looks for.
+  expect(/\.(toSorted|toSpliced|toReversed|with|isWellFormed|groupBy|withResolvers)\(/.test(script)).toBe(false);
+
+  document.body.innerHTML = new DOMParser().parseFromString(page, "text/html").body.innerHTML;
+  document.getElementById("look")!.textContent = "{}";
+  document.getElementById("story")!.textContent = JSON.stringify(lamp());
+  const { findLastIndex } = Array.prototype;
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    Array.prototype.findLastIndex = undefined!;
+    new Function(script)();
+    await vi.waitFor(() => expect(document.getElementById("now")!.textContent).toMatch(/^This browser cannot play the story/));
+  } finally {
+    Array.prototype.findLastIndex = findLastIndex;
+  }
+});
+
 const line = (id: string, text: string): Block => ({ type: "dialogue", id, speaker: "narrator", text });
 
 /** Two scenes: a choice that depends on a flag, and an ending. */

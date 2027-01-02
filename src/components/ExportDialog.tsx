@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAlerts } from "../alerts/alerts";
 import { editor, useEditor, type Failure } from "../editor/editor";
 import {
@@ -13,9 +13,11 @@ import {
   type GameEngine,
 } from "../platform";
 import { NotesToggle } from "../readers/ReaderNotes";
+import { countCut } from "../script/spreadsheet";
 import { languageName, usual } from "../translate/languages";
 import { countStates } from "../translate/texts";
 import { Button, Dialog, PrimaryButton, Titled } from "./fields";
+import { sayCut } from "./Languages";
 
 const kinds = {
   page: {
@@ -173,6 +175,7 @@ function ExportAs({ kind, onClose }: { kind: Kind; onClose: () => void }) {
       )}
       {isGame && to && <Player key={to} engine={kind} file={to} />}
       {(kind === "page" || isGame) && <Untranslated onShow={onClose} />}
+      {kind === "spreadsheet" && <Cut />}
       <Faults onShow={onClose} />
       <div className="mt-5 flex items-center justify-end gap-2">
         <p role="status" className="mr-auto text-muted">
@@ -263,6 +266,13 @@ function Untranslated({ onShow }: { onShow: () => void }) {
       </Button>
     </div>
   );
+}
+
+/** Says which texts do not fit in a spreadsheet. */
+function Cut() {
+  const project = useEditor((s) => s.project);
+  const count = useMemo(() => (project ? countCut(project) : 0), [project]);
+  return count > 0 && <p className="mt-4 border-l-3 border-control pl-3">{sayCut(count)}</p>;
 }
 
 /** Says what the checks found, since a player could run into it. */

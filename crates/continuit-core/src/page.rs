@@ -129,7 +129,7 @@ pub fn is_page(text: &[u8]) -> bool {
 
 /// Writes a page in one go, so that nobody is sent half a story.
 pub fn write(path: &Path, page: &str) -> io::Result<()> {
-    crate::store::write(path, page)
+    crate::store::write(path, page.as_bytes())
 }
 
 #[cfg(test)]

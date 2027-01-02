@@ -344,6 +344,46 @@ namespace Continuit.Tests
         }
 
         [Test]
+        public void ASaveWhereTheStoryWasStuckGoesOnOnceItIsMended()
+        {
+            const string broken = @"
+                {""id"": ""scn_a"", ""blocks"": [
+                    {""type"": ""visit"", ""id"": ""blk_1"", ""scene"": ""scn_b""},
+                    {""type"": ""dialogue"", ""id"": ""blk_2"", ""speaker"": ""narrator"", ""text"": ""{itm_rope}""}]},
+                {""id"": ""scn_b"", ""next"": ""return"", ""blocks"": [
+                    {""type"": ""choice"", ""id"": ""blk_3"", ""options"": [{""id"": ""opt_a"", ""text"": ""Take it"", ""to"": ""unset"",
+                        ""effects"": [{""type"": ""giveItem"", ""item"": ""itm_rope"", ""count"": 1}]}]}]}";
+            var mended = broken.Replace(@"""unset""", @"""continue""");
+            var play = new Playthrough(Story.Parse(Bundle(broken)));
+            play.Pick("opt_a");
+            Assert.That(((Stuck)play.Now).Reason, Is.EqualTo(StuckReason.Undecided));
+            var had = play.GetItem("itm_rope");
+
+            // Nothing is different while the story is the same.
+            play = Playthrough.Load(play.Story, play.Save()).Copy();
+            Assert.That(((Stuck)play.Now).Reason, Is.EqualTo(StuckReason.Undecided));
+            // It goes on from what was picked, which is not done again.
+            var save = play.Save();
+            play = Playthrough.Load(Story.Parse(Bundle(mended)), save);
+            Assert.That(((Line)play.Now).Text, Is.EqualTo(had.ToString()));
+            // What was picked is gone.
+            play = Playthrough.Load(Story.Parse(Bundle(mended.Replace("opt_a", "opt_b"))), save);
+            Assert.That(play.Now, Is.InstanceOf<Choice>());
+
+            // At the end of a scene. A save from before had only the scene.
+            play.Pick("opt_b");
+            Assert.That(play.Now, Is.InstanceOf<Line>());
+            play.Continue();
+            Assert.That(((Stuck)play.Now).Reason, Is.EqualTo(StuckReason.Undecided));
+            save = play.Save();
+            var ends = mended.Replace(@"{""id"": ""scn_a"",", @"{""id"": ""scn_a"", ""next"": ""ending"",");
+            Assert.That(Playthrough.Load(Story.Parse(Bundle(ends)), save).Now, Is.InstanceOf<Ended>());
+            Assert.That(save, Does.Contain(@",""exit"":""next"""));
+            play = Playthrough.Load(Story.Parse(Bundle(ends)), save.Replace(@",""exit"":""next""", ""));
+            Assert.That(play.Now, Is.InstanceOf<Choice>());
+        }
+
+        [Test]
         public void ASaveOutlivesChangesToTheStory()
         {
             var play = New();

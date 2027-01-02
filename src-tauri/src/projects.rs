@@ -6,7 +6,7 @@ use crate::packed::unpack;
 use crate::pictures;
 use continuit_core::id::SceneId;
 use continuit_core::model::{FORMAT_VERSION, Project, Scene};
-use continuit_core::store::{Store, StoreError};
+use continuit_core::store::{self, Store, StoreError};
 use continuit_core::{bundle, page};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -249,15 +249,19 @@ pub fn export_script(
         ));
     }
     check_place(&path, &to, office::is_export)?;
-    fs::write(&to, office::zip(&parts)).map_err(|error| {
-        // Office keeps others from writing to what it has open.
-        let is_open = cfg!(windows) && error.raw_os_error() == Some(32);
-        if is_open {
-            Failure::new(format!("This file is open in {app}. Close it there first."))
-        } else {
-            cannot_write(&to, &error)
-        }
-    })
+    if is_in_use(&to) {
+        return Err(Failure::new(format!(
+            "This file is open in {app}. Close it there first."
+        )));
+    }
+    store::write(&to, &office::zip(&parts)).map_err(|error| cannot_write(&to, &error))
+}
+
+/// Whether another app keeps others from writing to a file, as Office does with
+/// what it has open. Swapping the file would only say that it is not allowed.
+fn is_in_use(file: &Path) -> bool {
+    let error = fs::OpenOptions::new().write(true).open(file).err();
+    cfg!(windows) && error.is_some_and(|error| error.raw_os_error() == Some(32))
 }
 
 fn has_extension(file: &Path, extension: &str) -> bool {
@@ -391,6 +395,7 @@ fn folder_name(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Read;
 
     #[test]
     fn a_new_project_can_be_opened_changed_and_saved() {
@@ -567,6 +572,29 @@ mod tests {
         let file = dir.path().join("script.docx");
         let text = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
         assert!(text.contains("Second") && !text.contains("First"));
+
+        // It is swapped for the new one, and never half written.
+        let mut before = fs::File::open(&file).unwrap();
+        export_to("script.docx", "Another").unwrap();
+        let mut old = Vec::new();
+        before.read_to_end(&mut old).unwrap();
+        assert!(String::from_utf8_lossy(&old).contains("Second"));
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+        drop(before);
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // As Office has it open: others can read it.
+            let open = fs::OpenOptions::new().read(true).share_mode(1).open(&file);
+            let error = export_to("script.docx", "Third").unwrap_err();
+            assert_eq!(
+                error.message(),
+                "This file is open in Word. Close it there first."
+            );
+            drop(open);
+            assert!(String::from_utf8_lossy(&fs::read(&file).unwrap()).contains("Another"));
+        }
 
         fs::write(&file, b"PK as Word saved it").unwrap();
         assert!(export_to("script.docx", "Third").is_err());

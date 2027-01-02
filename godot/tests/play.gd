@@ -373,6 +373,41 @@ func test_a_copy_goes_on_separately() -> void:
 	_same(before.now.id, "blk_2")
 
 
+func test_a_save_where_the_story_was_stuck_goes_on_once_it_is_mended() -> void:
+	var broken := """
+		{"id": "scn_a", "blocks": [
+			{"type": "visit", "id": "blk_1", "scene": "scn_b"},
+			{"type": "dialogue", "id": "blk_2", "speaker": "narrator", "text": "{itm_rope}"}]},
+		{"id": "scn_b", "next": "return", "blocks": [
+			{"type": "choice", "id": "blk_3", "options": [{"id": "opt_a", "text": "Take it", "to": "unset",
+				"effects": [{"type": "giveItem", "item": "itm_rope", "count": 1}]}]}]}"""
+	var mended := broken.replace("\"unset\"", "\"continue\"")
+	var play := begin(bundle(broken))
+	play.pick("opt_a")
+	_same(play.now.reason, ContinuitMoment.Reason.UNDECIDED)
+	var had := play.get_item("itm_rope")
+
+	# Nothing is different while the story is the same.
+	play = ContinuitPlaythrough.from_save(play.story, play.save()).copy()
+	_same([play.now.kind, play.now.reason], [ContinuitMoment.Kind.STUCK, ContinuitMoment.Reason.UNDECIDED])
+	# It goes on from what was picked, which is not done again.
+	var saved := play.save()
+	play = ContinuitPlaythrough.from_save(ContinuitStory.parse(bundle(mended)), saved)
+	_same(play.now.text, str(had))
+	# What was picked is gone.
+	play = ContinuitPlaythrough.from_save(ContinuitStory.parse(bundle(mended.replace("opt_a", "opt_b"))), saved)
+	_same(play.now.kind, ContinuitMoment.Kind.CHOICE)
+
+	# At the end of a scene. A save from before had only the scene.
+	play.pick("opt_b")
+	play.go_on()
+	_same([play.now.kind, play.now.reason], [ContinuitMoment.Kind.STUCK, ContinuitMoment.Reason.UNDECIDED])
+	saved = play.save()
+	var ends := ContinuitStory.parse(bundle(mended.replace("{\"id\": \"scn_a\",", "{\"id\": \"scn_a\", \"next\": \"ending\",")))
+	_same(ContinuitPlaythrough.from_save(ends, saved).now.kind, ContinuitMoment.Kind.ENDED)
+	_same(ContinuitPlaythrough.from_save(ends, saved.replace(",\"exit\":\"next\"", "")).now.kind, ContinuitMoment.Kind.CHOICE)
+
+
 func test_a_save_outlives_changes_to_the_story() -> void:
 	var play := begin()
 	play.give_item("itm_rope", 2)

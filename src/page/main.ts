@@ -12,7 +12,13 @@ const wear = () => dress(document.documentElement.style, look, dark.matches);
 wear();
 dark.onchange = wear;
 
-load(text("engine"), text("story"))
+/** Since 2022: Safari 15.4, Firefox 104 and Chrome 97. The guide says so too. */
+const isNewEnough =
+  typeof Array.prototype.findLastIndex === "function" &&
+  typeof Object.hasOwn === "function" &&
+  typeof HTMLDialogElement === "function";
+
+(isNewEnough ? load(text("engine"), text("story")) : Promise.reject(Error("This browser is too old.")))
   .then((play) => read(JSON.parse(text("story")), play, look))
   .catch((error: unknown) => {
     console.error(error);
@@ -21,5 +27,7 @@ load(text("engine"), text("story"))
     said.className = "aside";
     said.textContent =
       "This browser cannot play the story. Try a newer one, such as Chrome, Edge, Firefox or Safari, on a computer.";
-    document.getElementById("now")!.replaceChildren(said);
+    const now = document.getElementById("now")!;
+    now.textContent = "";
+    now.append(said);
   });

@@ -254,7 +254,7 @@ impl Store {
         // part-way can simply be tried again.
         for file in changed {
             let text = &files[&file];
-            write(&self.root.join(&file), text).map_err(|e| io_error(&file, e))?;
+            write(&self.root.join(&file), text.as_bytes()).map_err(|e| io_error(&file, e))?;
             self.known.insert(
                 file,
                 Known {
@@ -573,14 +573,14 @@ fn read(root: &Path, file: &str) -> Result<Option<Vec<u8>>, StoreError> {
 
 /// Writes beside the target and then swaps it in, so a crash or full disk
 /// leaves the old file intact.
-pub(crate) fn write(path: &Path, text: &str) -> io::Result<()> {
+pub fn write(path: &Path, content: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
     let temporary = path.with_extension("json.tmp");
     let result = fs::File::create(&temporary)
         .and_then(|mut file| {
-            file.write_all(text.as_bytes())?;
+            file.write_all(content)?;
             file.sync_all()
         })
         .and_then(|()| fs::rename(&temporary, path));

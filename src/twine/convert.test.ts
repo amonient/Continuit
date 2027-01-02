@@ -40,6 +40,26 @@ describe("Text and links", () => {
     ]);
   });
 
+  it("keeps passages that have the same name", () => {
+    const passages = ":: Start\n[[Hall]]\n\n:: Hall\nOne.\n\n:: Hall (2)\nOther.\n\n:: Hall\nTwo.\n\n:: Hall\nTwo.";
+    expect(harlowe(passages)).toEqual([
+      "# Start (start)",
+      "* Hall -> Hall",
+      "# Hall (3)",
+      '"One."',
+      "-> ending",
+      "# Hall (2)",
+      '"Other."',
+      "-> ending",
+      "# Hall",
+      '"Two."',
+      "-> ending",
+      "left: double, Hall",
+    ]);
+    const { project, left } = imported("Harlowe", passages);
+    expect(project.scenes[left[0]!.scene!]!.name).toBe("Hall (3)");
+  });
+
   it("follows links as each format does when a name begins with a space", () => {
     const story = readTwine(
       `<tw-storydata name="x" startnode="1" format="FORMAT"><tw-passagedata pid="1" name="Start">[[Go-&gt; Hall]]</tw-passagedata>

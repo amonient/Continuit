@@ -5,8 +5,8 @@ import { marksOf, useAlerts } from "../alerts/alerts";
 import { editor, useEditor, useProject, selectionOf } from "../editor/editor";
 import { NotesHere, NotesSection, ReaderNotes } from "../readers/ReaderNotes";
 import { playFrom } from "../simulator/simulator";
-import { addScene, kindNames, newId, type WorldKind } from "../story/create";
-import type { Answer, Area, Flag, Item, Npc, Presence, Project, Quest, Rule, Scene, Score, Tag, Wording } from "../story/model";
+import { addScene, kindNames, newId, removeScenes, type WorldKind } from "../story/create";
+import type { Answer, Area, Flag, Item, Npc, Project, Quest, Rule, Scene, Score, Tag, Wording } from "../story/model";
 import { duplicateScene } from "../story/copy";
 import { reachesEnd } from "../story/links";
 import { byName, findUses, type Use } from "../story/uses";
@@ -34,6 +34,7 @@ import { PageLookEditor, PictureField } from "./PageLook";
 import { MusicField } from "./SoundFields";
 import { EntityPicker, NextPicker } from "./references";
 import { ReplacePanel } from "./Replace";
+import { presences, SeveralScenes } from "./SeveralScenes";
 import { Versions, VersionsSection } from "../versions/Versions";
 import { RuleFields } from "../rules/RuleEditor";
 import { ColorField, TagsField } from "../tags/Tags";
@@ -54,6 +55,7 @@ export function Inspector() {
       {!selection && <p className="text-muted">Choose something on the left to edit it.</p>}
       {selection?.kind === "project" && <ProjectEditor />}
       {selection?.kind === "scenes" && <SceneEditor key={selection.id} id={selection.id} />}
+      {selection?.kind === "several" && <SeveralScenes ids={selection.ids} />}
       {selection?.kind === "alerts" && <AllAlerts />}
       {selection?.kind === "readers" && <ReaderNotes />}
       {selection?.kind === "versions" && <Versions />}
@@ -172,12 +174,6 @@ function ProjectEditor() {
 }
 
 // ---- Scenes ----
-
-const presences: [Presence, string][] = [
-  ["here", "In person"],
-  ["remote", "From elsewhere, such as a call"],
-  ["flashback", "In a flashback, dream or recording"],
-];
 
 function SceneEditor({ id }: { id: string }) {
   const scene = useProject((p) => p.scenes[id]!);
@@ -671,9 +667,7 @@ function DeleteButton({ kind, id, name }: { kind: WorldKind | "scenes"; id: stri
   function remove() {
     editor.edit((p) => {
       if (kind === "scenes") {
-        delete p.scenes[id];
-        delete p.layout.scenes[id];
-        if (p.settings.start === id) delete p.settings.start;
+        removeScenes(p, [id]);
       } else {
         const world = p.world as Record<WorldKind, { id: string }[]>;
         world[kind] = world[kind].filter((e) => e.id !== id);

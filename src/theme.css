@@ -171,6 +171,11 @@
     --xy-attribution-background-color: color-mix(in srgb, var(--color-paper) 50%, transparent);
   }
 
+  /* Scenes that are picked have an outline. This would lie over them and take their clicks. */
+  .react-flow__nodesselection {
+    display: none;
+  }
+
   .react-flow__edge.quest {
     --xy-edge-stroke: var(--color-quest);
   }

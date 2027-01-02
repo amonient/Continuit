@@ -48,11 +48,13 @@ interface EntityPickerProps {
   className?: string;
   /** Offers to choose nothing, under this name. */
   none?: { name: string; onPick: () => void };
+  /** What to show when it is about several things that do not have the same one. */
+  mixed?: string;
 }
 
 /** Refers to something in the project, or makes it on the spot. */
 export function EntityPicker(props: EntityPickerProps) {
-  const { kind, value, onChange, label, className, none } = props;
+  const { kind, value, onChange, label, className, none, mixed } = props;
   const merge = useId();
   const found = useOptions(kind);
   const noun = kindNames[kind];
@@ -61,8 +63,9 @@ export function EntityPicker(props: EntityPickerProps) {
     <Picker
       label={label ?? noun}
       className={className}
-      value={value ?? "none"}
-      otherwise={notFound(value ?? "", noun)}
+      value={mixed ? "" : (value ?? "none")}
+      otherwise={mixed ?? notFound(value ?? "", noun)}
+      unfinished={mixed ? false : undefined}
       options={options}
       onChange={(id) => (id === "none" ? none?.onPick() : onChange(id))}
       creates={noun}

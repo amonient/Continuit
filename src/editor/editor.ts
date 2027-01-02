@@ -17,6 +17,8 @@ export type Selection =
   | { kind: "replace" }
   | { kind: "translation"; language: string }
   | { kind: "scenes"; id: string }
+  /** Two scenes or more, to change together. */
+  | { kind: "several"; ids: string[] }
   | { kind: WorldKind; id: string };
 
 /** Chooses what something refers to. Use this instead of a cast. The project is the only one, and has no ID. */
@@ -132,6 +134,17 @@ class Editor {
     this.#set({ ...this.#state, selection, highlight, naming: naming ? id : null });
   }
 
+  /** Chooses any number of scenes. One is chosen like anything else. */
+  selectScenes(ids: string[]) {
+    const { project, selection } = this.#state;
+    if (!project) return;
+    const next = ofScenes(project, ids);
+    const before = scenesIn(selection);
+    const after = scenesIn(next);
+    if (before.length > 0 && before.length === after.length && before.every((id, index) => id === after[index])) return;
+    this.select(next);
+  }
+
   clearHighlight() {
     this.#set({ ...this.#state, highlight: null });
   }
@@ -229,6 +242,9 @@ class Editor {
 
   #change(change: Partial<EditorState> & { project: Project }) {
     const state = { ...this.#state, ...change };
+    if (state.selection?.kind === "several" && !exists(state.project!, state.selection)) {
+      state.selection = ofScenes(state.project!, state.selection.ids);
+    }
     // Undoing what made a thing leaves nothing of it to look at.
     if (state.selection && !exists(state.project!, state.selection)) state.selection = null;
     if (state.highlight && !exists(state.project!, state.highlight)) state.highlight = null;
@@ -243,6 +259,19 @@ class Editor {
     this.#state = state;
     this.#listeners.forEach((listener) => listener());
   }
+}
+
+/** The scenes that are chosen. */
+export function scenesIn(selection: Selection | null): string[] {
+  if (selection?.kind === "several") return selection.ids;
+  return selection?.kind === "scenes" ? [selection.id] : [];
+}
+
+/** The selection of those of the scenes that there are. */
+function ofScenes(project: Project, ids: string[]): Selection | null {
+  const there = [...new Set(ids)].filter((id) => Object.hasOwn(project.scenes, id));
+  if (there.length > 1) return { kind: "several", ids: there };
+  return there.length === 1 ? { kind: "scenes", id: there[0]! } : null;
 }
 
 /**
@@ -263,6 +292,8 @@ export function exists(project: Project, selection: Selection): boolean {
       return Object.hasOwn(project.translations ?? {}, selection.language);
     case "scenes":
       return Object.hasOwn(project.scenes, selection.id);
+    case "several":
+      return selection.ids.length > 1 && selection.ids.every((id) => Object.hasOwn(project.scenes, id));
     default:
       return Object.hasOwn(project.world, selection.kind) && project.world[selection.kind].some(({ id }) => id === selection.id);
   }

@@ -24,7 +24,7 @@ import {
 import { AlertIcon } from "../alerts/AlertIcon";
 import { hideWay, keyOf, useAlerts } from "../alerts/alerts";
 import { Icon } from "../components/fields";
-import { editor, useEditor } from "../editor/editor";
+import { editor, scenesIn, useEditor } from "../editor/editor";
 import { arrange, cardHeight, cardWidth, carryNotes, type Position } from "../story/arrange";
 import { addScene, leastUsed, newId, setQuest } from "../story/create";
 import { setExit } from "../story/links";
@@ -95,7 +95,9 @@ function Map({ view, effects, left, children }: Props) {
   const highlight = useEditor((s) => s.highlight);
   const isPlaying = useSimulator((s) => s.mode === "play");
   // Nothing is being edited while playing. Choosing a scene goes back to that.
-  const selectedId = selection?.kind === "scenes" && !isPlaying ? selection.id : null;
+  const picked = useMemo(() => (isPlaying ? [] : scenesIn(selection)), [selection, isPlaying]);
+  /** The one that is open, when it is only one. */
+  const selectedId = picked.length === 1 ? picked[0]! : null;
 
   const lanes = useLanes(project, view === "lanes", effects);
   const places = lanes?.places ?? project.layout.scenes;
@@ -139,14 +141,18 @@ function Map({ view, effects, left, children }: Props) {
     () => setNodes((last) => drawScenes(project, places, lit, checked, last)),
     [project, places, lit, checked],
   );
+  /** The scenes with an outline. A box starts by taking it off the one that is open. */
+  const outlined = useRef(new Set(picked));
   useEffect(() => {
+    const all = new Set(picked);
+    outlined.current = new Set(picked);
     setNodes((last) =>
       last.map((node) => {
-        const selected = node.id === selectedId;
+        const selected = all.has(node.id);
         return node.selected === selected ? node : { ...node, selected };
       }),
     );
-  }, [selectedId]);
+  }, [picked]);
 
   // The lanes put scenes elsewhere, so what is written between them means nothing there.
   const written = lanes ? noNotes : (project.layout.notes ?? noNotes);
@@ -334,13 +340,20 @@ function Map({ view, effects, left, children }: Props) {
     setNotes((last) => (changes as unknown as NodeChangeset<NoteNode>).applyTo(last));
 
     const isNote = (id: string) => written.some((note) => note.id === id);
-    const chosen = changes.getByType("select").filter((change) => change.selected);
-    if (chosen.length === 1) {
-      const { id } = chosen[0]!;
-      // Everything there is to a note is on the map.
-      if (!isNote(id)) editor.select({ kind: "scenes", id });
-      else if (selectedId) editor.select(null);
+    const clicked = changes.getByType("select");
+    const chosen = clicked.filter((change) => change.selected);
+    const scenes = outlined.current;
+    for (const { id, selected } of clicked) {
+      if (isNote(id)) continue;
+      if (selected) scenes.add(id);
+      else scenes.delete(id);
     }
+    // Everything there is to a note is on the map.
+    if (chosen.length === 1 && isNote(chosen[0]!.id) && scenes.size === 0) {
+      if (picked.length > 0) editor.select(null);
+    }
+    // One scene stays open when only a link is chosen instead.
+    else if (clicked.length > 0 && (scenes.size > 0 || picked.length > 1)) editor.selectScenes([...scenes]);
     const gone = new Set(changes.getByType("remove").map(({ id }) => id));
     if (gone.size > 0) {
       editor.edit((p) => {
@@ -449,6 +462,9 @@ function Map({ view, effects, left, children }: Props) {
   function onPaneClick(event: ReactMouseEvent) {
     const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
     const id = isOverview && sceneAt(project.scenes, places, at);
+    if (id && (event.ctrlKey || event.metaKey)) {
+      return editor.selectScenes(picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id]);
+    }
     if (id) return editor.select({ kind: "scenes", id });
     editor.select(null);
     editor.clearHighlight();
@@ -577,6 +593,11 @@ function Map({ view, effects, left, children }: Props) {
         }}
         onConnectEnd={onConnectEnd}
         onPaneClick={onPaneClick}
+        onNodeClick={(event, { id }) => {
+          // A plain click on one of several opens it. The map itself leaves them as they are.
+          const isPlain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+          if (isPlain && picked.length > 1 && picked.includes(id)) editor.selectScenes([id]);
+        }}
         onInit={onInit}
         onMove={(_, { zoom }) => setDetail(detailAt(zoom))}
         onMoveEnd={(_, at) => {
@@ -600,7 +621,7 @@ function Map({ view, effects, left, children }: Props) {
             litNotes={wanted ? foundNotes : written}
             lit={lit}
             checked={checked}
-            selected={selectedId}
+            selected={picked}
             frame={frame}
           />
         )}
@@ -623,6 +644,7 @@ function Map({ view, effects, left, children }: Props) {
             count={count + foundNotes.length}
             onStep={step}
             onClear={clear}
+            onPickAll={lit && lit.size > 1 ? () => editor.selectScenes([...lit.keys()]) : undefined}
           />
           {children}
         </Panel>
@@ -696,7 +718,7 @@ function KeyList({ isLanes, isUnproven }: { isLanes: boolean; isUnproven: boolea
       <p className="mt-1.5 text-muted">
         {isLanes
           ? "Drag a scene to another lane to change its quest. Double-click a lane to add one."
-          : "Drag from a dot to link scenes. Double-click to add one."}
+          : "Drag from a dot to link scenes. Double-click to add one. Hold Shift and drag to pick several."}
       </p>
     </div>
   );

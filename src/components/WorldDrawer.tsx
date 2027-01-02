@@ -1,7 +1,17 @@
-import { memo, useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { AlertIcon } from "../alerts/AlertIcon";
 import { useAlerts, worst } from "../alerts/alerts";
-import { editor, useEditor, useProject, type Selection } from "../editor/editor";
+import { editor, scenesIn, useEditor, useProject, type Selection } from "../editor/editor";
 import { addEntity, addScene, kindNames, type WorldKind } from "../story/create";
 import { byName } from "../story/uses";
 import { shade } from "../tags/Tags";
@@ -47,6 +57,9 @@ export function WorldDrawer() {
   );
   const selection = useEditor((s) => s.selection);
   const selectedId = selection && "id" in selection ? selection.id : null;
+  const picked = useMemo(() => new Set(scenesIn(selection)), [selection]);
+  /** The scene that was clicked last, which Shift goes on from. */
+  const from = useRef<string | null>(null);
   const sections = useSections(useDeferredValue(search));
   const searching = search.trim() !== "";
 
@@ -57,6 +70,31 @@ export function WorldDrawer() {
       return next;
     });
   }
+
+  const isOpen = (section: Section) => (searching ? section.rows.length > 0 : !closed.has(section.id));
+
+  function choose({ kind, id }: Row, { shiftKey, ctrlKey, metaKey }: MouseEvent) {
+    const chosen = scenesIn(editor.state.selection);
+    if (kind === "scenes" && shiftKey) {
+      const shown = sections.filter(isOpen).flatMap(({ rows }) => rows.filter((row) => row.kind === "scenes"));
+      const start = shown.findIndex((row) => row.id === (from.current ?? chosen[0]));
+      const end = shown.findIndex((row) => row.id === id);
+      if (start >= 0) {
+        const range = shown.slice(Math.min(start, end), Math.max(start, end) + 1);
+        return editor.selectScenes(range.map((row) => row.id));
+      }
+    }
+    from.current = kind === "scenes" ? id : null;
+    if (kind === "scenes" && (ctrlKey || metaKey)) {
+      editor.selectScenes(chosen.includes(id) ? chosen.filter((other) => other !== id) : [...chosen, id]);
+    } else editor.select({ kind, id });
+  }
+  // The rows are only drawn again when they change themselves.
+  const latest = useRef(choose);
+  useLayoutEffect(() => {
+    latest.current = choose;
+  });
+  const onPick = useCallback((row: Row, event: MouseEvent) => latest.current(row, event), []);
 
   function create(section: string, kind: Kind) {
     let id = "";
@@ -90,11 +128,11 @@ export function WorldDrawer() {
           <SectionList
             key={section.id}
             section={section}
-            open={searching ? section.rows.length > 0 : !closed.has(section.id)}
+            open={isOpen(section)}
             onToggle={() => toggle(section.id)}
           >
             {section.rows.map((row) => (
-              <RowButton key={row.id} {...row} selected={row.id === selectedId} />
+              <RowButton key={row.id} {...row} selected={row.id === selectedId || picked.has(row.id)} onPick={onPick} />
             ))}
             {!searching && (
               <div className="flex flex-wrap pl-3">
@@ -213,8 +251,8 @@ function SectionList({ section, open, onToggle, children }: SectionProps) {
   );
 }
 
-const RowButton = memo(function RowButton(props: Row & { selected: boolean }) {
-  const { kind, id, name, indented, selected } = props;
+const RowButton = memo(function RowButton(props: Row & { selected: boolean; onPick: (row: Row, event: MouseEvent) => void }) {
+  const { kind, id, name, indented, selected, onPick } = props;
   const isGroup = kind === "chapters" || kind === "quests";
   const mark = useAlerts((s) => worst(s.byId.get(id)));
   const color = useProject((p) => (kind === "tags" ? p.world.tags.find((tag) => tag.id === id)?.color : undefined));
@@ -224,7 +262,7 @@ const RowButton = memo(function RowButton(props: Row & { selected: boolean }) {
       aria-current={selected}
       data-kind={kind}
       title={name}
-      onClick={() => editor.select({ kind, id })}
+      onClick={(event) => onPick({ kind, id, name }, event)}
       className={`flex h-8 w-full items-center gap-1.5 pr-4 text-left -outline-offset-2 hover:bg-field aria-[current=true]:bg-navy aria-[current=true]:text-white ${indented ? "pl-12" : "pl-8"} ${isGroup ? "font-medium" : ""}`}
     >
       {color && <span className="size-3 shrink-0 rounded-[3px] ring-1 ring-paper" style={{ background: shade(color) }} />}

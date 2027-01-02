@@ -17,7 +17,7 @@ interface Props {
   litNotes: readonly StickyNote[];
   lit: Lit;
   checked: Checked;
-  selected: string | null;
+  selected: string[];
   frame: RefObject<HTMLDivElement | null>;
 }
 
@@ -99,7 +99,7 @@ export function Overview({ project, places, notes, litNotes, lit, checked, selec
       pen.stroke(wayThere.lines);
       pen.fill(wayThere.cards);
     }
-    for (const id of new Set([selected, playing])) {
+    for (const id of new Set([...selected, playing])) {
       const place = id && places[id];
       if (!place || !scenes[id]) continue;
       const gap = 3 / view.zoom;

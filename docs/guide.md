@@ -394,6 +394,23 @@ Tags sort scenes in any way you like, such as "draft", "needs art" or "Mara's st
 
 Tags and sticky notes are only for you. They are not in exported stories or on web pages.
 
+### Change several scenes at once
+
+Pick the scenes first:
+
+- On the map or in the list on the left, hold Ctrl (Cmd on a Mac) and click each one. Click one again to leave it out.
+- In the list, click the first one, then hold Shift and click the last one.
+- On the map, hold Shift and drag a box around them.
+- Search on the map, or choose a chapter, tag or anything else on the left to point out its scenes. Then press
+  **Pick all**.
+
+On the right you can now give all of them a chapter, side quest, tag or area, or change how NPCs take part. Where
+they are not the same it says **Different ones**, and they stay that way until you choose something. A tag that only
+some have can go on all of them, or come off. The bin deletes them, and first says what still leads to them from
+elsewhere.
+
+Each change is one step to undo. Drag one of the scenes on the map to move them all.
+
 ## Quest lanes
 
 **Quest lanes** at the top of the map shows the same story with the main story on

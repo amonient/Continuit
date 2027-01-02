@@ -125,6 +125,15 @@ export function setQuest(project: Project, sceneId: string, quest: string | unde
   else scene.quest = quest;
 }
 
+/** Deletes scenes. What leads to them from elsewhere stays, for the author to fix. */
+export function removeScenes(project: Project, ids: string[]) {
+  for (const id of ids) {
+    delete project.scenes[id];
+    delete project.layout.scenes[id];
+    if (project.settings.start === id) delete project.settings.start;
+  }
+}
+
 export function newBlock(type: Block["type"]): Block {
   const id = newId("blocks");
   switch (type) {

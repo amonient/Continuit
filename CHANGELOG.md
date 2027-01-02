@@ -13,6 +13,8 @@
   someone corrected, and you pick what to take. What you changed yourself since then stays
 - **Script**, beside **Story map** and **Quest lanes**, has the words of the whole story on one page, to read and
   to write in
+- Several scenes can be changed at once. Pick them with Ctrl or Shift on the map or in the list, or all that a
+  search finds, and give them a chapter, side quest, tags or area, or delete them
 - Fixed: in exported scripts, scenes in a chapter were listed under "Other scenes"
 - Fixed: **Project settings** under **Leads here**, on the start scene, left an empty window
 - Fixed: the same happened when choosing something in the alerts that was just deleted, when changing how

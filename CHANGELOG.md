@@ -1,5 +1,11 @@
 # What changed
 
+## Not released yet
+
+- Fixed: **Project settings** under **Leads here**, on the start scene, left an empty window
+- When part of the window fails, the rest keeps working and your changes are still saved. Before, the
+  whole window went empty, and your last changes could be lost
+
 ## 1.6.0
 
 - Choices with a time limit: say how many seconds the player has, and which option is picked when time

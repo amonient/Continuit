@@ -2,14 +2,14 @@ import { Details, detailed, type Detailed } from "./Details";
 import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertsHere, AllAlerts } from "../alerts/AlertList";
 import { marksOf, useAlerts } from "../alerts/alerts";
-import { editor, useEditor, useProject, type Selection } from "../editor/editor";
+import { editor, useEditor, useProject, selectionOf } from "../editor/editor";
 import { NotesHere, NotesSection, ReaderNotes } from "../readers/ReaderNotes";
 import { playFrom } from "../simulator/simulator";
 import { addScene, kindNames, newId, type WorldKind } from "../story/create";
 import type { Answer, Area, Flag, Item, Npc, Presence, Project, Quest, Rule, Scene, Score, Tag, Wording } from "../story/model";
 import { duplicateScene } from "../story/copy";
 import { reachesEnd } from "../story/links";
-import { byName, findUses } from "../story/uses";
+import { byName, findUses, type Use } from "../story/uses";
 import { BlockList, moved, PartHeader } from "./BlockList";
 import { npcStatuses, OptionalCondition } from "./ConditionEditor";
 import { LanguageList, TranslationEditor } from "./Languages";
@@ -768,7 +768,7 @@ function Uses({ id, title }: { id: string; title: string }) {
   );
 }
 
-function Links({ to }: { to: { kind: Selection["kind"]; id: string; name: string }[] }) {
+function Links({ to }: { to: Use[] }) {
   return (
     <ul>
       {to.map((link) => (
@@ -776,7 +776,7 @@ function Links({ to }: { to: { kind: Selection["kind"]; id: string; name: string
           <button
             type="button"
             className="-ml-2 max-w-full truncate rounded-[3px] px-2 py-0.5 text-left text-story hover:bg-field"
-            onClick={() => editor.select({ kind: link.kind, id: link.id } as Selection)}
+            onClick={() => editor.select(selectionOf(link))}
           >
             {link.name || "Untitled"}
           </button>

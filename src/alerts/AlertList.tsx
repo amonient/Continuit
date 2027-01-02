@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { editor, useEditor, useProject, type Selection } from "../editor/editor";
+import { editor, useEditor, useProject, selectionOf } from "../editor/editor";
 import { playAlert } from "../simulator/simulator";
 import type { Project } from "../story/model";
 import { AlertIcon } from "./AlertIcon";
@@ -128,10 +128,6 @@ export function scrollToBlock(id: string) {
 function goTo(alert: Alert) {
   editor.select(selectionOf(alert.place));
   showWay(alert);
-}
-
-function selectionOf({ kind, id }: Spot): Selection {
-  return kind === "project" ? { kind } : { kind, id };
 }
 
 // ---- Everything at once ----

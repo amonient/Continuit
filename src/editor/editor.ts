@@ -19,6 +19,11 @@ export type Selection =
   | { kind: "scenes"; id: string }
   | { kind: WorldKind; id: string };
 
+/** Chooses what something refers to. The project is the only one, and has no ID. */
+export function selectionOf({ kind, id }: { kind: "project" | "scenes" | WorldKind; id: string }): Selection {
+  return kind === "project" ? { kind } : { kind, id };
+}
+
 export interface Failure {
   kind: "changedOnDisk" | "other";
   message: string;

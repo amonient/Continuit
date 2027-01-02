@@ -1,4 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
+import { AppBoundary, PaneBoundary } from "./components/ErrorBoundary";
 import { IconButton } from "./components/fields";
 import { Inspector } from "./components/Inspector";
 import { MapPane } from "./components/MapPane";
@@ -17,10 +18,8 @@ import type { Imported } from "./twine/convert";
 import { SimulatorPane } from "./simulator/SimulatorPane";
 import { StatePanel } from "./simulator/StatePanel";
 
+/** What has to go on, such as saving, is outside what can fail to draw. */
 export function App() {
-  const engine = useEngineStatus();
-  const path = useEditor((s) => (s.project ? s.path : null));
-  const [imported, setImported] = useState<Imported | null>(null);
   useEffect(startAutosave, []);
   useEffect(startSimulator, []);
   useEffect(() => {
@@ -29,11 +28,26 @@ export function App() {
   }, []);
 
   return (
+    <>
+      <AppBoundary>
+        <Window />
+      </AppBoundary>
+      <AppBoundary>
+        <SaveDialogs />
+      </AppBoundary>
+    </>
+  );
+}
+
+function Window() {
+  const engine = useEngineStatus();
+  const path = useEditor((s) => (s.project ? s.path : null));
+  const [imported, setImported] = useState<Imported | null>(null);
+  return (
     <div className="grid h-full grid-rows-[60px_minmax(0,1fr)_34px]">
       <TopBar />
       {path === null ? <StartScreen onImport={setImported} /> : <Workspace key={path} />}
       <StatusBar engine={engine} />
-      <SaveDialogs />
       {imported && <ImportReport imported={imported} onClose={() => setImported(null)} />}
     </div>
   );
@@ -89,16 +103,30 @@ function Workspace() {
     >
       {/* Hidden rather than gone, so that it keeps its place. */}
       <div className={isPlaying ? "hidden" : "grid min-h-0"}>
-        <WorldDrawer />
+        <PaneBoundary>
+          <WorldDrawer />
+        </PaneBoundary>
       </div>
-      {isPlaying && <StatePanel />}
-      <MapPane />
+      {isPlaying && (
+        <PaneBoundary>
+          <StatePanel />
+        </PaneBoundary>
+      )}
+      <PaneBoundary>
+        <MapPane />
+      </PaneBoundary>
       <div className={`relative grid min-h-0 ${hasPlay ? "grid-rows-[auto_minmax(0,1fr)]" : ""}`}>
         {hasPlay && <ModeSwitch isPlaying={isPlaying} />}
         <div className={isPlaying ? "hidden" : "grid min-h-0"}>
-          <Inspector />
+          <PaneBoundary>
+            <Inspector />
+          </PaneBoundary>
         </div>
-        {isPlaying && <SimulatorPane />}
+        {isPlaying && (
+          <PaneBoundary>
+            <SimulatorPane />
+          </PaneBoundary>
+        )}
         <div
           role="separator"
           aria-orientation="vertical"

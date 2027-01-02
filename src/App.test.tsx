@@ -71,6 +71,19 @@ describe("Projects", () => {
   });
 });
 
+describe("What leads to the start scene", () => {
+  it("includes the project settings, and opens them", async () => {
+    const project = readProject(samples.linear);
+    show(project);
+    act(() => editor.select({ kind: "scenes", id: project.settings.start! }));
+    const links = within(inspector().getByRole("region", { name: "Leads here" }));
+    await userEvent.click(links.getByRole("button", { name: "Project settings" }));
+    expect(inspector().getByRole("heading", { name: "Project settings" })).toBeTruthy();
+    expect(editor.state.selection).toEqual({ kind: "project" });
+    expect(editor.state.highlight).toBeNull();
+  });
+});
+
 describe("Editing", () => {
   it("puts the cursor where a new line is written", async () => {
     show(blank);

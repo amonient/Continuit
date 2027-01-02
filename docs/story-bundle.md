@@ -45,6 +45,10 @@ What is inside `world` and `scenes` is written as in
 in it, and there are no `notes`. There are [`details`](story-format.md#details), except in a web page. The map, the pictures and the look of the web page are left
 out too.
 
+A scene can have `music`, and a line a `sound`, as in [the story format](story-format.md#pictures-and-the-web-page).
+Continuit puts those files in a folder beside the story, which has its name without `.json` and then ` sounds`.
+A web page has neither in its story, but in its look.
+
 ## Fields that are left out
 
 A field is left out when it has its usual value.
@@ -121,6 +125,10 @@ as well:
   that in a saved game. Do not show one again, not even as ruled out.
 - **How often a scene was played.** Keep the number in a saved game, and stop at 2,147,483,647.
   `scenePlayed` holds from 1.
+- **Music and sounds.** Music plays over and over until a scene begins that has other music, or `"silence"`.
+  After a visit, what played in the scene that waited comes back. Put in a saved game which scene the music is
+  from, so that the author can still choose another file. Play the sound of a line once, and stop it when
+  play goes on.
 - **Visits.** Work out which scenes [can return](story-rules.md#visits) once, when the story is
   read. Leaving a scene marks it and everything that stops waiting as played, and only then is every
   `until` looked at. Put the places that wait in a saved game too. If one is gone when the save is
@@ -142,7 +150,8 @@ version 5 or lower. Version 5 added `typed` choices and `answers`. A story witho
 no list of them. Version 3 added the `chance` and `visit` blocks, and `"return"`. A story without any of these is
 written as version 2, so that older players can go on with it. Version 2 added values and styles in text, and `playerName`. `language`
 and `translations` came later, and a player that does not know them plays the story as it was
-written. So did `timeLimit`, without which players have all the time they want.
+written. So did `timeLimit`, without which players have all the time they want, and `music` and `sound`, without
+which they hear nothing.
 
 ## Testing a player
 

@@ -52,7 +52,7 @@ const kinds = {
   },
   unity: {
     name: "Unity",
-    about: "Puts the whole story in one file for your game to play.",
+    about: "Puts the whole story in one file for your game to play. Its music and sounds go in a folder beside it.",
     care: "Your notes and the map are left out.",
     place: "Anywhere in your game's Assets folder",
     extension: "json",
@@ -61,7 +61,7 @@ const kinds = {
   },
   godot: {
     name: "Godot",
-    about: "Puts the whole story in one file for your game to play.",
+    about: "Puts the whole story in one file for your game to play. Its music and sounds go in a folder beside it.",
     care: "Your notes and the map are left out.",
     place: "Anywhere in your game's project folder",
     extension: "json",
@@ -178,6 +178,7 @@ function ExportAs({ kind, onClose }: { kind: Kind; onClose: () => void }) {
       )}
       {isGame && to && <Player key={to} engine={kind} file={to} />}
       {(kind === "page" || isGame) && <Untranslated onShow={onClose} />}
+      {isGame && <Unplayable engine={kinds[kind].name} />}
       {kind === "spreadsheet" && <Cut />}
       <Faults onShow={onClose} />
       <div className="mt-5 flex items-center justify-end gap-2">
@@ -268,6 +269,24 @@ function Untranslated({ onShow }: { onShow: () => void }) {
         Show
       </Button>
     </div>
+  );
+}
+
+/** Says which sounds only browsers can play. */
+function Unplayable({ engine }: { engine: string }) {
+  const project = useEditor((s) => s.project);
+  const files = new Set<string>();
+  for (const { music, blocks } of Object.values(project?.scenes ?? {})) {
+    if (typeof music === "object") files.add(music.file);
+    for (const block of blocks) if (block.type === "dialogue" && block.sound) files.add(block.sound);
+  }
+  const names = [...files].filter((file) => file.endsWith(".m4a")).sort();
+  if (names.length === 0) return null;
+  return (
+    <p className="mt-4 border-l-3 border-control pl-3">
+      {new Intl.ListFormat("en").format(names)} cannot be played in {engine}. Use an MP3, OGG or WAV file
+      instead.
+    </p>
   );
 }
 

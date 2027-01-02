@@ -514,18 +514,23 @@ Switch on **Count the endings they find** to give readers a reason to play again
 see how many they have found and how many there are, such as 2 / 5. The names of endings stay secret. It
 counts every scene that ends the story, and the page remembers them after **Start again**.
 
-A page can also be heard:
+### Music and sounds
+
+A web page can also be heard, and so can a game made with [Unity](#export-to-unity) or
+[Godot](#export-to-godot):
 
 - **Music** under a scene's **Details** plays over and over from that scene on, until another
   scene has music of its own or **Silence**. After a visit, what played before comes back.
-- **Add a sound for the web page** on a line plays a file once when the line is shown, such as
+- **Add a sound** on a line plays a file once when the line is shown, such as
   a door, or an actor who reads it. Music gets quieter until it is over.
 - MP3, M4A, OGG and WAV files up to 20 MB work. MP3 is the safest choice: some versions of
-  Safari cannot play OGG. All of them become part of the page, so long or many files make one
-  that is hard to send.
+  Safari cannot play OGG, and Unity and Godot cannot play M4A. All of them become part of the
+  page, so long or many files make one that is hard to send.
 - Use only music that you are allowed to share.
-- Readers press **Begin** first, as browsers keep a page silent until then. They can turn the
+- On a web page, readers press **Begin** first, as browsers keep a page silent until then. They can turn the
   sound off, and the page remembers that.
+
+### Good to know
 
 - **It is meant for computers.** Phones often show a file like this without running it. To
   play on a phone, the file has to be on a website. It also works there as it is.
@@ -625,10 +630,13 @@ story shows values, the last column has the text as a game needs it.
    a Unity package that plays the file.
 4. Go back to Unity, which picks up both.
 
+If the story has [music or sounds](#music-and-sounds), they go in a folder beside the file, with the same
+name and "sounds" behind it. Keep the two together. Files you no longer use stay there until you delete them.
+
 To see it work, open Unity's **Package Manager** from the **Window** menu and choose
 **Continuit Player**. On its **Samples** tab, import **Story Player**. Then open the
 scene it adds to your project, and press Play. To play your own story there, drag
-your file onto **Story** of the Story Player object.
+your file onto **Story** of the Story Player object, under **Story Sounds**.
 
 Continuit remembers where to export to, so after a change it is **Export** twice. You
 can export at any time. If something is broken, the window says so first.
@@ -645,6 +653,9 @@ package, in `Packages/Continuit Player` in Unity's Project window.
 3. The first time, press **Add it** to put the Continuit player in your game. It is
    a folder of scripts, `addons/continuit`.
 4. Go back to Godot, which picks up both.
+
+If the story has [music or sounds](#music-and-sounds), they go in a folder beside the file, with the same
+name and "sounds" behind it. Keep the two together. Files you no longer use stay there until you delete them.
 
 To see it work, open `story_player.tscn` in `addons/continuit/sample` and press F6. To play
 your own story there, drag your file onto **Story** of the StoryPlayer node.

@@ -10,9 +10,11 @@ use base64::prelude::BASE64_STANDARD;
 use continuit_core::id::{PictureFile, SoundFile};
 use continuit_core::model::{Music, Project};
 use continuit_core::page::{self, Files};
+use continuit_core::store;
 use serde::Deserialize;
+use std::collections::BTreeSet;
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use tauri::State;
 use tauri::ipc::Request;
@@ -122,7 +124,7 @@ fn add_sound_to(project: &Path, name: &str, sound: &str) -> Result<SoundFile, Fa
             "This sound is too large to send in a web page. Save it as an MP3 first, or make it shorter.",
         ));
     }
-    store(
+    put(
         project,
         SOUNDS,
         &plain_name(name, "sound"),
@@ -152,7 +154,7 @@ fn add(project: &Path, name: &str, picture: &str) -> Result<PictureFile, Failure
             "This picture is too large to send in a web page. Make it smaller first.",
         ));
     }
-    store(
+    put(
         project,
         PICTURES,
         &plain_name(name, "picture"),
@@ -164,7 +166,7 @@ fn add(project: &Path, name: &str, picture: &str) -> Result<PictureFile, Failure
 }
 
 /// Puts a file beside those that are there. Returns what it is called.
-fn store(
+fn put(
     project: &Path,
     folder: &str,
     base: &str,
@@ -224,20 +226,26 @@ fn read(project: &Path, folder: &str, file: &str, mime: &str) -> Result<Option<S
             BASE64_STANDARD.encode(bytes)
         ))),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(Failure::new(format!(
-            "Could not read {file} in the project's {folder} folder: {error}"
-        ))),
+        Err(error) => Err(cannot_read(folder, file, &error)),
     }
+}
+
+fn gone(folder: &str, file: &str) -> Failure {
+    Failure::new(format!(
+        "{file} is gone from the project's {folder} folder. Put it back, or choose another."
+    ))
+}
+
+fn cannot_read(folder: &str, file: &str, error: &io::Error) -> Failure {
+    Failure::new(format!(
+        "Could not read {file} in the project's {folder} folder: {error}"
+    ))
 }
 
 /// Everything that a web page of the story shows and plays.
 pub fn all(project: &Path, story: &Project) -> Result<Files, Failure> {
     let needed = |folder: &str, file: &str, mime: &str| {
-        read(project, folder, file, mime)?.ok_or_else(|| {
-            Failure::new(format!(
-                "{file} is gone from the project's {folder} folder. Put it back, or choose another."
-            ))
-        })
+        read(project, folder, file, mime)?.ok_or_else(|| gone(folder, file))
     };
     let mut files = Files::default();
     let cover = story.settings.page.cover.iter();
@@ -253,17 +261,62 @@ pub fn all(project: &Path, story: &Project) -> Result<Files, Failure> {
             files.pictures.insert(file.clone(), data);
         }
     }
+    for file in sounds(story) {
+        let data = needed(SOUNDS, file.as_str(), file.mime())?;
+        files.sounds.insert(file.clone(), data);
+    }
+    Ok(files)
+}
+
+/// Everything that a story plays, each once.
+fn sounds(story: &Project) -> BTreeSet<&SoundFile> {
+    let scenes = story.scenes.values();
     let music = scenes.filter_map(|scene| match &scene.music {
         Some(Music::File(file)) => Some(file),
         _ => None,
     });
-    for file in music.chain(page::lines(story).map(|(_, file)| file)) {
-        if !files.sounds.contains_key(file) {
-            let data = needed(SOUNDS, file.as_str(), file.mime())?;
-            files.sounds.insert(file.clone(), data);
+    music
+        .chain(page::lines(story).map(|(_, file)| file))
+        .collect()
+}
+
+/// Puts what a story plays in a folder of a game. Nothing is written when one
+/// is gone, or when there is another file by its name.
+pub fn copy_sounds(project: &Path, story: &Project, to: &Path) -> Result<(), Failure> {
+    let mut missing = Vec::new();
+    for file in sounds(story) {
+        let name = file.as_str();
+        let bytes = fs::read(project.join(SOUNDS).join(name)).map_err(|error| {
+            if error.kind() == ErrorKind::NotFound {
+                gone(SOUNDS, name)
+            } else {
+                cannot_read(SOUNDS, name, &error)
+            }
+        })?;
+        let place = to.join(name);
+        match fs::read(&place) {
+            Ok(there) if there == bytes => {}
+            Ok(_) => {
+                return Err(Failure::new(format!(
+                    "{} is not the same as {name} in your project. Move it away, and export again.",
+                    place.display()
+                )));
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => missing.push((place, bytes)),
+            Err(error) => {
+                return Err(Failure::new(format!(
+                    "Could not read {}: {error}",
+                    place.display()
+                )));
+            }
         }
     }
-    Ok(files)
+    for (place, bytes) in missing {
+        store::write(&place, &bytes).map_err(|error| {
+            Failure::new(format!("Could not write {}: {error}", place.display()))
+        })?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

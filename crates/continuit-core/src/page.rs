@@ -100,13 +100,13 @@ pub fn render(page: &str, project: &Project, files: &Files) -> Option<String> {
     // In JSON, "<" is only ever inside a text. Without it, no line of dialogue
     // can end the element that the story is in.
     let safe = |json: String| json.replace('<', "\\u003c");
-    let (look, story) = (safe(look), safe(bundle::render(&without_details(project))));
+    let (look, story) = (safe(look), safe(bundle::render(&without_extras(project))));
     Some([head, &title, first, &look, second, &story, tail].concat())
 }
 
 /// Details are for the author and for games. On a page nobody sees them, except
-/// for whoever looks inside the file.
-fn without_details(project: &Project) -> Project {
+/// for whoever looks inside the file. What the page plays is in its look.
+fn without_extras(project: &Project) -> Project {
     let mut project = project.clone();
     let world = &mut project.world;
     macro_rules! clear {
@@ -117,6 +117,12 @@ fn without_details(project: &Project) -> Project {
     clear!(chapters, quests, npcs, items, factions, stats, areas, flags);
     for scene in project.scenes.values_mut() {
         scene.details.clear();
+        scene.music = None;
+        for block in &mut scene.blocks {
+            if let Block::Dialogue { sound, .. } = block {
+                *sound = None;
+            }
+        }
     }
     project
 }
@@ -194,7 +200,7 @@ mod tests {
             sounds: BTreeMap::from([(rain, "data:audio/mpeg;base64,BBBB".into())]),
         };
         let page = render(EMPTY, &project, &files).unwrap();
-        // The rest of the page is as in a game, which has sounds of its own.
+        // Twice where it is heard, and once as a file.
         assert_eq!(page.matches("rain.mp3").count(), 3);
         assert_eq!(page.matches("</p>").count(), 1);
         assert_eq!(page.matches("AAAA").count(), 1);
@@ -210,6 +216,7 @@ mod tests {
         assert_eq!(look["moods"]["npc_a"][0]["file"], "sad.png");
         let bundle = bundle::render(&project);
         assert!(!bundle.contains("bell.png") && !bundle.contains("sad.png"));
+        assert_eq!(bundle.matches("rain.mp3").count(), 2);
         assert_eq!(look["cover"]["description"], "A </p> bell");
         assert_eq!(look["pictures"]["bell.png"], "data:image/png;base64,AAAA");
         assert_eq!(look["music"]["scn_a"]["file"], "rain.mp3");

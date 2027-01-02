@@ -86,6 +86,8 @@ var npc: ContinuitEntry
 ## As the author wrote it, or empty.
 var emotion := ""
 var presence := Presence.HERE
+## The file to play once with the line, such as [code]bell.mp3[/code], or empty.
+var sound := ""
 
 ## Of a choice: whether the player has to type an answer, which
 ## [method ContinuitPlaythrough.answer] takes. [member options] are then the answers, so do not

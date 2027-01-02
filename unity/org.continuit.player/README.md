@@ -17,7 +17,7 @@ and press **Add it** again.
 
 To see it work, open the package's **Samples** tab and import **Story
 Player**. Open its scene and press Play. To try your own story, put the exported
-file in **Story** on the `Story Player` object.
+file in **Story** of the **Story Sounds** on the `Story Player` object.
 
 ## Play a story
 
@@ -192,9 +192,28 @@ play = Playthrough.Load(Story.Parse(textAsset.text, "de"), play.Save());
 
 `Emotion` is always as the author wrote it, so that you can choose a picture or an animation by it.
 
-## Voice
+## Music and sounds
 
-`Line.Id` and `Option.Id` never change, so use them as keys.
+If the author gave scenes music and lines a sound, Continuit puts the files in a folder beside the story, such as
+`Story sounds` for `Story.json`. To hear them, add a **Story Sounds** component to an object, put the exported
+file in its **Story**, and give it each playthrough, also after loading a save:
+
+```csharp
+[SerializeField] StorySounds sounds;
+
+var play = new Playthrough(Story.Parse(sounds.StoryFile.text));
+sounds.Follow(play);
+```
+
+Music fades in and out, and gets quieter while a line has a sound. For volumes of their own, pick groups of an
+Audio Mixer in **Music Output** and **Line Output**. Unity cannot play M4A files. Scenes find
+new files by themselves. If the component is in a prefab, open and save that after an export with new sounds.
+
+If your game has an audio system of its own, `play.Music` is the file to play over and over, or null, and
+`line.Sound` the one to play with a line, or null. `play.Moves` goes up with each step, which tells a new line from
+the same one after your game changed something.
+
+`Line.Id` and `Option.Id` never change, so use them as keys for voices that you add in Unity.
 
 ## Versions
 

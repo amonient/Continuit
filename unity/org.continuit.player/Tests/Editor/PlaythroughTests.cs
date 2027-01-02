@@ -245,6 +245,52 @@ namespace Continuit.Tests
         }
 
         [Test]
+        public void KnowsWhatIsHeardAlsoAfterAVisitAndASave()
+        {
+            const string scenes = @"{""id"": ""scn_a"", ""name"": """", ""music"": {""file"": ""rain.mp3""}, ""next"": {""scene"": ""scn_b""}, ""blocks"": [
+                    {""type"": ""dialogue"", ""id"": ""blk_1"", ""speaker"": ""narrator"", ""text"": """", ""sound"": ""bell.ogg""},
+                    {""type"": ""visit"", ""id"": ""blk_2"", ""scene"": ""scn_shop""},
+                    {""type"": ""dialogue"", ""id"": ""blk_3"", ""speaker"": ""narrator"", ""text"": """"}]},
+                {""id"": ""scn_shop"", ""name"": """", ""music"": {""file"": ""shop.mp3""}, ""next"": ""return"", ""blocks"": [
+                    {""type"": ""dialogue"", ""id"": ""blk_4"", ""speaker"": ""narrator"", ""text"": """"}]},
+                {""id"": ""scn_b"", ""name"": """", ""next"": {""scene"": ""scn_c""}, ""blocks"": [
+                    {""type"": ""dialogue"", ""id"": ""blk_5"", ""speaker"": ""narrator"", ""text"": """"}]},
+                {""id"": ""scn_c"", ""name"": """", ""music"": ""silence"", ""next"": ""leave"", ""blocks"": [
+                    {""type"": ""dialogue"", ""id"": ""blk_6"", ""speaker"": ""narrator"", ""text"": """"}]}";
+            var play = new Playthrough(Story.Parse(Bundle(scenes)));
+            Playthrough Loaded(string changed = scenes, Func<string, string> edit = null) =>
+                Playthrough.Load(Story.Parse(Bundle(changed)), edit == null ? play.Save() : edit(play.Save()));
+
+            Assert.That((play.Music, ((Line)play.Now).Sound, play.Moves), Is.EqualTo(("rain.mp3", "bell.ogg", 0)));
+            play.SetFlag("flg_a", true);
+            Assert.That(play.Moves, Is.EqualTo(0), "the line is not a new one");
+            play.Continue();
+            Assert.That((play.Music, ((Line)play.Now).Sound, play.Moves), Is.EqualTo(("shop.mp3", (string)null, 1)));
+            var copy = play.Copy();
+            Assert.That((copy.Music, copy.Moves), Is.EqualTo(("shop.mp3", 1)));
+            play = Loaded();
+            Assert.That(play.Music, Is.EqualTo("shop.mp3"));
+            // A save from before there was any sound.
+            var old = Loaded(edit: save => System.Text.RegularExpressions.Regex.Replace(save, @",""music"":""\w+""", ""));
+            Assert.That(old.Music, Is.EqualTo("shop.mp3"));
+            old.Continue();
+            Assert.That(old.Music, Is.EqualTo("rain.mp3"));
+            play.Continue();
+            copy.Continue();
+            Assert.That((play.Music, copy.Music), Is.EqualTo(("rain.mp3", "rain.mp3")));
+            play.Continue();
+            play = Loaded();
+            Assert.That((((Line)play.Now).Id, play.Music), Is.EqualTo(("blk_5", "rain.mp3")));
+            // The author chose another since, or took the scene away.
+            Assert.That(Loaded(scenes.Replace("rain.mp3", "wind.mp3")).Music, Is.EqualTo("wind.mp3"));
+            Assert.That(Loaded(scenes.Replace("scn_a", "scn_new")).Music, Is.Null);
+            play.Continue();
+            Assert.That((play.Music, Loaded().Music), Is.EqualTo(((string)null, (string)null)));
+            play.Continue();
+            Assert.That((play.Music, Loaded().Music), Is.EqualTo(((string)null, (string)null)));
+        }
+
+        [Test]
         public void LeavesASceneThatItCanNoLongerComeBackTo()
         {
             var play = new Playthrough(Story.Parse(Bundle(Visits)));

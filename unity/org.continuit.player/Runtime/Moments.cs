@@ -30,6 +30,7 @@ namespace Continuit
             Text = Continuit.Text.Plain(step.Text, shown);
             RichText = Continuit.Text.Rich(step.Text, shown);
             Presence = step.Presence;
+            Sound = step.Sound;
         }
 
         /// <summary>Stays the same for good, so use it for voice lines and translations.</summary>
@@ -44,6 +45,8 @@ namespace Continuit
         /// <summary>The same with bold and italic, as tags for Unity's text components.</summary>
         public string RichText { get; }
         public Presence Presence { get; }
+        /// <summary>The file to play once with the line, such as "bell.mp3", or null.</summary>
+        public string Sound { get; }
     }
 
     /// <summary>A choice. <see cref="Playthrough.Pick(Option)"/> goes on.</summary>

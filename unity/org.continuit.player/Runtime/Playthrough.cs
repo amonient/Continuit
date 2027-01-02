@@ -22,7 +22,9 @@ namespace Continuit
         readonly int[] values;
         readonly bool asksChance;
         /// <summary>The blocks that visit another scene and wait for it to return, the last on top.</summary>
-        readonly List<(int Scene, int Block)> waiting = new List<(int, int)>();
+        readonly List<(int Scene, int Block, int Heard)> waiting = new List<(int, int, int)>();
+        /// <summary>The scene whose music plays, or -1.</summary>
+        int heard = -1;
         Place place;
         int scene = -1, block;
         StuckReason reason;
@@ -49,7 +51,7 @@ namespace Continuit
             if (story.Start < 0) GetStuck(StuckReason.NoStart, -1);
             else
             {
-                GoTo(story.Start, 0);
+                Arrive(story.Start);
                 Run();
             }
             Now = Look();
@@ -69,6 +71,8 @@ namespace Continuit
             reason = other.reason;
             taken = other.taken;
             playerName = other.playerName;
+            heard = other.heard;
+            Moves = other.Moves;
             foreach (var answer in other.answers) answers.Add(answer.Key, answer.Value);
             Now = other.Now;
         }
@@ -80,6 +84,25 @@ namespace Continuit
 
         /// <summary>What the player is faced with.</summary>
         public Moment Now { get; private set; }
+
+        /// <summary>
+        /// The file to play over and over, such as "rain.mp3", or null for silence. It goes on until
+        /// a scene has other music, also in free roam.
+        /// </summary>
+        public string Music
+        {
+            get
+            {
+                var file = heard < 0 ? null : Story.Steps[heard].Music;
+                return string.IsNullOrEmpty(file) ? null : file;
+            }
+        }
+
+        /// <summary>
+        /// How often play has gone on since this playthrough began or was loaded. It tells a new
+        /// line from the same one after your game changed something.
+        /// </summary>
+        public int Moves { get; private set; }
 
         /// <summary>
         /// What the story calls the player. Set it to what they typed, or to null for
@@ -210,12 +233,13 @@ namespace Continuit
             var index = Story.SceneIndex(sceneId);
             if (place != Place.Roaming || index < 0 || !IsOpen(index))
                 throw new InvalidOperationException($"The player cannot walk into \"{sceneId}\" now.");
-            GoTo(index, 0);
+            Arrive(index);
             Proceed();
         }
 
         void Proceed()
         {
+            Moves++;
             Run();
             Refresh();
         }
@@ -322,20 +346,21 @@ namespace Continuit
             {
                 // A scene can be visited from itself. Waiting in the same place
                 // twice would only play what follows it twice.
-                waiting.Remove((scene, block));
-                waiting.Add((scene, block));
+                waiting.RemoveAll(w => w.Scene == scene && w.Block == block);
+                waiting.Add((scene, block, heard));
             }
             // A scene counts as played once the player leaves it, by any route.
             else Count(scene);
             switch (to.Kind)
             {
                 case GoKind.Scene:
-                    GoTo(to.Scene, 0);
+                    Arrive(to.Scene);
                     break;
                 case GoKind.Return when waiting.Count > 0:
-                    var (from, visit) = waiting[waiting.Count - 1];
+                    var back = waiting[waiting.Count - 1];
                     waiting.RemoveAt(waiting.Count - 1);
-                    GoTo(from, visit + 1);
+                    GoTo(back.Scene, back.Block + 1);
+                    heard = back.Heard;
                     break;
                 case GoKind.Return:
                 case GoKind.Leave:
@@ -354,12 +379,19 @@ namespace Continuit
         void StopWaiting()
         {
             if (place == Place.Block && Story.Steps[scene].CanReturn) return;
-            foreach (var (left, _) in waiting) Count(left);
+            foreach (var left in waiting) Count(left.Scene);
             waiting.Clear();
         }
 
         /// <summary>Counts a scene as played once more.</summary>
         void Count(int scene) => Apply(new Change(Story.Steps[scene].Played, 1, true));
+
+        /// <summary>Begins a scene, and its music.</summary>
+        void Arrive(int scene)
+        {
+            GoTo(scene, 0);
+            if (Story.Steps[scene].Music != null) heard = scene;
+        }
 
         void GoTo(int scene, int block)
         {

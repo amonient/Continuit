@@ -1,4 +1,4 @@
-/** Music and sounds for the web page, which live in the project's folder. */
+/** Music and sounds for the web page and for games, which live in the project's folder. */
 
 import { useEffect, useRef, useState } from "react";
 import { editor, useEditor } from "./editor/editor";

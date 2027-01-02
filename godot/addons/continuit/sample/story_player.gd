@@ -12,6 +12,7 @@ var _play: ContinuitPlaythrough
 ## The choice that time is running out for, and how many seconds are left.
 var _timed: ContinuitMoment
 var _left := 0.0
+var _sounds := ContinuitSounds.new()
 
 @onready var _title: Label = %Title
 @onready var _load: Button = %Load
@@ -23,6 +24,7 @@ var _left := 0.0
 
 
 func _ready() -> void:
+	add_child(_sounds)
 	_load.pressed.connect(_load_game)
 	%Save.pressed.connect(_save_game)
 	%Restart.pressed.connect(func() -> void: _begin(ContinuitPlaythrough.new(_story)))
@@ -46,6 +48,7 @@ func _begin(play: ContinuitPlaythrough) -> void:
 	# Tells of every step, and of changes your game makes, such as
 	# play.give_item("itm_rope") when the player picks one up.
 	_play.changed.connect(_show_now)
+	_sounds.follow(_play, story.resource_path)
 	_show("", "", "")
 	_show_now()
 

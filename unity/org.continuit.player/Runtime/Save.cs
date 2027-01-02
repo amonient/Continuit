@@ -44,11 +44,13 @@ namespace Continuit
                         Json.Write(text, Story.Scenes[waiting[i].Scene].Id);
                         text.Append(",\"block\":");
                         Json.Write(text, Story.Steps[waiting[i].Scene].Steps[waiting[i].Block].Id);
+                        WriteHeard(text, waiting[i].Heard);
                         text.Append('}');
                     }
                     text.Append(']');
                 }
             }
+            WriteHeard(text, heard);
             if (playerName != null)
             {
                 text.Append(",\"player\":");
@@ -154,18 +156,19 @@ namespace Continuit
                 var id = visit.Text("block");
                 var at = Story.Steps[from].Steps.FindIndex(s => s.Id == id && s is VisitStep);
                 if (at < 0) Count(from);
-                else waiting.Add((from, at));
+                else waiting.Add((from, at, ReadHeard(visit, from)));
             }
 
             var name = json.Text("place");
             scene = Story.SceneIndex(json.Text("scene"));
+            heard = ReadHeard(json, scene);
             var wasStuck = Enum.TryParse<StuckReason>(name, out var why);
             if (wasStuck && why == StuckReason.NoStart)
             {
                 if (Story.Start < 0) GetStuck(why, -1);
                 else
                 {
-                    GoTo(Story.Start, 0);
+                    Arrive(Story.Start);
                     Run();
                 }
             }
@@ -190,6 +193,21 @@ namespace Continuit
                 if (index < 0 || steps[index] is ChanceStep) Run();
             }
             Now = Look();
+        }
+
+        // Music is saved as the scene it began in, as the author can choose another file.
+        void WriteHeard(StringBuilder text, int heard)
+        {
+            if (heard < 0) return;
+            text.Append(",\"music\":");
+            Json.Write(text, Story.Scenes[heard].Id);
+        }
+
+        /// <summary>Without it, as in an older save, it is what the scene itself plays.</summary>
+        int ReadHeard(JsonObject json, int scene)
+        {
+            var heard = Story.SceneIndex(json.Text("music"));
+            return heard < 0 && scene >= 0 && Story.Steps[scene].Music != null ? scene : heard;
         }
 
         /// <summary>

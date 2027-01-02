@@ -273,6 +273,89 @@ func test_comes_back_from_a_visit_also_after_a_save() -> void:
 	_same(copy.now.kind, ContinuitMoment.Kind.ENDED)
 
 
+const SOUNDS := """
+	{"id": "scn_a", "name": "", "music": {"file": "rain.mp3"}, "next": {"scene": "scn_b"}, "blocks": [
+		{"type": "dialogue", "id": "blk_1", "speaker": "narrator", "text": "", "sound": "bell.ogg"},
+		{"type": "visit", "id": "blk_2", "scene": "scn_shop"},
+		{"type": "dialogue", "id": "blk_3", "speaker": "narrator", "text": ""}]},
+	{"id": "scn_shop", "name": "", "music": {"file": "shop.mp3"}, "next": "return", "blocks": [
+		{"type": "dialogue", "id": "blk_4", "speaker": "narrator", "text": ""}]},
+	{"id": "scn_b", "name": "", "next": {"scene": "scn_c"}, "blocks": [
+		{"type": "dialogue", "id": "blk_5", "speaker": "narrator", "text": ""}]},
+	{"id": "scn_c", "name": "", "music": "silence", "next": "leave", "blocks": [
+		{"type": "dialogue", "id": "blk_6", "speaker": "narrator", "text": ""}]}"""
+
+
+func test_knows_what_is_heard_also_after_a_visit_and_a_save() -> void:
+	var play := begin(bundle(SOUNDS))
+	_same([play.music, play.now.sound, play.moves], ["rain.mp3", "bell.ogg", 0])
+	play.set_flag("flg_a", true)
+	_same(play.moves, 0, "the line is not a new one")
+	play.go_on()
+	_same([play.music, play.now.sound, play.moves], ["shop.mp3", "", 1])
+	var copy := play.copy()
+	_same([copy.music, copy.moves], ["shop.mp3", 1])
+	play = ContinuitPlaythrough.from_save(play.story, play.save())
+	_same(play.music, "shop.mp3")
+	# A save from before there was any sound.
+	var saved: Dictionary = JSON.parse_string(play.save())
+	saved.erase("music")
+	saved["waiting"][0].erase("music")
+	var old := ContinuitPlaythrough.from_save(play.story, JSON.stringify(saved))
+	_same(old.music, "shop.mp3")
+	old.go_on()
+	_same(old.music, "rain.mp3")
+	play.go_on()
+	copy.go_on()
+	_same([play.music, copy.music], ["rain.mp3", "rain.mp3"])
+	play.go_on()
+	# The author chose another since, or took the scene away.
+	for changed: Array in [["rain.mp3", "rain.mp3", "rain.mp3"], ["rain.mp3", "wind.mp3", "wind.mp3"], ["scn_a", "scn_new", ""]]:
+		var story := ContinuitStory.parse(bundle(SOUNDS.replace(changed[0], changed[1])))
+		var loaded := ContinuitPlaythrough.from_save(story, play.save())
+		_same([loaded.now.id, loaded.music], ["blk_5", changed[2]])
+	play.go_on()
+	_same([play.music, ContinuitPlaythrough.from_save(play.story, play.save()).music], ["", ""])
+	play.go_on()
+	_same([play.music, ContinuitPlaythrough.from_save(play.story, play.save()).music], ["", ""])
+
+
+func test_plays_what_is_heard() -> void:
+	# There is no such story, only the folder of its sounds.
+	const STORY := "res://tests/noises.json"
+	var sounds := ContinuitSounds.new()
+	root.add_child(sounds)
+	var play := begin(bundle(SOUNDS.replace("rain.mp3", "rain.wav").replace("shop.mp3", "gone.mp3").replace("bell.ogg", "bell.wav")))
+	sounds.follow(play, STORY)
+	var music: AudioStreamPlayer = sounds._music
+	var line: AudioStreamPlayer = sounds._line
+	_same([music.stream.resource_path.get_file(), music.playing], ["rain.wav", true])
+	_same([line.stream.resource_path.get_file(), line.playing], ["bell.wav", true])
+	# Music makes room for a line, until the line is over.
+	sounds._process(10)
+	_same(is_equal_approx(music.volume_linear, ContinuitSounds.UNDER), true, "under the line")
+	line.stop()
+	play.set_flag("flg_a", true)
+	_same(line.playing, false, "the same line is not played again")
+	sounds._process(10)
+	_same(is_equal_approx(music.volume_linear, 1.0), true, "alone")
+	_errors([])
+	play.go_on()
+	_same(sounds._music == null, true)
+	_errors(["gone.mp3 is not in res://tests/noises sounds. Export the story again."])
+	play.go_on()
+	_same([sounds._music.stream.resource_path.get_file(), sounds._music == music], ["rain.wav", false])
+	music = sounds._music
+	play.go_on()
+	_same(sounds._music == music, true, "the same music just goes on")
+	sounds.follow(null)
+	_same(sounds._music == null, true)
+	sounds._process(10)
+	await process_frame
+	_same(sounds.get_child_count(), 1, "what has faded out is gone")
+	sounds.queue_free()
+
+
 func test_leaves_a_scene_that_it_can_no_longer_come_back_to() -> void:
 	var saved := begin(bundle(VISITS)).save()
 	for changed: String in [
@@ -295,7 +378,7 @@ func test_gets_over_a_damaged_save() -> void:
 		_same(ContinuitPlaythrough.from_save(story, text) == null, true, text)
 		_errors([unreadable])
 	var saved: Dictionary = JSON.parse_string(begin(bundle(VISITS)).save())
-	for field: String in ["place", "scene", "block", "exit", "waiting", "player", "answers", "dice", "wordings"]:
+	for field: String in ["place", "scene", "block", "exit", "waiting", "player", "answers", "dice", "wordings", "music"]:
 		for wrong: Variant in [null, true, 7, 1e300, "?", [], [7], ["?"], {}, {"scene": 7, "block": 7},
 				[{"scene": "scn_a", "block": 7}], [{"scene": [], "block": {}}]]:
 			var changed := saved.duplicate(true)

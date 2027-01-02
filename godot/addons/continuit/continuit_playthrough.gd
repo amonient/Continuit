@@ -42,6 +42,16 @@ var day: int:
 	get:
 		return _get_value(ContinuitStory._Of.DAY, "")
 
+## The file to play over and over, such as [code]rain.mp3[/code], or empty for silence. It goes on
+## until a scene has other music, also in free roam.
+var music: String:
+	get:
+		return "" if _heard < 0 else story._scenes[_heard].music
+
+## How often play has gone on since this playthrough began or was loaded. It tells a new line from
+## the same one after your game changed something.
+var moves := 0
+
 var _values: PackedInt64Array = []
 var _place := _At.STUCK
 var _scene := -1
@@ -53,9 +63,11 @@ var _player_name := ""
 # What the player typed, by the ID of the answer.
 var _answers := {}
 var _asks_chance := false
-# The blocks that visit another scene and wait for it to return, as scene and block, the
-# last on top.
-var _waiting: Array[Vector2i] = []
+# The blocks that visit another scene and wait for it to return, as scene, block and what was
+# heard there, the last on top.
+var _waiting: Array[Vector3i] = []
+# The scene whose music plays, or -1.
+var _heard := -1
 # The place of the case that each wording is at. Always 0 for those that do not vary.
 var _turns: PackedInt64Array = []
 var _dice := 0
@@ -73,7 +85,7 @@ func _init(of_story: ContinuitStory, asks_chance := false) -> void:
 	if story._start < 0:
 		_get_stuck(ContinuitMoment.Reason.NO_START, -1)
 	else:
-		_go_to(story._start, 0)
+		_arrive(story._start)
 		_run()
 	now = _look()
 
@@ -92,6 +104,8 @@ func copy() -> ContinuitPlaythrough:
 	other._waiting = _waiting.duplicate()
 	other._turns = _turns.duplicate()
 	other._dice = _dice
+	other._heard = _heard
+	other.moves = moves
 	other.now = now
 	return other
 
@@ -168,7 +182,7 @@ func enter(scene_id: String) -> void:
 	if _place != _At.ROAMING or index < 0 or not _is_open(index):
 		push_error("The player cannot walk into \"%s\" now." % scene_id)
 		return
-	_go_to(index, 0)
+	_arrive(index)
 	_proceed()
 
 
@@ -360,8 +374,14 @@ func save() -> String:
 			elif steps[_block].does in [ContinuitStory._Does.CHOICE, ContinuitStory._Does.CHANCE]:
 				saved["exit"] = _taken
 		if _waiting:
-			saved["waiting"] = _waiting.map(func(at: Vector2i) -> Dictionary:
-				return {"scene": story.scenes[at.x].id, "block": story._scenes[at.x].steps[at.y].id})
+			saved["waiting"] = _waiting.map(func(at: Vector3i) -> Dictionary:
+				var visit := {"scene": story.scenes[at.x].id, "block": story._scenes[at.x].steps[at.y].id}
+				if at.z >= 0:
+					visit["music"] = story.scenes[at.z].id
+				return visit)
+	# Music is saved as the scene it began in, as the author can choose another file.
+	if _heard >= 0:
+		saved["music"] = story.scenes[_heard].id
 	if _player_name != "":
 		saved["player"] = _player_name
 	if _answers:
@@ -441,15 +461,16 @@ func _restore(saved: Dictionary) -> void:
 		if at < 0:
 			_count(from)
 		else:
-			_waiting.append(Vector2i(from, at))
+			_waiting.append(Vector3i(from, at, _read_heard(visit, from)))
 
 	var place := _text(saved, "place")
 	_scene = story._index_of_scene(_text(saved, "scene"))
+	_heard = _read_heard(saved, _scene)
 	if place == _REASONS[ContinuitMoment.Reason.NO_START]:
 		if story._start < 0:
 			_get_stuck(ContinuitMoment.Reason.NO_START, -1)
 		else:
-			_go_to(story._start, 0)
+			_arrive(story._start)
 			_run()
 	elif place == _PLACES[_At.ROAMING] or _scene < 0:
 		_place = _At.ROAMING
@@ -472,6 +493,12 @@ func _restore(saved: Dictionary) -> void:
 		if index < 0 or steps[index].does == ContinuitStory._Does.CHANCE:
 			_run()
 	now = _look()
+
+
+## What was heard. Without it, as in an older save, it is what the scene itself plays.
+func _read_heard(saved: Dictionary, scene: int) -> int:
+	var heard := story._index_of_scene(_text(saved, "music"))
+	return scene if heard < 0 and scene >= 0 and story._scenes[scene].has_music else heard
 
 
 ## Gives no text for anything else that a damaged save can have there.
@@ -526,6 +553,7 @@ func _shown(name: String) -> Variant:
 
 
 func _proceed() -> void:
+	moves += 1
 	_run()
 	_refresh()
 
@@ -608,6 +636,7 @@ func _look() -> ContinuitMoment:
 				moment.npc = step.npc
 				moment.emotion = step.emotion
 				moment.presence = step.presence
+				moment.sound = step.sound
 				return moment
 			if step.does == ContinuitStory._Does.CHANCE:
 				moment.kind = ContinuitMoment.Kind.CHANCE
@@ -734,21 +763,24 @@ func _follow(to: int, is_visit := false) -> void:
 	if is_visit:
 		# A scene can be visited from itself. Waiting in the same place twice would only
 		# play what follows it twice.
-		_waiting.erase(Vector2i(_scene, _block))
-		_waiting.append(Vector2i(_scene, _block))
+		for i in range(_waiting.size() - 1, -1, -1):
+			if _waiting[i].x == _scene and _waiting[i].y == _block:
+				_waiting.remove_at(i)
+		_waiting.append(Vector3i(_scene, _block, _heard))
 	else:
 		# A scene counts as played once the player leaves it, by any route.
 		_count(_scene)
 	if to == ContinuitStory._RETURN and _waiting:
-		var back: Vector2i = _waiting.pop_back()
+		var back: Vector3i = _waiting.pop_back()
 		_go_to(back.x, back.y + 1)
+		_heard = back.z
 	elif to == ContinuitStory._RETURN or to == ContinuitStory._LEAVE:
 		_place = _At.ROAMING
 		_scene = -1
 	elif to == ContinuitStory._ENDING:
 		_place = _At.ENDED
 	else:
-		_go_to(to, 0)
+		_arrive(to)
 	_stop_waiting()
 	_expire()
 
@@ -765,6 +797,13 @@ func _stop_waiting() -> void:
 ## Counts a scene as played once more.
 func _count(scene: int) -> void:
 	_set_value(story._scenes[scene].played, 1, true)
+
+
+## Begins a scene, and its music.
+func _arrive(scene: int) -> void:
+	_go_to(scene, 0)
+	if story._scenes[scene].has_music:
+		_heard = scene
 
 
 func _go_to(scene: int, block: int) -> void:

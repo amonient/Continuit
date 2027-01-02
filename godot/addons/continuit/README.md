@@ -193,9 +193,24 @@ play = ContinuitPlaythrough.from_save(ContinuitStory.read(file, "de"), play.save
 
 `emotion` is always as the author wrote it, so that you can choose a picture or an animation by it.
 
-## Voice
+## Music and sounds
 
-The `id` of a line and of an option never changes, so use it as a key.
+If the author gave scenes music and lines a sound, Continuit puts the files in a folder beside the story, such as
+`story sounds` for `story.json`. To hear them, add a `ContinuitSounds` node to your scene, and give it each
+playthrough, also after loading a save:
+
+```gdscript
+$ContinuitSounds.follow(play, "res://story.json")
+```
+
+Music fades in and out, and gets quieter while a line has a sound. For volumes of their own, pick other buses in
+`music_bus` and `line_bus`. Godot cannot play M4A files.
+
+If your game has an audio system of its own, `play.music` is the file to play over and over, and `play.now.sound`
+the one to play with a line. Each is empty for none. `play.moves` goes up with each step, which tells a new line
+from the same one after your game changed something.
+
+The `id` of a line and of an option never changes, so use it as a key for voices that you add in Godot.
 
 ## Versions
 

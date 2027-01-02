@@ -15,7 +15,7 @@ my-story/
   translations/*.json   one file per language
   reader-notes.json     what readers of the web page said
   pictures/*            what the web page shows
-  sounds/*              what the web page plays
+  sounds/*              what the web page and games play
   history/*             earlier versions. Not part of the story
 ```
 

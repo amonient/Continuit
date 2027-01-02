@@ -164,7 +164,7 @@ struct Export {
     project: Project,
 }
 
-/// Writes the whole story to one file for a game to play.
+/// Writes the whole story to one file for a game to play, and its sounds to a folder beside it.
 #[tauri::command(async)]
 pub fn export_story(request: Request) -> Result<(), Failure> {
     let request: Export = unpack(&request).map_err(Failure::new)?;
@@ -178,6 +178,16 @@ fn export(Export { path, to, project }: &Export) -> Result<(), Failure> {
         ));
     }
     check_place(path, to, bundle::is_bundle)?;
+    // Before the story, so that a game never looks for what is not there yet.
+    let mut name = to.file_stem().unwrap_or_default().to_owned();
+    name.push(" sounds");
+    let sounds = to.with_file_name(name);
+    if sounds.is_dir() && is_inside(&sounds.join("any"), path) {
+        return Err(Failure::new(
+            "The sounds would go into the project's own folder. Choose another name.",
+        ));
+    }
+    pictures::copy_sounds(path, project, &sounds)?;
     bundle::write(to, project).map_err(|error| cannot_write(to, &error))
 }
 
@@ -536,6 +546,61 @@ mod tests {
         }
         let kept = fs::read_to_string(game.join("package.json")).unwrap();
         assert_eq!(kept, r#"{"name": "mine"}"#);
+    }
+
+    #[test]
+    fn sounds_go_beside_an_export_and_replace_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_, opened) = create(dir.path(), "Story").unwrap();
+        let game = dir.path().join("Game");
+        fs::create_dir(&game).unwrap();
+        let sounds = opened.path.join("sounds");
+        fs::create_dir(&sounds).unwrap();
+        for file in ["rain.mp3", "bell.ogg", "unused.wav"] {
+            fs::write(sounds.join(file), file).unwrap();
+        }
+        let mut project = opened.project;
+        let scene = project.scenes.values_mut().next().unwrap();
+        scene.music = serde_json::from_str(r#"{"file": "rain.mp3"}"#).unwrap();
+        let line = r#"{"type": "dialogue", "id": "blk_a", "speaker": "narrator", "text": "", "sound": "bell.ogg"}"#;
+        scene.blocks = vec![serde_json::from_str(line).unwrap()];
+        let to = game.join("My story.json");
+        let export = || {
+            export(&Export {
+                path: opened.path.clone(),
+                to: to.clone(),
+                project: project.clone(),
+            })
+            .map_err(|failure| failure.message)
+        };
+
+        export().unwrap();
+        let beside = game.join("My story sounds");
+        let there = || {
+            let mut names: Vec<_> = (fs::read_dir(&beside).unwrap())
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+        assert_eq!(there(), ["bell.ogg", "rain.mp3"]);
+        assert_eq!(fs::read(beside.join("rain.mp3")).unwrap(), b"rain.mp3");
+        // What an engine or someone else adds there stays.
+        fs::write(beside.join("rain.mp3.meta"), "mine").unwrap();
+        export().unwrap();
+        assert_eq!(there(), ["bell.ogg", "rain.mp3", "rain.mp3.meta"]);
+
+        // Nothing is written when anything is in the way, or gone.
+        fs::write(beside.join("rain.mp3"), "another").unwrap();
+        fs::remove_file(beside.join("bell.ogg")).unwrap();
+        fs::remove_file(&to).unwrap();
+        assert!(export().unwrap_err().contains("rain.mp3"));
+        assert_eq!(fs::read(beside.join("rain.mp3")).unwrap(), b"another");
+        fs::remove_file(beside.join("rain.mp3")).unwrap();
+        fs::remove_file(sounds.join("rain.mp3")).unwrap();
+        assert!(export().unwrap_err().contains("rain.mp3 is gone"));
+        assert_eq!(there(), ["rain.mp3.meta"]);
+        assert!(!to.exists());
     }
 
     #[test]

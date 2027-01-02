@@ -6,14 +6,13 @@ using UnityEngine.UIElements;
 /// Plays a story as plain text and buttons. Copy it as a start for your own
 /// dialogue screen, or to see how the player is used.
 /// </summary>
-[RequireComponent(typeof(UIDocument))]
+[RequireComponent(typeof(UIDocument), typeof(StorySounds))]
 public sealed class StoryPlayer : MonoBehaviour
 {
     const string SaveKey = "Continuit.StoryPlayer.Save";
 
-    [Tooltip("A story exported from Continuit.")]
-    [SerializeField] TextAsset story;
-
+    /// <summary>Has the file of the story, and plays its music and sounds.</summary>
+    StorySounds sounds;
     Story loaded;
     Playthrough play;
     Label where, speaker, text, time;
@@ -26,6 +25,7 @@ public sealed class StoryPlayer : MonoBehaviour
 
     void OnEnable()
     {
+        sounds = GetComponent<StorySounds>();
         var root = GetComponent<UIDocument>().rootVisualElement;
         where = root.Q<Label>("where");
         speaker = root.Q<Label>("speaker");
@@ -37,12 +37,12 @@ public sealed class StoryPlayer : MonoBehaviour
         root.Q<Button>("save").clicked += Save;
         root.Q<Button>("restart").clicked += () => Begin(new Playthrough(loaded));
 
-        if (story == null)
+        if (sounds.StoryFile == null)
         {
-            Show("", "", "Give the Story Player a story exported from Continuit.");
+            Show("", "", "Give the Story Sounds of the Story Player a story exported from Continuit.");
             return;
         }
-        loaded = Story.Parse(story.text);
+        loaded = Story.Parse(sounds.StoryFile.text);
         root.Q<Label>("title").text = loaded.Name;
         Begin(new Playthrough(loaded));
     }
@@ -54,6 +54,7 @@ public sealed class StoryPlayer : MonoBehaviour
         // Tells of every step, and of changes your game makes, such as
         // play.GiveItem("itm_rope") when the player picks one up.
         play.Changed += ShowNow;
+        sounds.Follow(play);
         Show("", "", "");
         ShowNow();
     }

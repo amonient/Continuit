@@ -202,6 +202,7 @@ class _Step:
 	var emotion: String
 	var text: String
 	var presence := ContinuitMoment.Presence.HERE
+	var sound: String
 	var options: Array[_Option] = []
 	## Whether the player types an answer.
 	var is_typed := false
@@ -235,6 +236,9 @@ class _Scene:
 	var area_unlocked := -1
 	var quest: _Window
 	var is_repeatable: bool
+	## Whether other music begins here, and the file, which is empty for silence.
+	var has_music := false
+	var music := ""
 	var steps: Array[_Step] = []
 	var next: int
 	## Whether links lead from here to one that returns from a visit.
@@ -598,6 +602,10 @@ func _read_scene(json: Dictionary, entry: ContinuitEntry, windows: Dictionary) -
 	made.played = _variable_of(_Of.PLAYED, entry.id)
 	made.is_repeatable = _is(json, "repeatable")
 	made.next = _read_link(json, "next")
+	if _has(json, "music"):
+		made.has_music = true
+		if json["music"] is Dictionary:
+			made.music = _text(json["music"], "file")
 	if _has(json, "open"):
 		var open := _object(json, "open")
 		made.is_open = true
@@ -623,6 +631,7 @@ func _read_block(json: Dictionary, presence: int) -> _Step:
 			step.when = _optional_condition(json, "when")
 			step.emotion = _text(json, "emotion")
 			step.text = _translated(step.id, _text(json, "text"))
+			step.sound = _text(json, "sound")
 			step.presence = _one_of(json, "presence", _PRESENCE, presence) as ContinuitMoment.Presence
 			var speaker: Variant = json.get("speaker")
 			if speaker is Dictionary:

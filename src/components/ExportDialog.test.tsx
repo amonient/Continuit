@@ -94,6 +94,26 @@ test("warns about broken things without standing in the way", async () => {
   expect(editor.state.selection).toEqual({ kind: "alerts" });
 });
 
+test("says which sounds a game cannot play", async () => {
+  const story = structuredClone(blank);
+  story.scenes = {
+    scn_a: {
+      name: "",
+      music: { file: "rain.m4a" },
+      blocks: [
+        { type: "dialogue", id: "blk_a", speaker: "narrator", text: "", sound: "bell.m4a" },
+        { type: "dialogue", id: "blk_b", speaker: "narrator", text: "", sound: "door.mp3" },
+      ],
+    },
+  };
+  show(story);
+  const { user, dialog } = await openDialog("Godot");
+  const said = /^bell.m4a and rain.m4a cannot be played in Godot/;
+  expect(dialog.getByText(said)).toBeTruthy();
+  await user.click(dialog.getByRole("radio", { name: "Web page" }));
+  expect(dialog.queryByText(/cannot be played/)).toBeNull();
+});
+
 test("exports a web page, and keeps its place apart from Unity's", async () => {
   show(blank);
   desktop.chosen = "C:\\Shared\\New.html";

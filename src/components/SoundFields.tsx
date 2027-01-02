@@ -28,7 +28,7 @@ export function MusicField({ value, onChange }: { value: Music | undefined; onCh
         <Button disabled={choice.isBusy} onClick={choice.open}>
           {file ? "Replace" : "Choose music"}
         </Button>
-        {!file && <p className="text-muted">Plays on the web page from this scene on.</p>}
+        {!file && <p className="text-muted">Plays from this scene on, on the web page and in games.</p>}
       </div>
       {choice.input}
       <Problem text={choice.problem || sound.problem} />
@@ -62,7 +62,7 @@ export function LineSound({ block, onChange }: { block: DialogueBlock; onChange:
         </Titled>
       ) : (
         <AddButton disabled={choice.isBusy} onClick={choice.open}>
-          Add a sound for the web page
+          Add a sound
         </AddButton>
       )}
       {choice.input}

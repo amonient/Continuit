@@ -82,7 +82,7 @@ export function readPicture(path: string, file: string): Promise<string | null> 
   return invoke("read_picture", { path, file });
 }
 
-/** Writes the whole story to one file for a game. `path` is the project's own folder. */
+/** Writes the whole story to one file for a game, with its sounds beside it. `path` is the project's own folder. */
 export function exportStory(path: string, to: string, project: Project): Promise<void> {
   return invoke("export_story", pack({ path, to }, forPlayers(project)));
 }

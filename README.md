@@ -34,7 +34,7 @@
   scenes hardly anyone sees.
 - **Share it as a web page**: one file that anyone can play in their browser on a computer,
   with nothing to install and no website needed. Pick its colours, and add pictures,
-  music and sounds.
+  music and sounds. Those also play in Unity and Godot.
 - **Notes from readers**: they write a note on any line of that page and send you a file. Load
   it, and play to where each note was written.
 - **Text that keeps up**: lines can show the player's name, or how many coins they have, and a word

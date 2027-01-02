@@ -91,18 +91,12 @@ pub fn render(project: &Project) -> String {
     world.stats.iter_mut().for_each(|stat| stat.hidden = false);
     (world.factions.iter_mut()).for_each(|faction| faction.hidden = false);
     let scenes = project.scenes.iter().map(|(id, scene)| {
-        let mut scene = Scene {
+        let scene = Scene {
             notes: String::new(),
             tags: Vec::new(),
             picture: None,
-            music: None,
             ..scene.clone()
         };
-        for block in &mut scene.blocks {
-            if let Block::Dialogue { sound, .. } = block {
-                *sound = None;
-            }
-        }
         BundledScene {
             id: id.clone(),
             scene,

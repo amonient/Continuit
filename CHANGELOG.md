@@ -6,6 +6,9 @@
   needs no flag any more, and the checks find it when a player can run out of options
 - Conditions can ask how often a scene was played, such as "at least three times". Twine stories that count
   visits come along with it
+- Music and sounds now work in Unity and Godot too. An export puts them in a folder beside the story, and the
+  players have a part that plays them as the web page does. Update the player in your game for this. Older
+  ones play the story without sound
 - Fixed: **Project settings** under **Leads here**, on the start scene, left an empty window
 - Fixed: the same happened when choosing something in the alerts that was just deleted, when changing how
   a wording varies while it had an alert, and with notes from readers in a language that does not exist

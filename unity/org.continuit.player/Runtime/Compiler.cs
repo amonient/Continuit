@@ -136,7 +136,7 @@ namespace Continuit
         public Condition When;
         public SpeakerKind Speaker;
         public Named Npc;
-        public string Emotion, Text;
+        public string Emotion, Text, Sound;
         public Presence Presence;
     }
 
@@ -210,6 +210,8 @@ namespace Continuit
         public int Expired = -1, AreaUnlocked = -1;
         public QuestWindow Quest;
         public bool IsRepeatable;
+        /// <summary>The file to play from here on, empty for silence, or null to keep what is playing.</summary>
+        public string Music;
         public readonly List<Step> Steps = new List<Step>();
         public Go Next;
         /// <summary>Whether links lead from here to one that returns from a visit.</summary>
@@ -448,6 +450,8 @@ namespace Continuit
                 IsRepeatable = json.Is("repeatable"),
                 Next = ReadGo(json, "next"),
             };
+            if (json.TryGetValue("music", out var music) && music != null)
+                made.Music = (music as JsonObject)?.Text("file") ?? "";
             var open = json.Object("open");
             if (open != null)
             {
@@ -478,6 +482,7 @@ namespace Continuit
                         Emotion = json.Text("emotion") ?? "",
                         Text = Translated(json.Text("id"), json.Text("text") ?? ""),
                         Presence = ReadEnum(json.Text("presence"), presence),
+                        Sound = json.Text("sound"),
                     };
                     json.TryGetValue("speaker", out var speaker);
                     if (speaker is JsonObject npc)

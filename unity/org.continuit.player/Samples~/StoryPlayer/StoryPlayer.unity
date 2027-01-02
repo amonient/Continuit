@@ -222,6 +222,7 @@ GameObject:
   - component: {fileID: 1981329192}
   - component: {fileID: 1981329191}
   - component: {fileID: 1981329190}
+  - component: {fileID: 1981329193}
   m_Layer: 0
   m_Name: Story Player
   m_TagString: Untagged
@@ -241,7 +242,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1ae4c098cd16a347ad39f5a918c30f7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StoryPlayer
-  story: {fileID: 4900000, guid: c5bb1edfba14d874ab3ebee94a4f0f81, type: 3}
 --- !u!114 &1981329191
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -265,6 +265,23 @@ MonoBehaviour:
   m_PivotReferenceSize: 0
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+--- !u!114 &1981329193
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1981329189}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20945fd3751d11d83c75417279864412, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Continuit.Player.Sounds::Continuit.StorySounds
+  story: {fileID: 4900000, guid: c5bb1edfba14d874ab3ebee94a4f0f81, type: 3}
+  musicOutput: {fileID: 0}
+  lineOutput: {fileID: 0}
+  files: []
+  clips: []
 --- !u!4 &1981329192
 Transform:
   m_ObjectHideFlags: 0

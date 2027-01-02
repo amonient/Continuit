@@ -67,6 +67,13 @@ export class Values {
       const only = uses.set.length === 1 && start && !uses.isTouched ? this.literal(start) : undefined;
       if (only !== undefined) this.#constants.set(name, only);
     }
+    // What something is compared with can be written as a variable that never changes.
+    for (const uses of seen.values()) {
+      for (const value of uses.comparedWith) {
+        const literal = this.literal(value);
+        if (literal !== undefined) uses.compared.push(literal);
+      }
+    }
     for (const [name, uses] of seen) this.#add(name, uses, starts.get(name));
   }
 
@@ -351,7 +358,10 @@ export class Values {
       found = { type: "flag", flag: kind.id, is: Boolean(value) };
     } else if (kind?.type === "word") {
       if (!value) found = opposite(any([...kind.flags.values()].map(isSet)));
-      else if (typeof value === "string") found = isSet(kind.flags.get(value)!);
+      else if (typeof value === "string") {
+        const flag = kind.flags.get(value);
+        found = flag ? isSet(flag) : null;
+      }
     }
     return found !== null && compare === "!=" ? opposite(found) : found;
   }
@@ -543,6 +553,8 @@ function joined(type: "all" | "any", of: (Condition | boolean)[]): Condition | b
 interface Uses {
   set: Expression[];
   compared: Literal[];
+  /** As above, for what has to be worked out first. */
+  comparedWith: Expression[];
   contains: string[];
   /** Whether a condition asks only if there is something. */
   isTested: boolean;
@@ -591,7 +603,7 @@ function look(passages: Node[][]): Map<string, Uses> {
   const uses = (name: string) => {
     let known = found.get(name);
     if (!known) {
-      known = { set: [], compared: [], contains: [], isTested: false, isTouched: false, isLost: false, isTyped: false };
+      known = { set: [], compared: [], comparedWith: [], contains: [], isTested: false, isTouched: false, isLost: false, isTyped: false };
       found.set(name, known);
     }
     return known;
@@ -607,7 +619,7 @@ function look(passages: Node[][]): Map<string, Uses> {
         if (one.type !== "variable") continue;
         if (other.type === "number" || other.type === "string" || other.type === "boolean") {
           uses(one.name).compared.push(other.value);
-        }
+        } else uses(one.name).comparedWith.push(other);
       }
     } else if (of.type === "contains") {
       const { left, right } = of;

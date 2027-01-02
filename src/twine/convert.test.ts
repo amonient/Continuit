@@ -132,6 +132,21 @@ describe("Values", () => {
     ]);
   });
 
+  it("knows a word that is only ever compared through something that never changes", () => {
+    const passages =
+      ':: StoryInit\n<<set $secret to "thief">><<set $job to "">>\n\n' +
+      ':: Start\n<<set $job to "spy">>\n<<if $job is $secret>>It is you.<</if>>\n\n<<if "master " + $secret isnot $job>>Not yet.<</if>>';
+    const { project, left } = imported("SugarCube", passages);
+    expect(left).toEqual([]);
+    expect(project.world.flags.map(({ name }) => name).sort()).toEqual(["job: master thief", "job: spy", "job: thief"]);
+    const flag = (word: string) => project.world.flags.find(({ name }) => name === `job: ${word}`)!.id;
+    const lines = Object.values(project.scenes)[0]!.blocks.filter((block) => block.type === "dialogue");
+    expect(lines.map(({ text, when }) => [text, when])).toEqual([
+      ["It is you.", { type: "flag", flag: flag("thief"), is: true }],
+      ["Not yet.", { type: "flag", flag: flag("master thief"), is: false }],
+    ]);
+  });
+
   it("keeps numbers between limits of their own", () => {
     expect(
       sugarcube(":: Start\n[[A|Start][$hp to Math.max(0, $hp - 3)]]\n[[B|B]]\n\n:: B\n<<set $hp to Math.min(20, $hp + 5)>><<if $hp > 30>>Odd.<</if>>"),

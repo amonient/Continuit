@@ -370,6 +370,32 @@ describe("A saved place", () => {
     expect(said()).toContain("Evening, Wren.");
   });
 
+  test("that cannot be read does not keep the story from beginning", async () => {
+    const key = "continuit:scn_jetty:Night ferry";
+    const unreadable = JSON.stringify({ moves: [{ type: "fly" }], name: null });
+    localStorage.setItem(key, unreadable);
+    await open(lamp());
+    expect(buttons().map((b) => b.textContent)).toEqual(["Continue"]);
+    // A newer page may still know what to do with it, until there is something else to keep.
+    expect(localStorage.getItem(key)).toBe(unreadable);
+    press("Continue");
+    await open(lamp());
+    expect(said()).toEqual(["<b>Dark</b> water."]);
+  });
+
+  test("that cannot be read can only be removed", async () => {
+    const there = { name: null, about: "Here", at: 1 };
+    localStorage.setItem(
+      "continuit:scn_jetty:Night ferry:places",
+      JSON.stringify([{ ...there, moves: [{ type: "fly" }] }, { ...there, moves: [{ type: "continue" }] }]),
+    );
+    await open(lamp());
+    id("places").click();
+    expect(offers()).toEqual(["Remove", "Go there", "Remove", "Close"]);
+    choose("Go there");
+    expect(said()).toEqual(["<b>Dark</b> water."]);
+  });
+
   test("says so when the browser keeps nothing", async () => {
     await open(lamp());
     press("Continue");
@@ -488,6 +514,39 @@ describe("A question with a typed answer", () => {
     press("Answer");
   };
   const status = () => id("now").querySelector('[role="status"]')!.textContent;
+
+  test("keeps what was typed so far, and the reader's name, in another language", async () => {
+    const story = asking();
+    story.scenes.find((scene) => scene.id === "scn_jetty")!.blocks[0] = line("blk_a", "Evening, {player}.");
+    story.translations = { fr: { blk_a: "Bonsoir, {player}." } };
+    const change = (language: string) => {
+      const picker = id("language") as HTMLSelectElement;
+      picker.value = language;
+      picker.dispatchEvent(new Event("change"));
+    };
+    await open(story);
+    // The name is kept too while that is what is asked for.
+    input().value = "Wren";
+    change("fr");
+    expect(input().value).toBe("Wren");
+    press("Begin");
+    press("Continue");
+    input().value = "a lan";
+    change("en");
+    expect(said()).toContain("Evening, Wren.");
+    expect(input().value).toBe("a lan");
+    change("fr");
+    await open(story);
+    expect(said()).toContain("Bonsoir, Wren.");
+  });
+
+  test("keeps what was typed so far when time limits are turned off", async () => {
+    await open(asking());
+    press("Continue");
+    input().value = "a lan";
+    id("limits").click();
+    expect(input().value).toBe("a lan");
+  });
 
   test("is asked until the answer is right, without giving it away", async () => {
     await open(asking());

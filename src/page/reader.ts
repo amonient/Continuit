@@ -107,6 +107,9 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
    * Whether the reader has yet to begin, by saying what they are called. They
    * also have to do something before a browser lets the first line be heard.
    */
+  const isReadable = canPlay(moves, seed);
+  // The story can always be played from the beginning.
+  if (!isReadable) moves = [];
   let isToBegin = (usesName && name === null) || (sounds !== undefined && moves.length === 0);
   let hasEnded = false;
   /** What is not as it was when the story began. */
@@ -136,7 +139,19 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     }
   }
 
+  /** Not when they are damaged, or from a newer page than this. */
+  function canPlay(moves: Move[], seed?: number): boolean {
+    try {
+      playWith(moves, seed);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function keep() {
+    // A newer page can still read it, so it stays until there is something to put in its place.
+    if (!isReadable && !moves.some(isReaders)) return;
     try {
       const kept = {
         moves,
@@ -281,6 +296,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
       return { moves, name, seed, about: said.length > 120 ? `${said.slice(0, 119).trimEnd()}…` : said };
     },
     isUnderWay: () => !hasEnded,
+    canGo: ({ moves, seed }) => canPlay(moves, seed),
     go(to) {
       stopClock();
       ({ name, seed } = to);
@@ -611,6 +627,15 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
     follow(isStill ? "instant" : "smooth");
   }
 
+  /** Shows the same again in another way. What was typed so far is not lost. */
+  function redraw() {
+    if (isToBegin) name = now.querySelector<HTMLInputElement>("#name")?.value ?? name;
+    const typed = now.querySelector<HTMLInputElement>("#answer")?.value;
+    go(moves, true);
+    const input = now.querySelector<HTMLInputElement>("#answer");
+    if (input && typed) input.value = typed;
+  }
+
   /** Keeps what the reader can do in view. */
   function follow(behavior: ScrollBehavior) {
     now.scrollIntoView({ block: "end", behavior });
@@ -627,10 +652,8 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   picker.value = language;
   picker.onchange = () => {
     language = picked = picker.value;
-    // What was typed so far is not lost.
-    name = now.querySelector("input")?.value ?? name;
     label();
-    go(moves, true);
+    redraw();
     keep();
     picker.focus({ preventScroll: true });
   };
@@ -649,7 +672,7 @@ export function read(story: Bundle, playWith: Play, look: Look = {}) {
   limits.onclick = () => {
     isUnhurried = !isUnhurried;
     labelLimits();
-    go(moves, true);
+    redraw();
     limits.focus({ preventScroll: true });
   };
   // What chance decided since is undone with it, and can turn out otherwise.

@@ -24,12 +24,14 @@ interface Needs {
   here: () => Omit<Place, "at"> | undefined;
   /** Whether something is lost by leaving. */
   isUnderWay: () => boolean;
+  /** Whether the moves that led there can be read. */
+  canGo: (to: Place) => boolean;
   go: (to: Place) => void;
   /** Called when there may be none left, or a first one. */
   onChange: () => void;
 }
 
-export function savedPlaces({ place, own, word, language, here, isUnderWay, go, onChange }: Needs) {
+export function savedPlaces({ place, own, word, language, here, isUnderWay, canGo, go, onChange }: Needs) {
   const key = `${place}:places`;
   let places = kept();
   let isKept = true;
@@ -106,7 +108,7 @@ export function savedPlaces({ place, own, word, language, here, isUnderWay, go, 
             show();
           });
           for (const button of [to, remove]) button.setAttribute("aria-describedby", about.id);
-          item.append(about, time, to, remove);
+          item.append(about, time, ...(canGo(one) ? [to] : []), remove);
           return item;
         }),
       );

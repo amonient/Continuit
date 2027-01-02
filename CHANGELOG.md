@@ -5,6 +5,12 @@
 - Fixed: **Project settings** under **Leads here**, on the start scene, left an empty window
 - Fixed: the same happened when choosing something in the alerts that was just deleted, when changing how
   a wording varies while it had an alert, and with notes from readers in a language that does not exist
+- Fixed: on web pages, changing the language while typing an answer changed the reader's name to it. What
+  was typed now stays
+- Fixed: a web page did not open any more when the browser had kept a place that it could not read
+- Fixed: Twine stories that compare a word with a variable that never changes could not be imported
+
+Export web pages again to fix those that readers already have.
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the
   whole window went empty, and your last changes could be lost
 

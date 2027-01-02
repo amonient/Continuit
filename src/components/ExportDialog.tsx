@@ -18,6 +18,7 @@ import { languageName, usual } from "../translate/languages";
 import { countStates } from "../translate/texts";
 import { Button, Dialog, PrimaryButton, Titled } from "./fields";
 import { sayCut } from "./Languages";
+import { LoadChanges } from "./ScriptChanges";
 
 const kinds = {
   page: {
@@ -34,7 +35,7 @@ const kinds = {
     name: "Document",
     about:
       "Puts the script in a Word document, in reading order, with who speaks, how, and where each choice leads. For proofreading and recording.",
-    care: "Your notes are left out. Changes made in the document do not come back into the story.",
+    care: "Your notes are left out. Changes made in the document do not come back into the story. Those in a spreadsheet can.",
     place: "Anywhere outside the project's own folder",
     extension: "docx",
     exportsKey: "continuit.documents",
@@ -43,8 +44,8 @@ const kinds = {
   spreadsheet: {
     name: "Spreadsheet",
     about:
-      "Puts every line, question and option in an Excel file, one to a row. For finding all the lines of one character, or counting words.",
-    care: "To have the story translated, use Languages in the project settings instead. That file can come back.",
+      "Puts every line, question and option in an Excel file, one to a row. For proofreading, finding all the lines of one character, or counting words.",
+    care: "To have the story translated, use Languages in the project settings instead.",
     place: "Anywhere outside the project's own folder",
     extension: "xlsx",
     exportsKey: "continuit.spreadsheets",
@@ -180,6 +181,7 @@ function ExportAs({ kind, onClose }: { kind: Kind; onClose: () => void }) {
       {(kind === "page" || isGame) && <Untranslated onShow={onClose} />}
       {isGame && <Unplayable engine={kinds[kind].name} />}
       {kind === "spreadsheet" && <Cut />}
+      {kind === "spreadsheet" && <LoadChanges />}
       <Faults onShow={onClose} />
       <div className="mt-5 flex items-center justify-end gap-2">
         <p role="status" className="mr-auto text-muted">

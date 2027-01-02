@@ -17,6 +17,8 @@ export interface Returned {
   id: number;
   text?: number;
   withIds?: number;
+  /** What tells whether the text was changed in the file. */
+  check?: number;
   /** Without what is above the first text. */
   rows: Table;
 }
@@ -44,6 +46,7 @@ export function look(tables: Table[], language: string): Returned {
       id,
       text: at("text"),
       withIds: at("text with ids"),
+      check: at("check"),
       rows: table.slice(top + 1),
     };
   }
@@ -126,7 +129,12 @@ function putBack(
     swap(to, (name) => ids.get(name.trim().toLowerCase())),
     project.world,
   );
-  // A name in braces that was translated too can only be the one that is left.
+  return onlyOneLeft(text, from, known);
+}
+
+/** A name in braces that is not known, as it was translated or renamed, can only be the one that is left. */
+export function onlyOneLeft(text: string, from: string, known: Set<string>): string {
+  const values = valuesIn(from);
   const strange = new Set(valuesIn(text).filter((name) => !known.has(name) && !values.includes(name)));
   const left = new Set(values.filter((value) => !valuesIn(text).includes(value)));
   if (strange.size !== 1 || left.size !== 1) return text;

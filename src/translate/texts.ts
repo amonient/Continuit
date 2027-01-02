@@ -129,7 +129,8 @@ export function stateOf({ text, isScript }: Original, translated: Translated | u
   return isScript && !showsTheSame(text, translated.to) ? "values" : "done";
 }
 
-function showsTheSame(one: string, other: string): boolean {
+/** Whether two texts have the same values in them. */
+export function showsTheSame(one: string, other: string): boolean {
   const [a, b] = [new Set(valuesIn(one)), new Set(valuesIn(other))];
   return a.size === b.size && [...a].every((value) => b.has(value));
 }

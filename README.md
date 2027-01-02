@@ -43,7 +43,8 @@
   having made a copy.
 - **Translations**: send your translator a spreadsheet, load it when it comes back, and be
   told which lines changed since. Players pick their language.
-- **Script export** to Word for proofreading and recording, and to Excel.
+- **Script export** to Word for proofreading and recording, and to Excel. Corrections made in Excel can
+  come back into the story.
 - **Unity and Godot export**, with players that follow the same rules.
 - **Your files stay yours**: a story is a folder of small text files on your computer.
   Continuit works without the internet and sends nothing anywhere. It only goes online when you

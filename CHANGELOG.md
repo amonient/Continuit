@@ -9,6 +9,8 @@
 - Music and sounds now work in Unity and Godot too. An export puts them in a folder beside the story, and the
   players have a part that plays them as the web page does. Update the player in your game for this. Older
   ones play the story without sound
+- A spreadsheet of the script can come back. **Load changes**, under **Export** and **Spreadsheet**, shows what
+  someone corrected, and you pick what to take. What you changed yourself since then stays
 - Fixed: **Project settings** under **Leads here**, on the start scene, left an empty window
 - Fixed: the same happened when choosing something in the alerts that was just deleted, when changing how
   a wording varies while it had an alert, and with notes from readers in a language that does not exist

@@ -85,16 +85,22 @@ test("the document reads like a script", () => {
 
 test("the spreadsheet has a row for every text", () => {
   const rows = spreadsheetRows(every);
-  expect(rows[0]).toEqual(["ID", "Part", "Scene", "Type", "Speaker", "Emotion", "Only if", "Text", "Text with IDs"]);
+  expect(rows[0]).toEqual(["ID", "Part", "Scene", "Type", "Speaker", "Emotion", "Only if", "Text", "Text with IDs", "Check"]);
   expect(rows.find((row) => row[0] === "blk_3")).toEqual([
     "blk_3", expect.any(String), "Harbour at dawn", "Line", expect.any(String), "", "",
     "Do *not* ring it, {player}. {Rope} ropes, {Divers' guild} friends, day {day}.",
     "Do *not* ring it, {player}. {itm_rope} ropes, {fac_divers} friends, day {day}.",
+    expect.stringMatching(/^[0-9a-z]+$/),
   ]);
   expect(rows.find((row) => row[0] === "opt_lantern")!.slice(3, 8)).toEqual(["Answers", "", "", "", "lantern, a lantern"]);
   expect(rows.find((row) => row[0] === "opt_dive")!.slice(3, 8)).toEqual(["Option", "", "", "Vault key ≥ 1", "Dive"]);
   // Without values there is nothing to put back.
-  expect(spreadsheetRows(readProject(samples.linear))[0]).toHaveLength(8);
+  expect(spreadsheetRows(readProject(samples.linear))[0]!.slice(7)).toEqual(["Text", "Check"]);
+  // A translation says by itself what it is from.
+  expect(spreadsheetRows(every, "fr")[0]).not.toContain("Check");
+  // Nobody has to look at it.
+  const columns = [...textOf("xl/worksheets/sheet1.xml", spreadsheetParts(every)).querySelectorAll("col")];
+  expect(columns.map((column) => column.getAttribute("hidden"))).toEqual([...Array(9).fill(null), "1"]);
 });
 
 test("any text can go in", () => {

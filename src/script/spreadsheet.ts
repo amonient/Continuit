@@ -35,6 +35,8 @@ const columns: [name: string, width: number][] = [
   ["Text", 80],
 ];
 const ids: [name: string, width: number] = ["Text with IDs", 60];
+/** Only for when the file comes back, so it is hidden. */
+const check: [name: string, width: number] = ["Check", 18];
 
 /** What a translator is told about each text. */
 const toDo: Record<State, string> = {
@@ -43,6 +45,20 @@ const toDo: Record<State, string> = {
   values: "Check the braces",
   done: "",
 };
+
+/**
+ * Tells whether the text in a cell is still what was exported. Files come back
+ * from people who changed some of it, while the author went on with the rest.
+ */
+export function checkOf(text: string): string {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (const character of cut(text).trim()) {
+    const code = character.codePointAt(0)!;
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  return [a ^ (b >>> 15), b ^ (a >>> 13)].map((half) => (half >>> 0).toString(36)).join("");
+}
 
 /** With a language, it has what there is to translate, and room to do it in. */
 export function spreadsheetRows(project: Project, language?: string): string[][] {
@@ -67,12 +83,13 @@ function wholeRows(project: Project, language?: string): string[][] {
       ...(language ? [names(translated?.to ?? ""), toDo[stateOf(original, translated)]] : []),
       // A game needs the IDs, so they are there for whoever puts texts back.
       shown === text ? "" : text,
+      ...(language ? [] : [checkOf(shown)]),
     ];
   });
   const head = columnsFor(language).map(([name]) => name);
-  const hasIds = rows.some((row) => row.at(-1) !== "");
+  const idsAt = head.indexOf(ids[0]);
   const all = [head, ...rows];
-  return hasIds ? all : all.map((row) => row.slice(0, -1));
+  return rows.some((row) => row[idsAt] !== "") ? all : all.map((row) => row.filter((_, c) => c !== idsAt));
 }
 
 function columnsFor(language?: string): [name: string, width: number][] {
@@ -80,13 +97,13 @@ function columnsFor(language?: string): [name: string, width: number][] {
   const own: [string, number][] = language
     ? [[`${languageName(language)} (${language})`, 80], ["To do", 18]]
     : [];
-  return [...columns, ...own, ids];
+  return [...columns, ...own, ids, ...(language ? [] : [check])];
 }
 
 export function spreadsheetParts(project: Project, language?: string): FilePart[] {
   const title = project.settings.name || "Untitled";
   const rows = spreadsheetRows(project, language);
-  const all = columnsFor(language);
+  const widthOf = new Map(columnsFor(language));
   const letter = (column: number) => String.fromCharCode(65 + column);
   const cells = rows.map((row, r) => {
     // Written as text, so that no line can turn into a formula. That goes for
@@ -100,7 +117,8 @@ export function spreadsheetParts(project: Project, language?: string): FilePart[
   });
   const last = letter(rows[0]!.length - 1);
   const widths = rows[0]!.map(
-    (_, c) => `<col min="${c + 1}" max="${c + 1}" width="${all[c]![1]}" customWidth="1"/>`,
+    (name, c) =>
+      `<col min="${c + 1}" max="${c + 1}" width="${widthOf.get(name)}" customWidth="1"${name === check[0] ? ' hidden="1"' : ""}/>`,
   );
   return [
     ...wrap(title, "xl/workbook.xml", {

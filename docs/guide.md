@@ -613,12 +613,27 @@ Press **Export** and pick one of these, then choose where to put it:
   filter it to find all the lines of one character. A translator needs
   [another one](#translate-the-story), which can come back into your story.
 
-Your notes are left out of both. They are copies: what someone changes in them does not come
-back into your story. Continuit does not write over a file that was changed since, so choose
+Your notes are left out of both. Continuit does not write over a file that was changed since, so choose
 another name for the next one.
 
+### Take corrections back
+
+What someone changes in the Word document does not come back into your story. In the spreadsheet it can:
+
+1. Send them the spreadsheet, and ask them to correct the **Text** column. They can sort it and add columns,
+   but the **ID** of each row has to stay. It can come back as an Excel file (`.xlsx`) or as CSV.
+2. Press **Export**, pick **Spreadsheet**, and press **Load changes**.
+3. Continuit shows each text that was changed, as it is and as it would be. Pick the ones you want.
+
+You can go on writing in the meantime. Texts that only you changed stay as they are. If you both changed the same
+one, Continuit says so and leaves it to you. Translations of a changed text are marked as changed. Only
+**Text** is read, so a corrected emotion or name has to be typed in by hand.
+
+The file has a hidden column, **Check**, which says what each text was. Without it, as in files from version 1.6.0 and
+before, Continuit cannot tell who changed a text and lists all that differ.
+
 Every row of the spreadsheet has an ID that stays the same when the text changes. If the
-story shows values, the last column has the text as a game needs it.
+story shows values, **Text with IDs** has the text as a game needs it.
 
 ## Export to Unity
 

@@ -899,5 +899,5 @@ func _find(of: ContinuitStory._Of, id: String) -> int:
 
 static func _not_there(of: ContinuitStory._Of, id: String) -> void:
 	const WHAT := ["flag", "item", "stat", "faction", "NPC", "NPC", "area", "quest", "quest",
-			"day", "scene", "quest or scene"]
+			"day", "scene", "option", "quest or scene"]
 	push_error("The story has no %s \"%s\"." % [WHAT[of], id])

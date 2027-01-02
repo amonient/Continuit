@@ -183,6 +183,11 @@ describe("Values", () => {
     ]);
   });
 
+  it("takes away what has a minus before it", () => {
+    const lines = sugarcube(":: Start\n[[Hall]]\n\n:: Hall\n<<set $hp += -$cost>>\n[[Start]]\n\n:: StoryInit\n<<set $cost to 2>>");
+    expect(lines).toContain("! hp - 2");
+  });
+
   it("turns a flag around", () => {
     const lines = sugarcube(":: Start\n<<set $on to !$on>><<if $on>>On.<</if>>\n[[Start]]");
     expect(lines.slice(3, 7)).toEqual([
@@ -335,6 +340,10 @@ describe("Conditions", () => {
     words.forEach((word, index) => {
       expect(sugarcube(`:: Start\n<<if $n ${word} 3>>Yes.<</if>>`)[2]).toBe(`"Yes." if n ${signs[index]} 3`);
     });
+    expect(sugarcube(":: Start\n<<if -$n gt 3>>Yes.<</if>>")[2]).toBe('"Yes." if n < -3');
+    expect(sugarcube(":: Start\n<<if 3 is -$n>>Yes.<</if>>")[2]).toBe('"Yes." if n == -3');
+    expect(sugarcube(":: Start\n<<if $n is -2>>Yes.<</if>>")[2]).toBe('"Yes." if n == -2');
+    expect(harlowe(":: Start\n(if: -$n is > 2 and < 5)[Yes.]")[2]).toBe('"Yes." if (n < -2 and n > -5)');
     expect(harlowe(":: Start\n(if: $n is > 2 and < 5)[Yes.]")[2]).toBe('"Yes." if (n > 2 and n < 5)');
     expect(chapbook(":: Start\n[if n > 2 || !(n !== 1)]\nYes.")[2]).toBe('"Yes." if (n > 2 or n == 1)');
   });

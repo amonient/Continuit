@@ -14,6 +14,8 @@
     { "text": "{itm_gone} {Coins} {} { {day", "runs": [["{itm_gone} {Coins} {} { {day"]], "shows": ["itm_gone", "Coins"] },
     { "text": "{never\nclosed} {{day}", "runs": [["{never\nclosed} {2"]], "shows": ["day"] },
     { "text": "\\{day} \\*a* \\n \\\\{day} \\", "runs": [["{day} *a* \\n \\{day} \\"]], "shows": [] },
+    { "text": "A *\ufeffb*", "runs": [["A *\ufeffb*"]], "shows": [] },
+    { "text": "A *\u0085b*", "runs": [["A "], ["\u0085b", "i"]], "shows": [] },
     { "text": "An *old* bell", "runs": [["An "], ["old", "i"], [" bell"]], "shows": [] },
     { "text": "**Run**, *now*!", "runs": [["Run", "b"], [", "], ["now", "i"], ["!"]], "shows": [] },
     { "text": "***Both*** and **a *b* c**", "runs": [["Both", "bi"], [" and "], ["a ", "b"], ["b", "bi"], [" c", "b"]], "shows": [] },

@@ -5,6 +5,7 @@
 //! newer draft stops whatever is still being tried for an older one. The
 //! simulator plays the latest draft.
 
+use crate::faults::caught;
 use crate::packed::unpack;
 use continuit_core::deep::{self, Limits, QuestEffect};
 use continuit_core::model::Project;
@@ -68,7 +69,7 @@ pub struct Tried {
 #[tauri::command(async)]
 pub fn check_story(checks: State<Checks>, request: Request) -> Result<Instant, String> {
     let Sent { project } = unpack(&request)?;
-    Ok(checks.start(project))
+    caught(|| checks.start(project))
 }
 
 /// Says how long the story is, and where players end up in it. Returns nothing
@@ -76,39 +77,52 @@ pub fn check_story(checks: State<Checks>, request: Request) -> Result<Instant, S
 #[tauri::command(async)]
 pub fn story_numbers(checks: State<Checks>, request: Request) -> Result<Option<Numbers>, String> {
     let Sent { project } = unpack(&request)?;
-    Ok(checks.count(&project, numbers::Limits::default()))
+    caught(|| checks.count(&project, numbers::Limits::default()))
 }
 
 /// Returns nothing when a newer draft has come in.
 #[tauri::command(async)]
-pub fn check_routes(checks: State<Checks>, number: u32) -> Option<Tried> {
-    checks.try_routes(number)
+pub fn check_routes(checks: State<Checks>, number: u32) -> Result<Option<Tried>, String> {
+    caught(|| checks.try_routes(number))
 }
 
 /// The way to an alert that [`check_routes`] found.
 #[tauri::command(async)]
-pub fn alert_route(checks: State<Checks>, number: u32, route: usize) -> Option<Route> {
-    checks.route(number, route)
+pub fn alert_route(
+    checks: State<Checks>,
+    number: u32,
+    route: usize,
+) -> Result<Option<Route>, String> {
+    caught(|| checks.route(number, route))
 }
 
 /// The moves that lead to an alert, for the simulator.
 #[tauri::command(async)]
-pub fn alert_replay(checks: State<Checks>, number: u32, route: usize) -> Option<Replay> {
-    checks.replay(number, route)
+pub fn alert_replay(
+    checks: State<Checks>,
+    number: u32,
+    route: usize,
+) -> Result<Option<Replay>, String> {
+    caught(|| checks.replay(number, route))
 }
 
 /// What each quest means for each ending, for the quest lanes. Returns nothing
 /// when a newer draft has come in.
 #[tauri::command(async)]
-pub fn quest_effects(checks: State<Checks>, number: u32) -> Option<Vec<QuestEffect>> {
-    checks.quest_effects(number)
+pub fn quest_effects(
+    checks: State<Checks>,
+    number: u32,
+) -> Result<Option<Vec<QuestEffect>>, String> {
+    caught(|| checks.quest_effects(number))
 }
 
 /// Plays the latest draft. Returns nothing when no story is open.
 #[tauri::command(async)]
-pub fn play(checks: State<Checks>, playthrough: Playthrough) -> Option<Played> {
-    let draft = checks.latest().draft.clone()?;
-    Some(simulator::play(&draft.project, &draft.story, &playthrough))
+pub fn play(checks: State<Checks>, playthrough: Playthrough) -> Result<Option<Played>, String> {
+    caught(|| {
+        let draft = checks.latest().draft.clone()?;
+        Some(simulator::play(&draft.project, &draft.story, &playthrough))
+    })
 }
 
 /// Forgets the story, for when no project is open.

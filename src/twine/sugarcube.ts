@@ -15,6 +15,8 @@ const quiet = /^(?:addclass|removeclass|toggleclass|css|done|remember|forget|sto
 
 export class SugarCube extends Passage {
   protected readonly dialect: Dialect = "sugarcube";
+  /** Where each macro is closed for the last time, so that a long passage is not searched over and over. */
+  #lastEnds = new Map<string, number>();
 
   protected next(ends: string[]): Node[] {
     const start = this.at;
@@ -102,8 +104,14 @@ export class SugarCube extends Passage {
     return [`/${name}`, `end${name}`];
   }
 
+  /** Whether a macro is still closed further on. */
   #has(name: string): boolean {
-    return new RegExp(`<<(?:/|end)${name}\\s*>>`, "i").test(this.src.slice(this.at));
+    let last = this.#lastEnds.get(name);
+    if (last === undefined) {
+      last = [...this.src.matchAll(new RegExp(`<<(?:/|end)${name}\\s*>>`, "gi"))].at(-1)?.index ?? -1;
+      this.#lastEnds.set(name, last);
+    }
+    return last >= this.at;
   }
 
   #macro(): Node[] {

@@ -224,6 +224,17 @@ test("reads cells however a program writes them", async () => {
   expect(rows![1]).toEqual(["One", "a_x000D_", "", "_x0041_"]);
 });
 
+test("a cell far to the right does not make a row that long", async () => {
+  const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const cells = '<row r="1"><c r="A1"><v>1</v></c><c r="XFD1" s="3"/></row><row r="2"><c r="A2"><v>2</v></c><c r="ZZZZZ2"><v>3</v></c></row>';
+  const file = zip([
+    { name: "xl/workbook.xml", text: `<workbook xmlns="${main}" xmlns:r="urn:r"><sheets><sheet name="S" sheetId="1" r:id="a"/></sheets></workbook>` },
+    { name: "xl/_rels/workbook.xml.rels", text: `<Relationships xmlns="urn:p"><Relationship Id="a" Target="worksheets/s.xml"/></Relationships>` },
+    { name: "xl/worksheets/s.xml", text: `<worksheet xmlns="${main}"><sheetData>${cells}</sheetData></worksheet>` },
+  ], true);
+  expect(await readTables(await file)).toEqual([[["1"], ["2"]]]);
+});
+
 test("says so when a file is something else", async () => {
   for (const file of [bytes("PK\u0003\u0004 nothing"), new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]), new Uint8Array([1, 0, 2, 0])]) {
     await expect(readTables(file)).rejects.toThrow("not a spreadsheet that Continuit can read");

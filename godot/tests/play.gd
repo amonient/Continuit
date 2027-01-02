@@ -287,6 +287,29 @@ func test_leaves_a_scene_that_it_can_no_longer_come_back_to() -> void:
 		_same(loaded.now.reason, ContinuitMoment.Reason.NOTHING_OPEN)
 
 
+func test_gets_over_a_damaged_save() -> void:
+	var story := ContinuitStory.parse(bundle(VISITS))
+	var unreadable := "This is not a save that this player can read."
+	for text: String in ["", "[]", "7", "null", "{", "{}", "{\"continuitSave\": \"1\", \"values\": {}}",
+			"{\"continuitSave\": [], \"values\": {}}", "{\"continuitSave\": 1, \"values\": []}"]:
+		_same(ContinuitPlaythrough.from_save(story, text) == null, true, text)
+		_errors([unreadable])
+	var saved: Dictionary = JSON.parse_string(begin(bundle(VISITS)).save())
+	for field: String in ["place", "scene", "block", "exit", "waiting", "player", "answers", "dice", "wordings"]:
+		for wrong: Variant in [null, true, 7, 1e300, "?", [], [7], ["?"], {}, {"scene": 7, "block": 7},
+				[{"scene": "scn_a", "block": 7}], [{"scene": [], "block": {}}]]:
+			var changed := saved.duplicate(true)
+			changed[field] = wrong
+			_same(ContinuitPlaythrough.from_save(story, JSON.stringify(changed)) != null, true, field)
+			_errors([])
+	for wrong: Variant in [null, true, 1e300, -1e300, "?", [], {}]:
+		var changed := saved.duplicate(true)
+		for name: String in changed["values"]:
+			changed["values"][name] = wrong
+		_same(ContinuitPlaythrough.from_save(story, JSON.stringify(changed)) != null, true, "values")
+		_errors([])
+
+
 func test_tells_which_options_are_ruled_out() -> void:
 	var play := begin()
 	play.go_on()

@@ -259,6 +259,17 @@ impl Structure {
             let Variable { min, max, .. } = story.variables[var];
             let range = (i64::from(max) - i64::from(min)) as u64;
             let bits = u64::BITS - range.leading_zeros();
+            if bits == 0 {
+                // It never changes. After a full word there is no place to point at.
+                fields.push(Field {
+                    var,
+                    min,
+                    word: 0,
+                    shift: 0,
+                    mask: 0,
+                });
+                continue;
+            }
             if shift + bits > u64::BITS {
                 (word, shift) = (word + 1, 0);
             }

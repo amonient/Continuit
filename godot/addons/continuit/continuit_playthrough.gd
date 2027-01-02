@@ -382,7 +382,10 @@ func save() -> String:
 static func from_save(of_story: ContinuitStory, text: String, asks_chance := false) -> ContinuitPlaythrough:
 	var json := JSON.new()
 	var saved: Variant = json.data if json.parse(text) == OK else null
-	if not saved is Dictionary or saved.get("continuitSave") != 1 or not saved.get("values") is Dictionary:
+	# A text is not compared with a number, which would be an error of its own.
+	var version: Variant = saved.get("continuitSave") if saved is Dictionary else null
+	var is_save: bool = (version is float or version is int) and version == 1
+	if not is_save or not saved.get("values") is Dictionary:
 		push_error("This is not a save that this player can read.")
 		return null
 	var play := ContinuitPlaythrough.new(of_story, asks_chance)
@@ -406,37 +409,37 @@ func _restore(saved: Dictionary) -> void:
 		elif value is float or value is int:
 			_values[i] = int(clamp(value, variable.least, variable.most))
 	_expire()
-	_player_name = str(saved.get("player", ""))
+	_player_name = _text(saved, "player")
 	var answers: Variant = saved.get("answers")
 	for id: String in (story._unanswered if answers is Dictionary else {}):
 		if answers.get(id) is String:
 			_answers[id] = answers[id]
-	if str(saved.get("dice", "")).is_valid_int():
-		_dice = int(saved["dice"]) & 0xffffffff
+	if _text(saved, "dice").is_valid_int():
+		_dice = int(_text(saved, "dice")) & 0xffffffff
 	var wordings: Variant = saved.get("wordings")
 	if wordings is Dictionary:
 		for i in _turns.size():
 			var cases := story._wordings[i].cases
 			for at in cases.size():
-				if story._wordings[i].varies != ContinuitStory._Varies.NO and cases[at].id == wordings.get(story._wordings[i].id):
+				if story._wordings[i].varies != ContinuitStory._Varies.NO and cases[at].id == _text(wordings, story._wordings[i].id):
 					_turns[i] = at
 	_waiting.clear()
 	var waiting: Variant = saved.get("waiting")
 	for visit: Variant in (waiting if waiting is Array else []):
-		var from := story._index_of_scene(str(visit.get("scene", ""))) if visit is Dictionary else -1
+		var from := story._index_of_scene(_text(visit, "scene")) if visit is Dictionary else -1
 		if from < 0:
 			continue
 		var steps := story._scenes[from].steps
 		var at := steps.size() - 1
-		while at >= 0 and not (steps[at].id == visit.get("block") and steps[at].does == ContinuitStory._Does.VISIT):
+		while at >= 0 and not (steps[at].id == _text(visit, "block") and steps[at].does == ContinuitStory._Does.VISIT):
 			at -= 1
 		if at < 0:
 			_values[story._scenes[from].played] = 1
 		else:
 			_waiting.append(Vector2i(from, at))
 
-	var place: Variant = saved.get("place")
-	_scene = story._index_of_scene(str(saved.get("scene", "")))
+	var place := _text(saved, "place")
+	_scene = story._index_of_scene(_text(saved, "scene"))
 	if place == _REASONS[ContinuitMoment.Reason.NO_START]:
 		if story._start < 0:
 			_get_stuck(ContinuitMoment.Reason.NO_START, -1)
@@ -451,11 +454,11 @@ func _restore(saved: Dictionary) -> void:
 	elif place == _PLACES[_At.ENDED]:
 		_place = _At.ENDED
 	elif place in _REASONS:
-		_try_again(str(saved.get("block", "")), str(saved.get("exit", "")))
+		_try_again(_text(saved, "block"), _text(saved, "exit"))
 	else:
 		var steps := story._scenes[_scene].steps
 		var index := steps.size() - 1
-		while index >= 0 and not (steps[index].id == saved.get("block") and _stops(steps[index])):
+		while index >= 0 and not (steps[index].id == _text(saved, "block") and _stops(steps[index])):
 			index -= 1
 		_go_to(_scene, maxi(0, index))
 		_stop_waiting()
@@ -464,6 +467,12 @@ func _restore(saved: Dictionary) -> void:
 		if index < 0 or steps[index].does == ContinuitStory._Does.CHANCE:
 			_run()
 	now = _look()
+
+
+## Gives no text for anything else that a damaged save can have there.
+static func _text(saved: Dictionary, field: String) -> String:
+	var found: Variant = saved.get(field)
+	return found if found is String else ""
 
 
 ## Goes on from where the story was stuck. What the player picked there has done its

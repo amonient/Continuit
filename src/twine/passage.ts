@@ -3,6 +3,9 @@
 import { readAssignments, readExpression, split, Unclear, type Dialect } from "./expression";
 import type { Node, Target, Test, Why } from "./nodes";
 
+/** The patterns that are looked for at one place, by what they are. */
+const sticky = new Map<string, RegExp>();
+
 /** Reads what is written into a list of what it does. */
 export abstract class Passage {
   protected src: string;
@@ -45,9 +48,11 @@ export abstract class Passage {
   }
 
   protected match(pattern: RegExp): RegExpExecArray | null {
-    const sticky = new RegExp(pattern.source, `${pattern.flags.replace("g", "")}y`);
-    sticky.lastIndex = this.at;
-    const found = sticky.exec(this.src);
+    const key = `${pattern.flags}/${pattern.source}`;
+    let here = sticky.get(key);
+    if (!here) sticky.set(key, (here = new RegExp(pattern.source, `${pattern.flags.replace("g", "")}y`)));
+    here.lastIndex = this.at;
+    const found = here.exec(this.src);
     if (found) this.at += found[0].length;
     return found;
   }
@@ -94,9 +99,10 @@ export abstract class Passage {
 
   /** Italic or bold text, when it ends in the same paragraph. */
   protected style(mark: string, style: "bold" | "italic" | null, ends: string[]): Node[] {
-    const rest = this.src.slice(this.at + mark.length);
-    const [paragraph] = rest.split(/\n[ \t]*\n/, 1);
-    if (!paragraph?.trim() || paragraph.startsWith(mark) || !paragraph.includes(mark)) return this.text(mark.length);
+    // Only as far as the next mark, since the rest can be very long.
+    const from = this.at + mark.length;
+    const to = this.src.indexOf(mark, from);
+    if (to <= from || /\n[ \t]*\n/.test(this.src.slice(from, to))) return this.text(mark.length);
     this.at += mark.length;
     const inside = this.until([mark, ...ends]);
     if (!this.sees(mark)) return [{ type: "text", text: mark }, ...inside];

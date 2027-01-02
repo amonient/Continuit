@@ -18,17 +18,19 @@ export interface TwineStory {
   hasScript: boolean;
 }
 
+/** Whether it is a page, and not Twee with some of a page in it. */
+const isPage = (text: string) => /<tw-storydata|id=["']?store-?area/i.test(text) && !/^\uFEFF?\s*::/.test(text);
+
 /** Finds the stories in a file. A file with none gives an empty list. */
 export function readTwine(text: string): TwineStory[] {
   const content = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  const found =
-    fromJson(content) ?? (/<tw-storydata|id=["']?store-?area/i.test(content) ? fromHtml(content) : fromTwee(content));
+  const found = fromJson(content) ?? (isPage(content) ? fromHtml(content) : fromTwee(content));
   return found.filter((story) => story.passages.length > 0);
 }
 
 /** Finds the stories in files that belong together, since Twee can be in several. */
 export function readTwineFiles(texts: string[]): TwineStory[] {
-  const isTwee = (text: string) => /^(?:\uFEFF)?::/m.test(text) && !/<tw-storydata/i.test(text);
+  const isTwee = (text: string) => /^(?:\uFEFF)?::/m.test(text) && !isPage(text);
   const twee = texts.filter(isTwee).join("\n\n");
   const others = texts.filter((text) => !isTwee(text));
   return [...others, ...(twee ? [twee] : [])].flatMap(readTwine);

@@ -1,5 +1,6 @@
 mod checks;
 mod extras;
+mod faults;
 mod history;
 mod office;
 mod packed;
@@ -23,6 +24,10 @@ pub fn run() {
         .manage(projects::OpenProject::default())
         .manage(checks::Checks::default())
         .manage(updates::Updating::default())
+        .setup(|app| {
+            faults::watch(app.handle().clone());
+            Ok(())
+        })
         .on_window_event(|window, event| {
             // The guide does not stay behind on its own.
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {

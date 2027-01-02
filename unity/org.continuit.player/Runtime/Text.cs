@@ -121,7 +121,7 @@ namespace Continuit
             void Stars(int count, int at)
             {
                 var left = count;
-                if (count <= 3 && at > 0 && !char.IsWhiteSpace(text[at - 1]))
+                if (count <= 3 && at > 0 && !Spaces.IsSpace(text[at - 1]))
                 {
                     if (count < 3)
                     {
@@ -135,7 +135,7 @@ namespace Continuit
                     }
                 }
                 if (left == 0) return;
-                var opens = count <= 3 && at + count < text.Length && !char.IsWhiteSpace(text[at + count]);
+                var opens = count <= 3 && at + count < text.Length && !Spaces.IsSpace(text[at + count]);
                 if (left == 3 && opens)
                 {
                     Star(2, true);

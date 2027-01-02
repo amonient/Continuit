@@ -14,10 +14,11 @@ opt-level = 3
 [profile.release]
 codegen-units = 1
 lto = true
-panic = "abort"
 strip = true
+# A fault in the engine is answered with an error, which needs "panic" to stay as it is.
 
 # Goes into every exported web page, so it is made small.
 [profile.page]
 inherits = "release"
+panic = "abort"
 opt-level = "z"

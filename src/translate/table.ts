@@ -136,19 +136,28 @@ function said(element: Element): string {
     .replace(/\r\n?/g, "\n");
 }
 
+/** As in Excel. */
+const mostColumns = 16_384;
+
 function rowsOf(sheet: Document, shared: string[]): Table {
   return all(sheet, "row").map((row) => {
     const cells: string[] = [];
+    // Where a cell is that does not say so itself.
+    let next = 0;
     for (const cell of all(row, "c")) {
       const letters = /^[A-Z]+/.exec(cell.getAttribute("r") ?? "")?.[0];
       const column = letters
         ? [...letters].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0) - 64, 0) - 1
-        : cells.length;
-      while (cells.length < column) cells.push("");
+        : next;
+      next = column + 1;
       const type = cell.getAttribute("t");
       const value = all(cell, "v")[0]?.textContent ?? "";
-      cells[column] =
+      const text =
         type === "s" ? (shared[Number(value)] ?? "") : type === "inlineStr" ? said(cell) : type === "e" ? "" : tidy(value);
+      // One that only has a style, or is past the last column there can be, makes no long row.
+      if (!text || column >= mostColumns) continue;
+      while (cells.length < column) cells.push("");
+      cells[column] = text;
     }
     return cells;
   });

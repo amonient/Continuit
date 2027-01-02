@@ -90,7 +90,7 @@ namespace Continuit
             get => playerName ?? Story.PlayerName;
             set
             {
-                playerName = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+                playerName = Spaces.IsBlank(value) ? null : Spaces.Strip(value);
                 Refresh();
             }
         }
@@ -155,7 +155,7 @@ namespace Continuit
         {
             if (!(Now is Choice choice && choice.IsTyped))
                 throw new InvalidOperationException("There is no question to answer now.");
-            if (string.IsNullOrWhiteSpace(typed)) return false;
+            if (Spaces.IsBlank(typed)) return false;
             var step = (ChoiceStep)Story.Steps[scene].Steps[block];
             string picked = null, other = null;
             foreach (var open in choice.Options)
@@ -165,7 +165,7 @@ namespace Continuit
             }
             picked ??= other;
             if (picked == null) return false;
-            if (step.Keep != null && Story.Unanswered.ContainsKey(step.Keep)) answers[step.Keep] = typed.Trim();
+            if (step.Keep != null && Story.Unanswered.ContainsKey(step.Keep)) answers[step.Keep] = Spaces.Strip(typed);
             Pick(picked);
             return true;
         }

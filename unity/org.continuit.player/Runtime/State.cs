@@ -61,8 +61,8 @@ namespace Continuit
         public void SetAnswer(string id, string text)
         {
             if (!Story.Unanswered.ContainsKey(id ?? "")) throw NoAnswer(id);
-            if (string.IsNullOrWhiteSpace(text)) answers.Remove(id);
-            else answers[id] = text.Trim();
+            if (Spaces.IsBlank(text)) answers.Remove(id);
+            else answers[id] = Spaces.Strip(text);
             Refresh();
         }
 

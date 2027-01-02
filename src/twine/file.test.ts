@@ -81,6 +81,13 @@ describe("Twine files", () => {
     expect(readTwine(JSON.stringify(json))).toMatchObject([{ name: "J", start: "A", passages: [{ text: "Hi" }] }]);
   });
 
+  it("knows a page from Twee, whatever its lines begin with", () => {
+    const old = `<div id="storeArea"><div tiddler="Start">One\n:: Two</div></div>`;
+    expect(readTwineFiles([old])).toMatchObject([{ passages: [{ name: "Start", text: "One\n:: Two" }] }]);
+    const twee = ':: Start\nA sign: <b id="store-area">Store</b>';
+    expect(readTwineFiles([twee])).toMatchObject([{ passages: [{ name: "Start" }] }]);
+  });
+
   it("finds nothing in other files", () => {
     for (const text of ["", "Just text", "<html><body>Hi</body></html>", "{}", "{ broken"]) {
       expect(readTwine(text)).toEqual([]);

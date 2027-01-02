@@ -253,3 +253,28 @@ fn speed_on_large_stories() {
         timed(&name, &hub(quests, true), Limits::default());
     }
 }
+
+#[test]
+fn a_number_that_cannot_change_takes_no_room() {
+    // The flags fill all 64 bits that go together, and the number comes after them.
+    let flags: Vec<_> = (0..64)
+        .map(|i| json!({"id": format!("flg_{i}"), "name": ""}))
+        .collect();
+    let mut all: Vec<_> = (0..64)
+        .map(|i| json!({"type": "flag", "flag": format!("flg_{i}"), "is": false}))
+        .collect();
+    all.push(json!({"type": "stat", "stat": "stt_a", "compare": "==", "value": 7}));
+    let stat = json!({"id": "stt_a", "name": "", "min": 7, "start": 7, "max": 7});
+    let project = project(
+        json!({"flags": flags, "stats": [stat]}),
+        json!({
+            "scn_0": {"name": "", "blocks": [{"type": "check", "id": "blk_a",
+                "branches": [{"id": "brn_a", "when": {"type": "all", "of": all}, "to": {"scene": "scn_end"}}],
+                "otherwise": "continue"}]},
+            "scn_end": {"name": "", "next": "ending"}
+        }),
+    );
+    let (found, not_proven) = deep_checks(&project, Limits::default());
+    assert_eq!(found, deep_findings(&project).unwrap());
+    assert!(not_proven.is_empty());
+}

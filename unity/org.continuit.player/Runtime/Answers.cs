@@ -46,7 +46,7 @@ namespace Continuit
                 i += length - 1;
             }
             // An answer such as "?" is nothing but signs.
-            return bare.Length > 0 ? bare.ToString() : text.Trim();
+            return bare.Length > 0 ? bare.ToString() : Spaces.Strip(text);
         }
 
         /// <summary>Letters, the marks on them, and digits.</summary>

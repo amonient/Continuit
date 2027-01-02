@@ -61,6 +61,13 @@
 Export web pages again to fix those that readers already have.
 - When part of the window fails, the rest keeps working and your changes are still saved. Before, the
   whole window went empty, and your last changes could be lost
+- A fault in the story engine no longer closes Continuit. It says that the check or the simulator does not
+  work, and you can go on writing and save. After any other fault, a message says why it closes
+- Twine: very long passages are read much faster, a minus before a variable is understood, and a Twine 1
+  page with a line that starts with `::` is no longer taken for Twee
+- Fixed: a translated spreadsheet with a cell far to the right could take very long to read
+- Unity: the same signs count as spaces as everywhere else
+- Godot: a damaged save no longer causes script errors
 
 ## 1.6.0
 

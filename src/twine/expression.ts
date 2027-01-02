@@ -150,6 +150,18 @@ const comparisons: Record<string, Compare> = {
   gte: ">=",
 };
 
+const turned: Record<Compare, Compare> = { "==": "==", "!=": "!=", "<": ">", "<=": ">=", ">": "<", ">=": "<=" };
+
+/** "-$n > 3" is the same as "$n < -3", and only that can be a condition here. */
+function compared(compare: Compare, left: Expression, right: Expression): Expression {
+  for (const [minus, other, how] of [[left, right, turned[compare]], [right, left, compare]] as const) {
+    const isMinus = minus.type === "math" && minus.sign === "-" && minus.left.type === "number" && minus.left.value === 0;
+    if (!isMinus || other.type !== "number") continue;
+    return { type: "compare", compare: how, left: minus.right, right: { type: "number", value: 0 - other.value } };
+  }
+  return { type: "compare", compare, left, right };
+}
+
 const randomWords = ["random", "either", "shuffled", "randomfloat"];
 /** More numbers than this to pick from are not worth listing. */
 const mostNumbers = 1000;
@@ -385,7 +397,7 @@ class Parser {
       if (!compare) return undefined;
       this.#at++;
     }
-    return (left, right) => ({ type: "compare", compare, left, right });
+    return (left, right) => compared(compare, left, right);
   }
 
   #sum(): Expression {
@@ -410,8 +422,9 @@ class Parser {
     if (this.take("not") || this.take("!")) return { type: "not", of: this.#single() };
     if (this.take("-")) {
       const of = this.#single();
-      if (of.type !== "number") throw new Unclear();
-      return { type: "number", value: -of.value };
+      if (of.type === "number") return { type: "number", value: -of.value };
+      if (!["variable", "math", "limit", "random", "fraction", "whole"].includes(of.type)) throw new Unclear();
+      return { type: "math", sign: "-", left: { type: "number", value: 0 }, right: of };
     }
     if (this.take("+")) return this.#single();
 

@@ -99,9 +99,10 @@ pub enum Fact {
     Day {
         value: i32,
     },
+    /// How often, as far as the story asks about it.
     ScenePlayed {
         id: SceneId,
-        value: bool,
+        value: i32,
     },
     SceneExpired {
         id: SceneId,
@@ -212,6 +213,9 @@ pub enum Now {
         block: BlockId,
         /// Those that are not ruled out.
         options: Vec<OptionId>,
+        /// Those that were picked before, and went away for good.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        gone: Vec<OptionId>,
         /// For the prompt and every option, ruled out or not.
         #[serde(skip_serializing_if = "Values::is_empty")]
         values: Values,
@@ -240,6 +244,8 @@ pub enum Now {
     NoOption {
         scene: SceneId,
         block: BlockId,
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        gone: Vec<OptionId>,
         #[serde(skip_serializing_if = "Values::is_empty")]
         values: Values,
     },
@@ -303,7 +309,7 @@ pub fn play(project: &Project, story: &Story, playthrough: &Playthrough) -> Play
         events_left_out,
         now,
         facts: changed
-            .map(|v| story.fact(project, v, state.values[v]))
+            .filter_map(|v| story.fact(project, v, state.values[v]))
             .collect(),
     }
 }
@@ -362,6 +368,7 @@ fn now(project: &Project, story: &Story, variety: &Variety, state: &State) -> No
                 scene: id(scene),
                 block: block.clone(),
                 options: open.into_iter().map(|i| options[i].id.clone()).collect(),
+                gone: story.gone(block_of(scene, index), state),
                 values: story.values(project, variety, texts(block_of(scene, index)), state),
             },
             _ => unreachable!("only choices have options"),
@@ -381,6 +388,7 @@ fn now(project: &Project, story: &Story, variety: &Variety, state: &State) -> No
             Stuck::NoOption { scene, block } => Now::NoOption {
                 scene: id(scene),
                 block: block_of(scene, block).id().clone(),
+                gone: story.gone(block_of(scene, block), state),
                 values: story.values(project, variety, texts(block_of(scene, block)), state),
             },
             Stuck::NothingOpen => Now::NothingOpen,
@@ -613,7 +621,7 @@ impl Log<'_> {
         }
         let facts = (0..self.known.len())
             .filter(|&v| self.known[v] != state.values[v])
-            .map(|v| self.story.fact(self.project, v, state.values[v]))
+            .filter_map(|v| self.story.fact(self.project, v, state.values[v]))
             // Leaving a scene always does this, so it goes without saying.
             .filter(|fact| !matches!(fact, Fact::ScenePlayed { .. }))
             .collect();
@@ -623,6 +631,19 @@ impl Log<'_> {
 }
 
 impl Story {
+    /// The options of a choice that were picked and went away.
+    fn gone(&self, block: &Block, state: &State) -> Vec<OptionId> {
+        let Block::Choice { options, .. } = block else {
+            return Vec::new();
+        };
+        let is_gone = |id: &OptionId| {
+            let var = self.variable(&Subject::OptionPicked(id.clone()));
+            var.is_some_and(|var| state.value(var) == 1)
+        };
+        let ids = options.iter().map(|option| &option.id);
+        ids.filter(|id| is_gone(id)).cloned().collect()
+    }
+
     fn scene_index(&self, id: &SceneId) -> Option<usize> {
         self.scene_ids.iter().position(|scene| scene == id)
     }
@@ -697,7 +718,7 @@ impl Story {
             }
             Fact::QuestExpired { id, value } => (Subject::QuestExpired(id), value.into()),
             Fact::Day { value } => (Subject::Day, value),
-            Fact::ScenePlayed { id, value } => (Subject::ScenePlayed(id), value.into()),
+            Fact::ScenePlayed { id, value } => (Subject::ScenePlayed(id), value),
             Fact::SceneExpired { id, value } => (Subject::SceneExpired(id), value.into()),
         };
         let var = self.variable(&subject)?;
@@ -706,10 +727,11 @@ impl Story {
         Some(())
     }
 
-    fn fact(&self, project: &Project, var: usize, value: i32) -> Fact {
+    /// Returns nothing for what an author cannot set.
+    fn fact(&self, project: &Project, var: usize, value: i32) -> Option<Fact> {
         let world = &project.world;
         let is = value == 1;
-        match self.variables[var].subject.clone() {
+        Some(match self.variables[var].subject.clone() {
             Subject::Flag(id) => Fact::Flag { id, value: is },
             Subject::Item(id) => Fact::Item { id, value },
             Subject::Stat(id) => Fact::Stat { id, value },
@@ -745,8 +767,9 @@ impl Story {
             }
             Subject::QuestExpired(id) => Fact::QuestExpired { id, value: is },
             Subject::Day => Fact::Day { value },
-            Subject::ScenePlayed(id) => Fact::ScenePlayed { id, value: is },
+            Subject::ScenePlayed(id) => Fact::ScenePlayed { id, value },
+            Subject::OptionPicked(_) => return None,
             Subject::SceneExpired(id) => Fact::SceneExpired { id, value: is },
-        }
+        })
     }
 }

@@ -57,7 +57,7 @@ export const desktop = {
 };
 
 export const blank: Project = {
-  settings: { format: 7, name: "New", start: "scn_first" },
+  settings: { format: 8, name: "New", start: "scn_first" },
   world: {
     chapters: [],
     quests: [],

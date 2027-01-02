@@ -289,6 +289,8 @@ export interface ChoiceOption {
   text: string;
   /** Where the player types: picked by whatever no other option accepts. */
   anyOther?: boolean;
+  /** Whether it is gone for good once it was picked. */
+  once?: boolean;
   when?: Condition;
   effects?: Effect[];
   to?: Destination;
@@ -368,4 +370,6 @@ export type Condition =
   | { type: "questStatus"; quest: string; is: QuestStatus }
   | { type: "questStage"; quest: string; compare: Compare; stage: string }
   | { type: "day"; compare: Compare; value: number }
-  | { type: "scenePlayed"; scene: string; is: boolean };
+  | { type: "scenePlayed"; scene: string; is: boolean }
+  /** How often the player has left the scene. */
+  | { type: "timesPlayed"; scene: string; compare: Compare; value: number };

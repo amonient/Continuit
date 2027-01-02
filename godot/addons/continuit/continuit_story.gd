@@ -7,7 +7,7 @@ extends RefCounted
 ## The version of this player.
 const VERSION := "1.6.0"
 ## The version of the exported file that this player reads.
-const BUNDLE_VERSION := 5
+const BUNDLE_VERSION := 6
 
 enum NpcStatus { ALIVE, DEAD, MISSING }
 enum QuestStatus { NOT_STARTED, ACTIVE, COMPLETED, FAILED }
@@ -66,8 +66,10 @@ func find(id: String) -> ContinuitEntry:
 
 enum _Of {
 	FLAG, ITEM, STAT, FACTION, NPC_STATUS, NPC_AREA, AREA_UNLOCKED, QUEST_STATUS, QUEST_STAGE, DAY,
-	## Set when the player leaves a scene.
+	## How often the player left a scene.
 	PLAYED,
+	## Set when an option that goes away is picked.
+	PICKED,
 	## Set once the "until" of a quest or scene has held.
 	EXPIRED,
 }
@@ -171,6 +173,8 @@ class _Option:
 	var text: String
 	## Whether it is for all answers that no other option accepts.
 	var any_other: bool
+	## What remembers that it was picked and went away, or -1 for one that stays.
+	var picked: int
 	var when: _Condition
 	var changes: Array[_Change]
 	var to: int
@@ -541,7 +545,7 @@ func _variable_of(of: _Of, id: String) -> int:
 ## These are also what values are called in a save, so they cannot change.
 static func _name_of(of: _Of, id: String) -> String:
 	const NAMES := ["Flag", "Item", "Stat", "Faction", "NpcStatus", "NpcArea", "AreaUnlocked",
-			"QuestStatus", "QuestStage", "Day", "Played", "Expired"]
+			"QuestStatus", "QuestStage", "Day", "Played", "Picked", "Expired"]
 	return NAMES[of] if id == "" else NAMES[of] + " " + id
 
 
@@ -565,7 +569,11 @@ func _declare_all(world: Dictionary, bundle: Dictionary) -> void:
 			_declare_switch(_Of.EXPIRED, id, false)
 	_declare(_Of.DAY, "", 1, 1, maxi(1, last_day))
 	for scene in _objects(bundle, "scenes"):
-		_declare_switch(_Of.PLAYED, _text(scene, "id"), false)
+		_declare(_Of.PLAYED, _text(scene, "id"), 0, 0, 0x7fffffff)
+		for block in _objects(scene, "blocks"):
+			for option in _objects(block, "options"):
+				if _is(option, "once"):
+					_declare_switch(_Of.PICKED, _text(option, "id"), false)
 		if _has(_object(scene, "open"), "until"):
 			_declare_switch(_Of.EXPIRED, _text(scene, "id"), false)
 
@@ -640,6 +648,9 @@ func _read_block(json: Dictionary, presence: int) -> _Step:
 				option.any_other = _is(each, "anyOther")
 				option.when = _optional_condition(each, "when")
 				option.changes = _read_effects(each)
+				option.picked = _variable_of(_Of.PICKED, option.id)
+				if option.picked >= 0:
+					option.changes.push_front(_Change.new(option.picked, 1, false))
 				option.to = _read_link(each, "to")
 				step.options.append(option)
 		"trigger":
@@ -828,7 +839,10 @@ func _make_condition(json: Dictionary) -> _Condition:
 		"day":
 			return _compared(_Of.DAY, "", json) if last_day > 0 else _Condition.new()
 		"scenePlayed":
-			return _equals(_Of.PLAYED, _text(json, "scene"), 1 if _is(json, "is") else 0)
+			var played := _variable_of(_Of.PLAYED, _text(json, "scene"))
+			return _Condition.new() if played < 0 else _Test.new(played, ">" if _is(json, "is") else "==", 0)
+		"timesPlayed":
+			return _compared(_Of.PLAYED, _text(json, "scene"), json)
 	_unknown("condition", type)
 	return _Condition.new()
 

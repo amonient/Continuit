@@ -94,6 +94,7 @@ var is_typed := false
 ## Of a choice: what the player can pick.
 var options: Array[Option] = []
 ## Options whose condition does not hold, for games that show them greyed out.
+## Not those that went away for good.
 var ruled_out: Array[Option] = []
 ## How many seconds the player has, or 0 when they have all the time they want. Your game keeps
 ## the time, and picks [member time_up] when it is over.

@@ -129,7 +129,7 @@ function rowsOf(block: Block, project: Project): Row[] {
         ...block.options.map((option) => ({
           type: "option" as const,
           id: option.id,
-          onlyIf: only(option.when),
+          onlyIf: [only(option.when), option.once ? "not picked before" : ""].filter(Boolean).join(", and "),
           text: option.anyOther ? "" : option.text,
           ...(block.typed && { answer: option.anyOther ? ("other" as const) : ("typed" as const) }),
           then: effects(option.effects),

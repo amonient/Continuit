@@ -2,6 +2,10 @@
 
 ## Not released yet
 
+- Options that go away: switch on **Goes away once picked** for a question that can only be asked once. It
+  needs no flag any more, and the checks find it when a player can run out of options
+- Conditions can ask how often a scene was played, such as "at least three times". Twine stories that count
+  visits come along with it
 - Fixed: **Project settings** under **Leads here**, on the start scene, left an empty window
 - Fixed: the same happened when choosing something in the alerts that was just deleted, when changing how
   a wording varies while it had an alert, and with notes from readers in a language that does not exist
@@ -70,6 +74,10 @@ Export web pages again to fix those that readers already have.
 - Godot: a damaged save no longer causes script errors
 - Fixed: a translated spreadsheet could end up in another project, when that was opened while the file was
   still being read
+
+Projects are saved in a newer format, which 1.6.0 cannot open. Games need the new player for Unity or
+Godot for options that go away and for how often a scene was played. The older one does not open a story
+that has them, and still plays all others.
 
 ## 1.6.0
 

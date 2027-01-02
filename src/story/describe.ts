@@ -48,6 +48,8 @@ export function describe(condition: Condition, project: Project): string {
       return `Day ${signs[c.compare]} ${c.value}`;
     case "scenePlayed":
       return `${project.scenes[c.scene]?.name || "?"} ${c.is ? "played" : "not played"}`;
+    case "timesPlayed":
+      return `${project.scenes[c.scene]?.name || "?"} played ${signs[c.compare]} ${c.value} ${c.value === 1 ? "time" : "times"}`;
   }
 }
 

@@ -473,7 +473,8 @@ impl<'a> Search<'a> {
             let matters_later =
                 |&(scene, _): &(usize, usize)| self.slice.live_in[scene].contains(i);
             if live.contains(i) || state.waiting.iter().any(matters_later) {
-                let value = i64::from(state.values[field.var]) - i64::from(field.min);
+                let value =
+                    i64::from(state.values[field.var].min(field.max)) - i64::from(field.min);
                 words[1 + field.word] |= (value as u64) << field.shift;
             }
         }

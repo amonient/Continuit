@@ -27,6 +27,8 @@ export function outline(project: Project): string {
         return `${name(of.item)} ${of.compare} ${of.value}`;
       case "scenePlayed":
         return `${of.is ? "" : "not "}played ${name(of.scene)}`;
+      case "timesPlayed":
+        return `played ${name(of.scene)} ${of.compare} ${of.value}`;
       default:
         return of.type;
     }

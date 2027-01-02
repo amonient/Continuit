@@ -17,6 +17,7 @@ const factTypes = [
   ["questStage", "Quest stage"],
   ["day", "Day"],
   ["scenePlayed", "Scene"],
+  ["timesPlayed", "Scene, how often"],
 ] as const;
 
 const groupTypes = [
@@ -179,6 +180,9 @@ function ConditionEditor({ value, onChange, onRemove }: EditorProps) {
 
 /** Keeps what it can when the type of a condition changes. */
 function converted(from: Condition, type: Condition["type"]): Condition {
+  if ((type === "scenePlayed" || type === "timesPlayed") && "scene" in from) {
+    return { ...newCondition(type), scene: from.scene } as Condition;
+  }
   const of = "of" in from ? (Array.isArray(from.of) ? from.of : [from.of]) : [from];
   switch (type) {
     case "all":
@@ -381,6 +385,21 @@ function Fact({ value, onChange }: { value: FactCondition; onChange: Change<Cond
             no="was not played"
             onChange={(is) => onChange({ ...value, is })}
           />
+        </>
+      );
+    case "timesPlayed":
+      return (
+        <>
+          <EntityPicker
+            kind="scenes"
+            className="basis-full"
+            value={value.scene}
+            onChange={(scene, merge) => onChange({ ...value, scene }, merge)}
+          />
+          <span>was played</span>
+          <Comparison value={value} min={0} onChange={(part, merge) => onChange({ ...value, ...part }, merge)} />
+          <span>{value.value === 1 ? "time" : "times"}</span>
+          <p className="basis-full text-muted">It counts each time the player leaves the scene.</p>
         </>
       );
   }

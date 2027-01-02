@@ -37,7 +37,7 @@ export type Fact =
   | { type: "questStage"; id: string; value: string }
   | { type: "questExpired"; id: string; value: boolean }
   | { type: "day"; value: number }
-  | { type: "scenePlayed"; id: string; value: boolean }
+  | { type: "scenePlayed"; id: string; value: number }
   | { type: "sceneExpired"; id: string; value: boolean };
 
 export interface Played {
@@ -65,16 +65,17 @@ export type PlayEvent =
   | { type: "set"; facts: Fact[] }
   | { type: "jumped" };
 
+/** `gone` has the options that were picked before, and went away for good. */
 export type Now =
   | { type: "line"; scene: string; block: string; problem: SpeakerProblem | null }
-  | { type: "choice"; scene: string; block: string; options: string[]; values?: Values }
+  | { type: "choice"; scene: string; block: string; options: string[]; gone?: string[]; values?: Values }
   | { type: "chance"; scene: string; block: string }
   | { type: "roaming"; scenes: string[] }
   | { type: "ended"; scene: string }
   | { type: "noStart" }
   | { type: "undecided"; scene: string }
   | { type: "noDestination"; scene: string }
-  | { type: "noOption"; scene: string; block: string; values?: Values }
+  | { type: "noOption"; scene: string; block: string; gone?: string[]; values?: Values }
   | { type: "nothingOpen" }
   | { type: "loop"; scene: string };
 

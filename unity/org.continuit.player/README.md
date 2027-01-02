@@ -136,6 +136,7 @@ never do.
 
 ```csharp
 if (play.GetFlag("flg_bell_rung")) OpenGate();
+if (play.TimesScenePlayed("scn_tavern") >= 3) GreetAsRegular();
 play.GiveItem("itm_rope");
 play.SetNpcStatus("npc_mara", NpcStatus.Dead);
 play.AdvanceDay();

@@ -45,8 +45,10 @@ export function sayFact(fact: Fact, project: Project): string {
       return `${name("quests", fact.id)} ${fact.value ? "closes for good" : "can open again"}`;
     case "day":
       return `Day ${fact.value}`;
-    case "scenePlayed":
-      return `${project.scenes[fact.id]?.name || "Untitled"}: ${fact.value ? "played" : "not played"}`;
+    case "scenePlayed": {
+      const times = fact.value === 0 ? "not played" : fact.value === 1 ? "played" : `played ${fact.value} times`;
+      return `${project.scenes[fact.id]?.name || "Untitled"}: ${times}`;
+    }
     case "sceneExpired":
       return `${project.scenes[fact.id]?.name || "Untitled"} ${fact.value ? "closes for good" : "can open again"}`;
   }
@@ -82,6 +84,12 @@ export function sayStuck(now: Now, project: Project): { what: string; help: stri
       const block = project.scenes[now.scene]?.blocks.find((b) => b.id === now.block);
       if (block?.type === "chance") {
         return { what: `A chance in ${scene} has no outcomes yet.`, help: "Edit the scene to add some." };
+      }
+      if (block?.type === "choice" && block.options.length > 0 && now.gone?.length === block.options.length) {
+        return {
+          what: "The player is stuck: every option was picked and went away.",
+          help: "Edit the scene to add an option that stays.",
+        };
       }
       return {
         what: "The player is stuck: every option is ruled out.",

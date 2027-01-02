@@ -41,7 +41,10 @@ namespace Continuit
         /// <summary>The day it is, from 1. Always 1 in a story without days.</summary>
         public int Day => Get(Kind.Day, "");
 
-        public bool WasScenePlayed(string id) => Get(Kind.Played, id) == 1;
+        public bool WasScenePlayed(string id) => TimesScenePlayed(id) > 0;
+
+        /// <summary>How often the player has left a scene, by any route.</summary>
+        public int TimesScenePlayed(string id) => Get(Kind.Played, id);
 
         /// <summary>Whether a quest or scene has closed for good.</summary>
         public bool HasExpired(string id)

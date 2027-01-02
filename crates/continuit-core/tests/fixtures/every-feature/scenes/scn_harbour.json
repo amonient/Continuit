@@ -168,6 +168,13 @@
         {
           "id": "opt_wait",
           "text": "Wait",
+          "once": true,
+          "when": {
+            "type": "timesPlayed",
+            "scene": "scn_harbour",
+            "compare": "<",
+            "value": 3
+          },
           "to": "continue"
         },
         {

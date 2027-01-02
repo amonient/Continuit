@@ -39,8 +39,11 @@ pub enum Subject {
     /// 0 or 1. Set once a quest's `until` has held.
     QuestExpired(QuestId),
     Day,
-    /// 0 or 1. Set when the player leaves the scene.
+    /// How often the player left the scene. Stops just past the highest number
+    /// that the story asks about, which is mostly 1, since more makes no difference.
     ScenePlayed(SceneId),
+    /// 0 or 1. Only for options that go away once they are picked.
+    OptionPicked(OptionId),
     /// 0 or 1. Set once a scene's `until` has held.
     SceneExpired(SceneId),
 }
@@ -535,6 +538,13 @@ impl<'a> Compiler<'a> {
             if scene.open.as_ref().is_some_and(|open| open.until.is_some()) {
                 self.declare_switch(Subject::SceneExpired(id.clone()), false);
             }
+            for block in &scene.blocks {
+                if let Block::Choice { options, .. } = block {
+                    for option in options.iter().filter(|option| option.once) {
+                        self.declare_switch(Subject::OptionPicked(option.id.clone()), false);
+                    }
+                }
+            }
         }
     }
 
@@ -613,9 +623,20 @@ impl<'a> Compiler<'a> {
                     .map(|option| {
                         self.place = Place::Option(scene_id.clone(), id.clone(), option.id.clone());
                         self.text(&option.text, true);
+                        let mut when = self.optional_condition(&option.when);
+                        let mut changes = self.effects(&option.effects);
+                        if option.once {
+                            let picked = self.lookup[&Subject::OptionPicked(option.id.clone())];
+                            let is_left = Cond::Test(picked, Compare::Equal, 0);
+                            when = Some(match when {
+                                Some(when) => Cond::All(vec![is_left, when]),
+                                None => is_left,
+                            });
+                            changes.insert(0, Change::Set(picked, 1));
+                        }
                         Choice {
-                            when: self.optional_condition(&option.when),
-                            changes: self.effects(&option.effects),
+                            when,
+                            changes,
                             to: self.destination(&option.to),
                         }
                     })
@@ -884,7 +905,19 @@ impl<'a> Compiler<'a> {
             Condition::Day { compare, value } => Cond::Test(self.day()?, *compare, whole(*value)),
             Condition::ScenePlayed { scene, is } => {
                 let var = self.var(Subject::ScenePlayed(scene.clone()), scene.as_str())?;
-                Cond::Test(var, Equal, (*is).into())
+                let compare = if *is { Compare::NotEqual } else { Equal };
+                Cond::Test(var, compare, 0)
+            }
+            Condition::TimesPlayed {
+                scene,
+                compare,
+                value,
+            } => {
+                let var = self.var(Subject::ScenePlayed(scene.clone()), scene.as_str())?;
+                let value = whole(*value);
+                let max = &mut self.variables[var].max;
+                *max = (*max).max(enough(*compare, value));
+                Cond::Test(var, *compare, value)
             }
         })
     }
@@ -980,6 +1013,15 @@ fn index<'a, T: Eq + std::hash::Hash>(ids: impl Iterator<Item = &'a T>) -> HashM
 }
 
 /// Counts beyond two billion are treated as two billion.
+/// How far to count for a comparison to come out right. One further than the
+/// number tells "as often" from "more often".
+pub(crate) fn enough(compare: Compare, value: i32) -> i32 {
+    match compare {
+        Compare::AtLeast | Compare::Less => value,
+        _ => value.saturating_add(1),
+    }
+}
+
 fn whole(count: u32) -> i32 {
     i32::try_from(count).unwrap_or(i32::MAX)
 }

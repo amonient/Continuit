@@ -7,14 +7,16 @@ use crate::id::{Language, SceneId};
 use crate::model::*;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
 /// Goes up when a player made for the last version could get a bundle wrong.
-pub const BUNDLE_VERSION: u32 = 5;
-/// What a story needs without typed answers, without wordings either, and
+pub const BUNDLE_VERSION: u32 = 6;
+/// What a story needs without anything that counts, without typed answers, without wordings either, and
 /// without chance and visits either, so that older players can still play it.
+const WITHOUT_COUNTS: u32 = 5;
 const WITHOUT_TYPED: u32 = 4;
 const WITHOUT_WORDINGS: u32 = 3;
 const SIMPLER: u32 = 2;
@@ -127,11 +129,19 @@ pub fn render(project: &Project) -> String {
     });
     let mut blocks = project.scenes.values().flat_map(|scene| &scene.blocks);
     let is_typed = blocks.any(|block| matches!(block, Block::Choice { typed: true, .. }));
+    let world_played = World {
+        rules: Vec::new(),
+        ..world.clone()
+    };
     let bundle = Bundle {
-        continuit: if is_typed || !world.answers.is_empty() {
+        continuit: if counts(&json!({"world": world_played, "scenes": project.scenes})) {
+            // An older player would offer the same option again, and not know the
+            // condition.
+            BUNDLE_VERSION
+        } else if is_typed || !world.answers.is_empty() {
             // An older player would show the answers as options, and the IDs of
             // those that are remembered.
-            BUNDLE_VERSION
+            WITHOUT_COUNTS
         } else if !world.wordings.is_empty() {
             WITHOUT_TYPED
         } else if is_simple {
@@ -151,6 +161,20 @@ pub fn render(project: &Project) -> String {
     let mut text = serde_json::to_string_pretty(&bundle).expect("a project is always valid JSON");
     text.push('\n');
     text
+}
+
+/// Whether there is an option that goes away, or a condition that asks how often
+/// something happened, anywhere in a story.
+fn counts(story: &Value) -> bool {
+    match story {
+        Value::Object(fields) => {
+            fields.get("once") == Some(&Value::Bool(true))
+                || fields.get("type").is_some_and(|t| t == "timesPlayed")
+                || fields.values().any(counts)
+        }
+        Value::Array(list) => list.iter().any(counts),
+        _ => false,
+    }
 }
 
 /// Puts a bundle back together as a project, without notes, a map or

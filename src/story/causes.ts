@@ -102,6 +102,10 @@ function helping(test: Test, wanted: boolean, project: Project, changes: Changes
   if (test.type === "scenePlayed") {
     return project.scenes[test.scene] ? [{ type: "scene", scene: test.scene }] : [];
   }
+  if (test.type === "timesPlayed") {
+    const helps = isTowards(1, test.compare, wanted, test.value, 0);
+    return helps && project.scenes[test.scene] ? [{ type: "scene", scene: test.scene }] : [];
+  }
   const { subject, helps } = helper(test, wanted, project);
   const causes = (changes.get(subject) ?? []).filter((c) => helps(c.effect)).map((c) => c.cause);
   if (test.type === "questStatus" && test.is === "failed" && wanted) {
@@ -116,7 +120,7 @@ interface Helper {
   helps: (effect: Effect) => boolean;
 }
 
-function helper(test: Exclude<Test, { type: "scenePlayed" }>, wanted: boolean, project: Project): Helper {
+function helper(test: Exclude<Test, { type: "scenePlayed" | "timesPlayed" }>, wanted: boolean, project: Project): Helper {
   const { world } = project;
   switch (test.type) {
     case "flag":
@@ -249,5 +253,7 @@ function holdsAtStart(test: Test, { world, settings, scenes }: Project): boolean
       return settings.lastDay !== undefined && compares(1, test.compare, test.value);
     case "scenePlayed":
       return scenes[test.scene] !== undefined && !test.is;
+    case "timesPlayed":
+      return scenes[test.scene] !== undefined && compares(0, test.compare, test.value);
   }
 }

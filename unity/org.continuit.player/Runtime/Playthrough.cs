@@ -241,8 +241,12 @@ namespace Continuit
                     var options = new List<Option>();
                     var ruledOut = new List<Option>();
                     foreach (var option in step.Options)
+                    {
+                        // One that went away is not coming back, so it is not ruled out either.
+                        if (option.Picked >= 0 && values[option.Picked] == 1) continue;
                         (Condition.HoldsOrNone(option.When, values) ? options : ruledOut)
                             .Add(new Option(option, Shown));
+                    }
                     if (options.Count == 0) return new Stuck(at, StuckReason.NoOption);
                     return new Choice(at, step, options, ruledOut, Shown);
                 case Place.Roaming:
@@ -322,7 +326,7 @@ namespace Continuit
                 waiting.Add((scene, block));
             }
             // A scene counts as played once the player leaves it, by any route.
-            else values[Story.Steps[scene].Played] = 1;
+            else Count(scene);
             switch (to.Kind)
             {
                 case GoKind.Scene:
@@ -350,9 +354,12 @@ namespace Continuit
         void StopWaiting()
         {
             if (place == Place.Block && Story.Steps[scene].CanReturn) return;
-            foreach (var (left, _) in waiting) values[Story.Steps[left].Played] = 1;
+            foreach (var (left, _) in waiting) Count(left);
             waiting.Clear();
         }
+
+        /// <summary>Counts a scene as played once more.</summary>
+        void Count(int scene) => Apply(new Change(Story.Steps[scene].Played, 1, true));
 
         void GoTo(int scene, int block)
         {
@@ -412,7 +419,7 @@ namespace Continuit
         {
             var steps = Story.Steps[index];
             if (!steps.IsOpen
-                || !steps.IsRepeatable && values[steps.Played] == 1
+                || !steps.IsRepeatable && values[steps.Played] > 0
                 || steps.Expired >= 0 && values[steps.Expired] == 1
                 || steps.AreaUnlocked >= 0 && values[steps.AreaUnlocked] == 0
                 || !Condition.HoldsOrNone(steps.When, values)) return false;

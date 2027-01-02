@@ -264,6 +264,32 @@ namespace Continuit.Tests
         }
 
         [Test]
+        public void CountsAndLetsOptionsGoAlsoAfterASave()
+        {
+            const string scenes = @"{""id"": ""scn_a"", ""name"": """", ""open"": {}, ""repeatable"": true, ""blocks"": [
+                {""type"": ""choice"", ""id"": ""blk_1"", ""options"": [
+                    {""id"": ""opt_ask"", ""text"": ""Ask"", ""once"": true, ""to"": {""scene"": ""scn_a""}},
+                    {""id"": ""opt_go"", ""text"": ""Go"", ""to"": ""leave""}]}]},
+                {""id"": ""scn_b"", ""name"": """", ""next"": ""ending"", ""open"": {""when"":
+                    {""type"": ""timesPlayed"", ""scene"": ""scn_a"", ""compare"": "">"", ""value"": 2}}}";
+            var play = new Playthrough(Story.Parse(Bundle(scenes).Replace(@"""continuit"": 2", @"""continuit"": 6")));
+            Assert.That(((Choice)play.Now).Options.Count, Is.EqualTo(2));
+            play.Pick("opt_ask");
+            play = Playthrough.Load(play.Story, play.Save());
+            var choice = (Choice)play.Now;
+            // It is gone for good, so there is no use in showing it as something to come back for.
+            Assert.That((choice.Options.Single().Id, choice.RuledOut.Count), Is.EqualTo(("opt_go", 0)));
+            for (var times = 2; times < 5; times++)
+            {
+                play.Pick("opt_go");
+                play = Playthrough.Load(play.Story, play.Save());
+                Assert.That(play.TimesScenePlayed("scn_a"), Is.EqualTo(times));
+                Assert.That(((Roaming)play.Now).Scenes.Count, Is.EqualTo(times > 2 ? 2 : 1));
+                play.Enter("scn_a");
+            }
+        }
+
+        [Test]
         public void TellsWhichOptionsAreRuledOut()
         {
             var play = New();
@@ -462,7 +488,7 @@ namespace Continuit.Tests
         {
             foreach (var text in new[] { "", "{}", "[1", "{\"continuit\": 1.5}", "{\"continuit\": 1} x", "{\"format\": 1}" })
                 Assert.Throws<FormatException>(() => Story.Parse(text), text);
-            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 6}")).Message,
+            Assert.That(Assert.Throws<FormatException>(() => Story.Parse("{\"continuit\": 7}")).Message,
                 Does.Contain("newer version"));
             Assert.That(Assert.Throws<FormatException>(() => Story.Parse(Bundle(Scenes.Replace("choice", "minigame")))).Message,
                 Is.EqualTo("This player does not know the block \"minigame\"."));

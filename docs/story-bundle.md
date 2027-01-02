@@ -1,4 +1,4 @@
-# Story bundle, version 5
+# Story bundle, version 6
 
 "Export" writes a story to one JSON file, for a game to play. This page is for
 anyone who writes a player for it. There are some already, for
@@ -64,7 +64,7 @@ A field is left out when it has its usual value.
 | `repeatable` | no |
 | `emotion`, `prompt` | empty |
 | `timeLimit` | the player has all the time they want |
-| `typed`, `anyOther` | no |
+| `typed`, `anyOther`, `once` | no |
 | `keep` | what is typed is not remembered |
 | `start` of a remembered answer | empty |
 
@@ -117,10 +117,14 @@ as well:
   `option`, as if the player had. If that is ruled out or does not exist, there is no limit. Let time
   stand still while the game is paused. Not everyone can choose that fast, so let players turn limits
   off.
+- **Options that go away.** Remember each picked option with `once` by its ID, before its effects, and put
+  that in a saved game. Do not show one again, not even as ruled out.
+- **How often a scene was played.** Keep the number in a saved game, and stop at 2,147,483,647.
+  `scenePlayed` holds from 1.
 - **Visits.** Work out which scenes [can return](story-rules.md#visits) once, when the story is
   read. Leaving a scene marks it and everything that stops waiting as played, and only then is every
   `until` looked at. Put the places that wait in a saved game too. If one is gone when the save is
-  loaded, count its scene as played.
+  loaded, count its scene as played once more.
 - **Playing a scene.** A scene that gets stuck on a link was not left, so it does
   not count as played.
 - **Circles.** Passing over a block, rolling for chance, beginning a visit and following the link after the last
@@ -133,7 +137,8 @@ wrong. Refuse a higher version than you know. Ignore fields you do not know, but
 refuse a block, condition or effect that you do not know: leaving it out would
 change the story without a word.
 
-Version 5 added `typed` choices and `answers`. A story without either is still written as version 4 or lower. Version 4 added `wordings`. A story without them is still written as version 3 or lower, and has
+Version 6 added `once` for options, and the `timesPlayed` condition. A story with neither is still written as
+version 5 or lower. Version 5 added `typed` choices and `answers`. A story without either is still written as version 4 or lower. Version 4 added `wordings`. A story without them is still written as version 3 or lower, and has
 no list of them. Version 3 added the `chance` and `visit` blocks, and `"return"`. A story without any of these is
 written as version 2, so that older players can go on with it. Version 2 added values and styles in text, and `playerName`. `language`
 and `translations` came later, and a player that does not know them plays the story as it was
@@ -155,7 +160,7 @@ This writes the samples, all their planted faults and 3,000 random stories. Set
 | Field | Holds |
 | --- | --- |
 | `story` | The bundle, as text |
-| `variables` | What the numbers in `values` are about, such as `flag flg_x` |
+| `variables` | What the numbers in `values` are about, such as `flag flg_x`. In `played scn_x 3`, Continuit stops counting at 3, so compare with no more than that |
 | `states` | Situations play can get to. The first is a new game |
 | `isWhole` | Whether these are all of them. Random stories stop at 300 |
 

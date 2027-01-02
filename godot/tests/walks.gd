@@ -156,6 +156,9 @@ static func _value(play: ContinuitPlaythrough, variable: String) -> int:
 		"questStatus": return play.get_quest_status(id)
 		"questStage": return maxi(0, play.story.find(id).stages.find(play.get_quest_stage(id)))
 		"day": return play.day
-		"played": return int(play.was_scene_played(id))
+		"played":
+			# Continuit stops counting just past what the story asks about.
+			var most := variable.get_slice(" ", 2).to_int() if variable.get_slice_count(" ") > 2 else 1
+			return mini(play.times_scene_played(id), most)
 		"expired": return int(play.has_expired(id))
 	return -99

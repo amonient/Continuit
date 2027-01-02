@@ -5,7 +5,7 @@
 //! of the story are searched for together.
 
 use super::search::{Items, Met, Search, Sighting, Watch};
-use super::slice::{Extra, Slice, Structure};
+use super::slice::{Extra, Slice, Structure, counted};
 use super::{Limits, NotProven};
 use crate::checks::visit_tests;
 use crate::id::RuleId;
@@ -131,11 +131,16 @@ impl<'a> Asked<'a> {
             .flat_map(|&s| &structure.groups[structure.group_of[s]].entrances)
             .copied()
             .collect();
+        let counted = counted(&when);
         Self {
             rule,
             when,
             groups,
-            extra: Extra { vars, scenes },
+            extra: Extra {
+                vars,
+                counted,
+                scenes,
+            },
         }
     }
 

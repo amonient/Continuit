@@ -310,6 +310,28 @@ func test_gets_over_a_damaged_save() -> void:
 		_errors([])
 
 
+func test_counts_and_lets_options_go_also_after_a_save() -> void:
+	var play := begin(bundle("""
+		{"id": "scn_a", "name": "", "open": {}, "repeatable": true, "blocks": [
+			{"type": "choice", "id": "blk_1", "options": [
+				{"id": "opt_ask", "text": "Ask", "once": true, "to": {"scene": "scn_a"}},
+				{"id": "opt_go", "text": "Go", "to": "leave"}]}]},
+		{"id": "scn_b", "name": "", "next": "ending", "open": {"when":
+			{"type": "timesPlayed", "scene": "scn_a", "compare": ">", "value": 2}}}""")
+			.replace("\"continuit\": 2", "\"continuit\": 6"))
+	_same(play.now.options.size(), 2)
+	play.pick("opt_ask")
+	play = ContinuitPlaythrough.from_save(play.story, play.save())
+	# It is gone for good, so there is no use in showing it as something to come back for.
+	_same([play.now.options.size(), play.now.options[0].id, play.now.ruled_out.size()], [1, "opt_go", 0])
+	for times in [2, 3, 4]:
+		play.pick("opt_go")
+		play = ContinuitPlaythrough.from_save(play.story, play.save())
+		_same(play.times_scene_played("scn_a"), times)
+		_same(play.now.scenes.size(), 2 if times > 2 else 1)
+		play.enter("scn_a")
+
+
 func test_tells_which_options_are_ruled_out() -> void:
 	var play := begin()
 	play.go_on()
@@ -517,7 +539,7 @@ func test_refuses_what_is_not_a_story_or_save() -> void:
 		_same(ContinuitStory.parse(text), null, text)
 		_same(_watch.take().size(), 1, text)
 	_same(ContinuitStory.read(null), null)
-	_same(ContinuitStory.parse("{\"continuit\": 6}"), null)
+	_same(ContinuitStory.parse("{\"continuit\": 7}"), null)
 	_same(ContinuitStory.parse(bundle(SCENES.replace("choice", "minigame"))), null)
 	_errors(["This is not a story exported from Continuit.",
 			"This story was exported by a newer version of Continuit. Update the Continuit player in this project to play it.",

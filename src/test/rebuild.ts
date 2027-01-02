@@ -136,6 +136,9 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
       case "scenePlayed":
         await pick(at, "scene", nameOf(c.scene));
         return yesNo(c.is);
+      case "timesPlayed":
+        await pick(at, "scene", nameOf(c.scene));
+        return compare(c.compare, c.value);
     }
   };
   const stage = async (at: Part, quest: string, id: string) => {
@@ -269,6 +272,7 @@ export async function rebuild(original: Project, settle: () => Promise<unknown>)
             await press(li, "Add a condition");
             await condition(underLegend(li, "Only offered if"), option.when);
           }
+          if (option.once) await click(li.getByLabelText("Goes away once picked"));
           await effects(li, option.effects ?? []);
         }
         for (let i = block.options.length; i < 2; i++) {

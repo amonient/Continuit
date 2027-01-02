@@ -444,7 +444,7 @@ impl Story {
             state.waiting.retain(|&place| place != (scene, block));
             state.waiting.push((scene, block));
         } else {
-            state.values[self.scenes[scene].played] = 1;
+            self.count(scene, state);
         }
         let returns = match at {
             At::Block { scene, .. } => self.scenes[scene].can_return,
@@ -452,14 +452,22 @@ impl Story {
         };
         if !returns {
             // Nothing leads back to what was waiting, so that is left too.
-            for (scene, _) in state.waiting.drain(..) {
-                state.values[self.scenes[scene].played] = 1;
+            for (scene, _) in std::mem::take(&mut state.waiting) {
+                self.count(scene, state);
             }
         }
         self.expire(state);
         state.at = at;
         if let (Go::Return, At::Block { scene, .. }) = (to, at) {
             passed(Passed::Back(scene), state);
+        }
+    }
+
+    /// Counts a scene as played once more.
+    fn count(&self, scene: usize, state: &mut State) {
+        let var = self.scenes[scene].played;
+        if state.values[var] < self.variables[var].max {
+            state.values[var] += 1;
         }
     }
 

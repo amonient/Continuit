@@ -402,6 +402,7 @@ function Options({ now, project }: { now: Now & { type: "choice" | "noOption" };
       <ul aria-label="Options" className="space-y-1.5">
         {block.options.map((option) => {
           const isOpen = open.includes(option.id);
+          const isGone = now.gone?.includes(option.id);
           return (
             <li key={option.id}>
               <button
@@ -425,7 +426,8 @@ function Options({ now, project }: { now: Now & { type: "choice" | "noOption" };
                     Picked by itself after {inSeconds(limit.seconds)}
                   </span>
                 )}
-                {!isOpen && option.when && (
+                {isGone && <span className="block text-[15px]">Went away when it was picked</span>}
+                {!isOpen && !isGone && option.when && (
                   <span className="block text-[15px]">Needs: {describe(option.when, project)}</span>
                 )}
               </button>

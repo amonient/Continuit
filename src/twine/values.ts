@@ -366,7 +366,7 @@ export class Values {
     return found !== null && compare === "!=" ? opposite(found) : found;
   }
 
-  /** Only whether the player was there is known, and not how often. */
+  /** Whether the player was there, or how often when that is what matters. */
   #visits(passage: string | undefined, compare: Compare, value: number, places: Places): Condition | boolean | null {
     const holds = (count: number) =>
       ({
@@ -384,7 +384,9 @@ export class Values {
     const never = isHere ? 1 : 0;
     // It must not matter whether it was once more or any number of times.
     const after = [1, 2, 3, value - 1, value, value + 1].filter((n) => n >= 1).map((n) => holds(never + Math.ceil(n)));
-    if (new Set(after).size > 1) return null;
+    if (new Set(after).size > 1) {
+      return Number.isInteger(value) ? { type: "timesPlayed", scene, compare, value: value - never } : null;
+    }
     if (after[0] === holds(never)) return holds(never);
     return { type: "scenePlayed", scene, is: after[0]! };
   }
@@ -520,7 +522,7 @@ export function opposite(of: Condition | boolean): Condition | boolean {
   if (typeof of === "boolean") return !of;
   if (of.type === "not") return of.of;
   if (of.type === "flag" || of.type === "scenePlayed") return { ...of, is: !of.is };
-  if (of.type === "stat" || of.type === "item") return { ...of, compare: turned[of.compare] };
+  if (of.type === "stat" || of.type === "item" || of.type === "timesPlayed") return { ...of, compare: turned[of.compare] };
   // "Not both" is easier to read as "one or the other is not".
   if (of.type === "all") return { type: "any", of: of.of.map((one) => opposite(one)) };
   if (of.type === "any") return { type: "all", of: of.of.map((one) => opposite(one)) };

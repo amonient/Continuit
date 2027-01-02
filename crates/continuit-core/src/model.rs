@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 /// The format version this build reads and writes.
-pub const FORMAT_VERSION: u32 = 7;
+pub const FORMAT_VERSION: u32 = 8;
 
 /// The whole project in one piece is how the app and its interface exchange it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -763,6 +763,9 @@ pub struct ChoiceOption {
     /// accepts. Without such an option the player is asked again.
     #[serde(default, skip_serializing_if = "is_default")]
     pub any_other: bool,
+    /// Whether it is gone for good once it was picked.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub once: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<Condition>,
     /// Applied when the player picks this, before moving on.
@@ -958,6 +961,12 @@ pub enum Condition {
     ScenePlayed {
         scene: SceneId,
         is: bool,
+    },
+    /// How often the player has left the scene.
+    TimesPlayed {
+        scene: SceneId,
+        compare: Compare,
+        value: u32,
     },
 }
 

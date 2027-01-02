@@ -12,7 +12,8 @@ They are implemented in
 2. Blocks run from top to bottom. Play stops for the player at a line of
    dialogue, a choice, free roam or an ending. Triggers, checks and
    chance run by themselves, and lines whose `when` does not hold are skipped.
-3. A choice shows only the options whose `when` holds. The picked option's
+3. A choice shows only the options whose `when` holds, without those with `once` that were picked
+   before, in whatever visit or playing of the scene that was. The picked option's
    effects happen before its link is followed. With a time limit, one of them is picked when time is
    up, as if the player had picked it. While that one is not shown, there is no limit. Where the
    player [types an answer](story-format.md#typed-answers), it picks the option that accepts it. If
@@ -24,7 +25,8 @@ They are implemented in
    [returns](#visits).
 7. In free roam, the player picks from the scenes that are open.
 
-A scene counts as played once the player leaves it, by any route.
+A scene counts as played once the player leaves it, by any route. `timesPlayed` is how often that
+happened, so it is 0 while the player is in a scene for the first time.
 
 The checks leave time out of it: the player could have picked the same option in time.
 
@@ -42,7 +44,7 @@ does not count as leaving it. Visits ignore whether a scene is open, as links do
   of its links is `"return"` or leads to a scene that can return. That counts every `next`, `to`
   and `otherwise` as written, whether play can get there or not. The scene of a visit does not count.
 - When play gets to a scene that cannot return, to free roam or to an ending, every scene that waits
-  has been left. They then count as played, and nothing waits any more.
+  has been left. Each place that waits counts its scene as played once more, and nothing waits any more.
 - Each visit block waits at most once. When play gets to it again while it waits, it only moves to
   the front.
 

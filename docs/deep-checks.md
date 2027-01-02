@@ -71,7 +71,9 @@ alerts, and leaves out what follows from an alert that is already there.
    is checked as a part of each, so sharing one does not tie them together.
 2. **Forgetting.** Once nothing ahead can read a flag, situations that differ
    only in that flag count as one.
-3. **Reading on.** Lines that follow each other in a scene are one step.
+3. **Counting only as far as needed.** How often a scene was played stops counting
+   just past the highest number that anything in the search asks about.
+4. **Reading on.** Lines that follow each other in a scene are one step.
 
 None of these change the answers. The tests compare them with
 [playing every route](../crates/continuit-core/tests/oracle/mod.rs) the slow way,

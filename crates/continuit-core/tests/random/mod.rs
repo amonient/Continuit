@@ -60,8 +60,10 @@ pub fn condition(rng: &mut Rng, scenes: usize, depth: u8) -> Value {
             "is": pick(rng, &["notStarted", "active", "completed", "failed"])}),
         8 => json!({"type": "questStage", "quest": "qst_a", "compare": compare,
             "stage": pick(rng, &["stg_1", "stg_2"])}),
-        _ => json!({"type": "scenePlayed", "scene": format!("scn_{}", rng.usize(..scenes)),
-            "is": rng.bool()}),
+        _ if rng.bool() => json!({"type": "scenePlayed",
+            "scene": format!("scn_{}", rng.usize(..scenes)), "is": rng.bool()}),
+        _ => json!({"type": "timesPlayed", "scene": format!("scn_{}", rng.usize(..scenes)),
+            "compare": compare, "value": rng.u8(0..4)}),
     }
 }
 
@@ -129,6 +131,9 @@ pub fn random_story(seed: u64) -> Project {
                                     "text": "", "effects": effects(rng), "to": to(rng, true)});
                                 if rng.bool() {
                                     option["when"] = condition(rng, scenes, 1);
+                                }
+                                if rng.u8(..3) == 0 {
+                                    option["once"] = json!(true);
                                 }
                                 option
                             })

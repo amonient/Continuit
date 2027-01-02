@@ -153,7 +153,7 @@ namespace Continuit
                 if (from < 0) continue;
                 var id = visit.Text("block");
                 var at = Story.Steps[from].Steps.FindIndex(s => s.Id == id && s is VisitStep);
-                if (at < 0) values[Story.Steps[from].Played] = 1;
+                if (at < 0) Count(from);
                 else waiting.Add((from, at));
             }
 

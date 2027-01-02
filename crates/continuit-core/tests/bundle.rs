@@ -96,7 +96,7 @@ fn a_bundle_has_the_translations_without_what_they_were_made_from() {
 fn only_a_story_with_chance_or_visits_needs_a_newer_player() {
     for (name, project) in projects() {
         let bundle: Value = serde_json::from_str(&bundle::render(&project)).unwrap();
-        let version = if name == "every-feature" { 5 } else { 2 };
+        let version = if name == "every-feature" { 6 } else { 2 };
         assert_eq!(bundle["continuit"], version, "{name}");
     }
     for scene in [
@@ -113,12 +113,34 @@ fn only_a_story_with_chance_or_visits_needs_a_newer_player() {
 }
 
 #[test]
+fn a_story_that_counts_or_has_options_that_go_away_needs_a_newer_player() {
+    let times = json!({"type": "timesPlayed", "scene": "scn_a", "compare": ">", "value": 1});
+    let scenes = [
+        json!({"name": "", "open": {"until": {"type": "not", "of": times}}}),
+        json!({"name": "", "blocks": [{"type": "choice", "id": "blk_c",
+            "options": [{"id": "opt_o", "text": "", "once": true}]}]}),
+    ];
+    for scene in scenes {
+        let mut project = Project::new("x");
+        project.scenes.insert("scn_a".parse().unwrap(), from(scene));
+        let bundle: Value = serde_json::from_str(&bundle::render(&project)).unwrap();
+        assert_eq!(bundle["continuit"], 6);
+    }
+    // A rule stays behind, whatever it asks.
+    let mut project = Project::new("x");
+    project.world.rules =
+        from(json!([{"id": "rul_r", "name": "", "must": "never", "when": times}]));
+    let bundle: Value = serde_json::from_str(&bundle::render(&project)).unwrap();
+    assert_eq!(bundle["continuit"], 2);
+}
+
+#[test]
 fn a_bundle_from_a_newer_version_is_not_guessed_at() {
     let text = bundle::render(&Project::new("x"));
     assert!(bundle::read(text.as_bytes()).is_some());
     // Some editors put a mark before the text.
     assert!(bundle::read(format!("\u{feff}{text}").as_bytes()).is_some());
-    let newer = text.replace("\"continuit\": 2", "\"continuit\": 6");
+    let newer = text.replace("\"continuit\": 2", "\"continuit\": 7");
     assert_ne!(newer, text);
     assert!(bundle::read(newer.as_bytes()).is_none());
 }
@@ -194,7 +216,9 @@ fn walk(project: &Project, most: usize) -> Value {
                 next.push(json!([name, (index < most).then_some(index), text]));
             }
         }
-        let values = (0..story.variables().len()).map(|v| state.value(v));
+        let values = (0..story.variables().len())
+            .filter(|&v| is_told(&story.variables()[v].subject))
+            .map(|v| state.value(v));
         walked.push(json!({
             "now": describe(project, &story, &state),
             "says": says(project, &story, &variety, &state),
@@ -202,7 +226,12 @@ fn walk(project: &Project, most: usize) -> Value {
             "next": next,
         }));
     }
-    let variables = story.variables().iter().map(|v| subject(&v.subject));
+    // A game can count on, so it needs to know where Continuit stops.
+    let told = story.variables().iter().filter(|v| is_told(&v.subject));
+    let variables = told.map(|v| match &v.subject {
+        Subject::ScenePlayed(_) if v.max > 1 => format!("{} {}", subject(&v.subject), v.max),
+        other => subject(other),
+    });
     json!({
         "story": bundle::render(project),
         "variables": variables.collect::<Vec<_>>(),
@@ -282,7 +311,11 @@ fn says(project: &Project, story: &Story, variety: &Variety, state: &State) -> V
                 Block::Choice {
                     prompt, options, ..
                 } => {
-                    let mut options: Vec<_> = options.iter().collect();
+                    let is_left = |option: &&ChoiceOption| {
+                        let picked = story.variable(&Subject::OptionPicked(option.id.clone()));
+                        picked.is_none_or(|picked| state.value(picked) == 0)
+                    };
+                    let mut options: Vec<_> = options.iter().filter(is_left).collect();
                     options.sort_by(|a, b| a.id.cmp(&b.id));
                     let options = options.into_iter().map(|o| &o.text);
                     [prompt].into_iter().chain(options).collect()
@@ -320,6 +353,11 @@ fn says(project: &Project, story: &Story, variety: &Variety, state: &State) -> V
     texts.into_iter().map(fill).collect()
 }
 
+/// Whether a game can ask for it. What was picked before shows in the options.
+fn is_told(subject: &Subject) -> bool {
+    !matches!(subject, Subject::OptionPicked(_))
+}
+
 fn subject(subject: &Subject) -> String {
     match subject {
         Subject::Flag(id) => format!("flag {id}"),
@@ -334,6 +372,7 @@ fn subject(subject: &Subject) -> String {
         Subject::QuestExpired(id) => format!("expired {id}"),
         Subject::Day => "day".into(),
         Subject::ScenePlayed(id) => format!("played {id}"),
+        Subject::OptionPicked(_) => unreachable!("a game is not told"),
         Subject::SceneExpired(id) => format!("expired {id}"),
     }
 }
@@ -545,7 +584,18 @@ fn only_stories_with_answers_or_wordings_need_a_newer_player() {
         )
     };
     let (version, wordings) = head(&project);
-    assert_eq!(version, 5);
+    assert_eq!(version, 6);
+    for block in project.scenes.values_mut().flat_map(|s| &mut s.blocks) {
+        if let Block::Choice { options, .. } = block {
+            for option in options {
+                option.once = false;
+                if matches!(option.when, Some(Condition::TimesPlayed { .. })) {
+                    option.when = None;
+                }
+            }
+        }
+    }
+    assert_eq!(head(&project).0, 5);
     for scene in project.scenes.values_mut() {
         for block in &mut scene.blocks {
             if let Block::Choice { typed, .. } = block {

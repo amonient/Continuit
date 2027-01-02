@@ -1,4 +1,4 @@
-# Story format, version 6
+# Story format, version 8
 
 A project is a folder of JSON files. The exact definition is
 [`model.rs`](../crates/continuit-core/src/model.rs), and
@@ -77,7 +77,7 @@ expires if unfinished.
 | Type | Holds |
 | --- | --- |
 | `dialogue` | `speaker` (`"narrator"`, `"player"` or `{ "npc": "npc_x" }`), `emotion`, `text`, `when` |
-| `choice` | `prompt` and `options`, each with `text`, `when`, `effects` and `to`; an optional `timeLimit`; and `typed` when the player [types an answer](#typed-answers) |
+| `choice` | `prompt` and `options`, each with `text`, `when`, `effects` and `to`, and `"once": true` for one that is gone for good once it was picked; an optional `timeLimit`; and `typed` when the player [types an answer](#typed-answers) |
 | `trigger` | `effects`, and an optional `when` |
 | `check` | `branches`, tried in order, each with `when` and `to`; then `otherwise` |
 | `chance` | `outcomes`, each with `weight`, `effects` and `to`; and an optional `when` |
@@ -221,7 +221,9 @@ Lines, questions, options and wordings can have [values and styles](#text) in th
 
 - Groups: `all`, `any`, `atLeast` (with a `count`), `not`
 - Facts: `flag`, `item`, `stat`, `faction`, `npcStatus`, `npcIn`,
-  `areaUnlocked`, `questStatus`, `questStage`, `day`, `scenePlayed`
+  `areaUnlocked`, `questStatus`, `questStage`, `day`, `scenePlayed`, `timesPlayed`
+
+`timesPlayed` has a `scene`, a `compare` and a `value`, and is about how often the player has left that scene.
 
 `compare` is one of `==`, `!=`, `<`, `<=`, `>`, `>=`.
 
@@ -330,5 +332,5 @@ the version, then one with the whole project. Any of them can be deleted, and Gi
 Version 7 added `timeLimit` and [typed answers](#typed-answers), which can be remembered. Version 6 added [rules](#rules), [wordings](#wordings), [details](#details), and [tags and sticky notes](#tags-and-sticky-notes). Version 5 added [notes from readers](#notes-from-readers), and
 [`music` and `sound`](#pictures-and-the-web-page). Version 4 added [`chance`, `visit`](#blocks) and `"return"`. Version 3 added [translations](#translations) and `language`. Version 2 added everything under
 [Text](#text) and [Pictures and the web page](#pictures-and-the-web-page). Continuit still opens
-older versions, and saves them as version 7 at the first change. A star or brace in a story of
+older versions, and saves them as version 8 at the first change. A star or brace in a story of
 version 1 now means what it does here.

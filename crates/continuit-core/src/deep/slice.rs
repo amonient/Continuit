@@ -57,6 +57,8 @@ pub(super) struct SceneFacts {
     links: Vec<usize>,
     /// Scenes that are played on the way.
     visits: Vec<usize>,
+    /// How far each variable has to be counted for everything that is read here.
+    counted: Vec<(Var, i32)>,
     leaves: bool,
     ends: bool,
 }
@@ -79,6 +81,8 @@ pub(super) struct Structure {
     pub scenes: Vec<SceneFacts>,
     /// Variables that decide another through expiry.
     pub depends_on: Vec<Vec<Var>>,
+    /// How far the conditions for expiry count.
+    expiry_counted: Vec<(Var, i32)>,
     /// Enterable groups that change each variable, themselves or on a visit.
     pub changed_by: Vec<Vec<usize>>,
     pub start: usize,
@@ -102,6 +106,8 @@ pub(super) struct Slice {
 pub(super) struct Field {
     pub var: Var,
     pub min: i32,
+    /// Anything above this is the same to all that is searched.
+    pub max: i32,
     pub word: usize,
     pub shift: u32,
     pub mask: u64,
@@ -110,6 +116,8 @@ pub(super) struct Field {
 /// What a search looks at besides what the story itself does.
 pub(super) struct Extra {
     pub vars: Vec<Var>,
+    /// How far each of them has to be counted.
+    pub counted: Vec<(Var, i32)>,
     /// The scenes it is looked at in, or everywhere when this is `None`.
     pub scenes: Option<Vec<usize>>,
 }
@@ -180,10 +188,12 @@ impl Structure {
             groups[index].with_visits = all;
         }
 
+        let mut expiry_counted = Vec::new();
         let mut depends_on = vec![Vec::new(); story.variables.len()];
         for expiry in &story.expiries {
-            visit_tests(&expiry.until, &mut |var, _, _| {
+            visit_tests(&expiry.until, &mut |var, compare, value| {
                 depends_on[expiry.expired].push(var);
+                expiry_counted.push((var, enough(compare, value)));
             });
             if let Some(status) = expiry.quest_status {
                 depends_on[status].push(expiry.expired);
@@ -203,6 +213,7 @@ impl Structure {
             group_of,
             scenes,
             depends_on,
+            expiry_counted,
             changed_by,
             start,
         }
@@ -253,10 +264,27 @@ impl Structure {
             }
         }
 
+        // Only how often scenes were played is counted no further than needed. A
+        // number that can go down again has to be remembered in full.
+        let mut counted = vec![0; story.variables.len()];
+        let in_scenes = (self.scenes.iter().enumerate())
+            .filter(|(scene, _)| included.contains(self.group_of[*scene]))
+            .flat_map(|(_, facts)| &facts.counted);
+        let in_extras = extras.iter().flat_map(|extra| &extra.counted);
+        for &(var, to) in in_scenes.chain(in_extras).chain(&self.expiry_counted) {
+            counted[var] = to.max(counted[var]);
+        }
+
         let (mut word, mut shift) = (0, 0);
         let mut fields = Vec::new();
         for var in (0..story.variables.len()).filter(|&var| read.contains(var)) {
-            let Variable { min, max, .. } = story.variables[var];
+            let Variable {
+                min, max, subject, ..
+            } = &story.variables[var];
+            let (min, mut max) = (*min, *max);
+            if matches!(subject, Subject::ScenePlayed(_)) {
+                max = max.min(counted[var]);
+            }
             let range = (i64::from(max) - i64::from(min)) as u64;
             let bits = u64::BITS - range.leading_zeros();
             if bits == 0 {
@@ -264,6 +292,7 @@ impl Structure {
                 fields.push(Field {
                     var,
                     min,
+                    max,
                     word: 0,
                     shift: 0,
                     mask: 0,
@@ -276,6 +305,7 @@ impl Structure {
             fields.push(Field {
                 var,
                 min,
+                max,
                 word,
                 shift,
                 mask: (1 << bits) - 1,
@@ -385,6 +415,7 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
         writes: vec![scene.played],
         links: Vec::new(),
         visits: Vec::new(),
+        counted: Vec::new(),
         leaves: false,
         ends: false,
     };
@@ -461,5 +492,42 @@ fn facts(story: &Story, index: usize) -> SceneFacts {
         }
     }
     facts.reads.extend(&facts.steers);
+    for condition in conditions(story, scene) {
+        facts.counted.extend(counted(condition));
+    }
+    // One that is not repeatable looks at whether it was played.
+    facts.counted.push((scene.played, 1));
     facts
+}
+
+/// Everything that is asked to walk into a scene and to play it.
+fn conditions<'a>(story: &'a Story, scene: &'a CompiledScene) -> Vec<&'a Cond> {
+    let mut all = Vec::new();
+    if let Some(open) = &scene.open {
+        all.extend(&open.when);
+        all.extend(
+            open.quest
+                .and_then(|quest| story.quests[quest].when.as_ref()),
+        );
+    }
+    for step in &scene.steps {
+        match step {
+            Step::Line { when, .. } | Step::Trigger { when, .. } | Step::Visit { when, .. } => {
+                all.extend(when);
+            }
+            Step::Choice(choices) => all.extend(choices.iter().filter_map(|c| c.when.as_ref())),
+            Step::Chance { when, .. } => all.extend(when),
+            Step::Check { branches, .. } => all.extend(branches.iter().map(|(when, _)| when)),
+        }
+    }
+    all
+}
+
+/// How far a condition needs each variable to be counted.
+pub(super) fn counted(condition: &Cond) -> Vec<(Var, i32)> {
+    let mut all = Vec::new();
+    visit_tests(condition, &mut |var, compare, value| {
+        all.push((var, enough(compare, value)));
+    });
+    all
 }

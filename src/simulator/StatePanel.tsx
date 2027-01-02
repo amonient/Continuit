@@ -2,6 +2,7 @@ import { memo, useDeferredValue, useMemo, useState, type ReactNode } from "react
 import { Icon, NumberInput, Select } from "../components/fields";
 import { useProject } from "../editor/editor";
 import type { NpcStatus, Project, QuestStatus, Score } from "../story/model";
+import { mostTimes } from "../story/counts";
 import { byName } from "../story/uses";
 import type { Fact } from "./model";
 import { clearSetup, setFact, useSimulator } from "./simulator";
@@ -46,10 +47,10 @@ export function StatePanel() {
 
   /** How many there are, or how many are on where the label says so. */
   function count(id: SectionId): number {
-    const isOn = (type: "scenePlayed" | "areaUnlocked", key: string, start: boolean) =>
-      changed.get(`${type}:${key}`)?.value ?? start;
-    if (id === "scenes") return lists.scenes.filter((s) => isOn("scenePlayed", s.id, false)).length;
-    if (id === "areas") return areas.filter((a) => isOn("areaUnlocked", a.id, a.unlocked)).length;
+    if (id === "scenes") return lists.scenes.filter((s) => changed.get(`scenePlayed:${s.id}`)?.value).length;
+    if (id === "areas") {
+      return areas.filter((a) => changed.get(`areaUnlocked:${a.id}`)?.value ?? a.unlocked).length;
+    }
     return lists[id].length;
   }
 
@@ -362,11 +363,21 @@ function FlagRow({ id }: { id: string }) {
 
 function SceneRow({ id }: { id: string }) {
   const scene = useProject((p) => p.scenes[id]!);
-  const played = useFact("scenePlayed", id, false);
+  const most = useProject((p) => mostTimes(p, id));
+  const played = useFact("scenePlayed", id, 0);
   const expired = useFact("sceneExpired", id, false);
   return (
     <>
-      <SwitchRow name={scene.name} value={played.value} isChanged={played.isChanged} onChange={played.change} />
+      {most > 1 ? (
+        <NumberRow name={scene.name} value={played.value} isChanged={played.isChanged} min={0} max={most} onChange={played.change} />
+      ) : (
+        <SwitchRow
+          name={scene.name}
+          value={played.value > 0}
+          isChanged={played.isChanged}
+          onChange={(is) => played.change(is ? 1 : 0)}
+        />
+      )}
       {scene.open?.until && (
         <div className="pl-3">
           <SwitchRow name="Closed for good" value={expired.value} isChanged={expired.isChanged} onChange={expired.change} />

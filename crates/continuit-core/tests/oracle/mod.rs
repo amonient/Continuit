@@ -127,6 +127,10 @@ pub fn look_for(project: &Project, rule: &Rule) -> Option<Looked> {
     let not = Condition::Not {
         of: Box::new(rule.when.clone()),
     };
+    // Scenes are only counted as far as anything in the project asks.
+    let mut with_rule = project.clone();
+    with_rule.world.rules = vec![rule.clone()];
+    let project = &with_rule;
     if let RulePlace::Scene(scene) = &rule.at {
         return Some(Looked {
             holds: beginning(project, scene, &rule.when)?,
@@ -245,8 +249,13 @@ pub fn is_true(project: &Project, story: &Story, state: &State, when: &Condition
             value: v,
         } => compare(value(Subject::Day), c, *v as i32),
         Condition::ScenePlayed { scene, is } => {
-            value(Subject::ScenePlayed(scene.clone())) == i32::from(*is)
+            (value(Subject::ScenePlayed(scene.clone())) > 0) == *is
         }
+        Condition::TimesPlayed {
+            scene,
+            compare: c,
+            value: v,
+        } => compare(value(Subject::ScenePlayed(scene.clone())), c, *v as i32),
     }
 }
 
@@ -561,7 +570,9 @@ fn unreachable(project: &Project, story: &Story, all: &Playthroughs, found: &mut
                     if ever_true(project, &(id.clone(), position), &[], &or_always(when)))
             })
         };
-        if !stopped_in.contains(&index) && !ever(Subject::ScenePlayed(id.clone()), 1) && !visits() {
+        let played = story.variable(&Subject::ScenePlayed(id.clone())).unwrap();
+        let was_left = all.states.iter().any(|s| s.value(played) > 0);
+        if !stopped_in.contains(&index) && !was_left && !visits() {
             found.insert(format!("unreachable {id}{mark}"), None);
             continue;
         }

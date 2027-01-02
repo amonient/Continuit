@@ -97,7 +97,7 @@ class Import {
   constructor(story: TwineStory, name: string) {
     this.#story = story;
     this.#project = {
-      settings: { format: 7, name },
+      settings: { format: 8, name },
       world: { chapters: [], quests: [], npcs: [], items: [], factions: [], stats: [], areas: [], flags: [], rules: [], wordings: [], answers: [], tags: [] },
       scenes: {},
       layout: { scenes: {} },

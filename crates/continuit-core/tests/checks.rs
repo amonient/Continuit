@@ -94,6 +94,19 @@ fn contradictions_are_found_exactly() {
 
 /// Compares the answer with trying every value, for many random conditions.
 #[test]
+fn how_often_a_scene_was_played_can_contradict_itself() {
+    let times = |compare: &str, value: u32| json!({"type": "timesPlayed", "scene": "scn_a", "compare": compare, "value": value});
+    let both = |a: Value, b: Value| json!({"type": "all", "of": [a, b]});
+    let never = json!({"type": "scenePlayed", "scene": "scn_a", "is": false});
+    assert!(is_contradiction(times("<", 0)));
+    assert!(is_contradiction(both(times(">=", 3), never.clone())));
+    assert!(is_contradiction(both(times(">", 3), times("<", 4))));
+    for possible in [times(">", 1000), times("!=", 0), both(times("<", 3), never)] {
+        assert!(!is_contradiction(possible.clone()), "{possible}");
+    }
+}
+
+#[test]
 fn contradictions_agree_with_brute_force() {
     fn random(rng: &mut fastrand::Rng, depth: u8) -> Value {
         if depth == 0 || rng.u8(..3) == 0 {

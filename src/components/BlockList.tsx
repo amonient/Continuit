@@ -387,6 +387,9 @@ function Choice({ block, marks, onChange }: BodyProps<ChoiceBlock>) {
                   value={option.when}
                   onChange={(when, merge) => change({ ...option, when }, merge)}
                 />
+                <Toggle checked={option.once ?? false} onChange={(once) => change({ ...option, once: once || undefined })}>
+                  {typed ? "Only accepted once" : "Goes away once picked"}
+                </Toggle>
                 {option.effects?.length ? <p className="mb-1 font-medium">{typed ? "When answered" : "When picked"}</p> : null}
                 <EffectList
                   value={option.effects ?? []}
@@ -487,7 +490,7 @@ function TimeLimit({ block, onChange }: { block: ChoiceBlock; onChange: Change<B
           onChange={(option) => onChange({ ...block, timeLimit: { ...timeLimit, option } })}
         />
       </Titled>
-      {limitOf(block)?.option.when && (
+      {(limitOf(block)?.option.when || limitOf(block)?.option.once) && (
         <p className="text-muted">When that option is not offered, the player has all the time they want.</p>
       )}
     </fieldset>

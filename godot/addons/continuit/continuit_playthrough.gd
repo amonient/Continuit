@@ -227,7 +227,12 @@ func get_quest_stage(id: String) -> ContinuitEntry:
 
 
 func was_scene_played(id: String) -> bool:
-	return _get_value(ContinuitStory._Of.PLAYED, id) == 1
+	return times_scene_played(id) > 0
+
+
+## How often the player has left a scene, by any route.
+func times_scene_played(id: String) -> int:
+	return _get_value(ContinuitStory._Of.PLAYED, id)
 
 
 ## Whether a quest or scene has closed for good.
@@ -434,7 +439,7 @@ func _restore(saved: Dictionary) -> void:
 		while at >= 0 and not (steps[at].id == _text(visit, "block") and steps[at].does == ContinuitStory._Does.VISIT):
 			at -= 1
 		if at < 0:
-			_values[story._scenes[from].played] = 1
+			_count(from)
 		else:
 			_waiting.append(Vector2i(from, at))
 
@@ -615,6 +620,9 @@ func _look() -> ContinuitMoment:
 			moment.kind = ContinuitMoment.Kind.CHOICE
 			moment.is_typed = step.is_typed
 			for each in step.options:
+				# One that went away is not coming back, so it is not ruled out either.
+				if each.picked >= 0 and _values[each.picked] == 1:
+					continue
 				var option := ContinuitMoment.Option.new()
 				option.id = each.id
 				runs = _runs(each.text)
@@ -730,7 +738,7 @@ func _follow(to: int, is_visit := false) -> void:
 		_waiting.append(Vector2i(_scene, _block))
 	else:
 		# A scene counts as played once the player leaves it, by any route.
-		_values[story._scenes[_scene].played] = 1
+		_count(_scene)
 	if to == ContinuitStory._RETURN and _waiting:
 		var back: Vector2i = _waiting.pop_back()
 		_go_to(back.x, back.y + 1)
@@ -750,8 +758,13 @@ func _stop_waiting() -> void:
 	if _place == _At.BLOCK and story._scenes[_scene].can_return:
 		return
 	for left in _waiting:
-		_values[story._scenes[left.x].played] = 1
+		_count(left.x)
 	_waiting.clear()
+
+
+## Counts a scene as played once more.
+func _count(scene: int) -> void:
+	_set_value(story._scenes[scene].played, 1, true)
 
 
 func _go_to(scene: int, block: int) -> void:
@@ -803,7 +816,7 @@ func _expire() -> void:
 func _is_open(index: int) -> bool:
 	var scene := story._scenes[index]
 	if (not scene.is_open
-			or not scene.is_repeatable and _values[scene.played] == 1
+			or not scene.is_repeatable and _values[scene.played] > 0
 			or scene.expired >= 0 and _values[scene.expired] == 1
 			or scene.area_unlocked >= 0 and _values[scene.area_unlocked] == 0
 			or not _holds(scene.when)):

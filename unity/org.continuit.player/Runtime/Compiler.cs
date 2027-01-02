@@ -11,8 +11,10 @@ namespace Continuit
     internal enum Kind
     {
         Flag, Item, Stat, Faction, NpcStatus, NpcArea, AreaUnlocked, QuestStatus, QuestStage, Day,
-        /// <summary>Set when the player leaves a scene.</summary>
+        /// <summary>How often the player left a scene.</summary>
         Played,
+        /// <summary>Set when an option that goes away is picked.</summary>
+        Picked,
         /// <summary>Set once the "until" of a quest or scene has held.</summary>
         Expired
     }
@@ -157,6 +159,8 @@ namespace Continuit
         public string Id, Text;
         /// <summary>Whether it is for all answers that no other option accepts.</summary>
         public bool AnyOther;
+        /// <summary>What remembers that it was picked and went away, or -1 for one that stays.</summary>
+        public int Picked;
         public Condition When;
         public List<Change> Changes;
         public Go To;
@@ -412,7 +416,10 @@ namespace Continuit
             Declare(Kind.Day, "", 1, 1, LastDay ?? 1);
             foreach (var scene in bundle.Objects("scenes"))
             {
-                DeclareSwitch(Kind.Played, scene.Text("id"), false);
+                Declare(Kind.Played, scene.Text("id"), 0, 0, int.MaxValue);
+                foreach (var block in scene.Objects("blocks"))
+                    foreach (var option in block.Objects("options"))
+                        if (option.Is("once")) DeclareSwitch(Kind.Picked, option.Text("id"), false);
                 if (HasUntil(scene.Object("open"))) DeclareSwitch(Kind.Expired, scene.Text("id"), false);
             }
         }
@@ -491,15 +498,21 @@ namespace Continuit
                         choice.TimeUp = limit.Text("option");
                     }
                     foreach (var option in json.Objects("options"))
+                    {
+                        var picked = VariableOf(Kind.Picked, option.Text("id"));
+                        var changes = ReadEffects(option);
+                        if (picked >= 0) changes.Insert(0, new Change(picked, 1, false));
                         choice.Options.Add(new OptionStep
                         {
                             Id = option.Text("id"),
                             Text = Translated(option.Text("id"), option.Text("text") ?? ""),
                             AnyOther = option.Is("anyOther"),
+                            Picked = picked,
                             When = ReadOptionalCondition(option, "when"),
-                            Changes = ReadEffects(option),
+                            Changes = changes,
                             To = ReadGo(option, "to"),
                         });
+                    }
                     return choice;
                 case "trigger":
                     return new TriggerStep { When = ReadOptionalCondition(json, "when"), Changes = ReadEffects(json) };
@@ -698,7 +711,10 @@ namespace Continuit
                 case "day":
                     return LastDay == null ? new Never() : Compare(Kind.Day, "", json);
                 case "scenePlayed":
-                    return Is(Kind.Played, json.Text("scene"), json.Is("is") ? 1 : 0);
+                    var played = VariableOf(Kind.Played, json.Text("scene"));
+                    return played < 0 ? (Condition)new Never() : new Test(played, json.Is("is") ? ">" : "==", 0);
+                case "timesPlayed":
+                    return Compare(Kind.Played, json.Text("scene"), json);
                 default:
                     throw Unknown("condition", type);
             }

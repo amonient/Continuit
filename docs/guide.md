@@ -183,7 +183,20 @@ Conditions decide everything about order. They look the same wherever they are.
 | Only after a mission | Press **Only open when…** and check that the quest is completed |
 | After any two of three | Choose the condition **At least** and add all three |
 | A mission that helps but is not needed | Put the condition on a line or option in the scene, not on the scene |
+| After hearing something a few times | Choose the condition **Scene, how often**. It counts each time the player leaves the scene |
 | Only for a while | Press **Close for good when…** and say when. To use days, turn on the **Day counter** in the project settings |
+
+### Ask something only once
+
+Switch on **Goes away once picked** under an option, and players are not offered it again when they come
+back to the choice. That suits a talk with several questions: let each lead back to the same scene, and
+go away.
+
+- Keep one option that stays, such as `Goodbye`. Otherwise players can run out of them and get stuck, and
+  the checks say so.
+- It stays away for the whole story, also in a scene that can be played again.
+- Time never picks an option that went away. Without it, the player has all the time they want.
+- In the simulator it is still there, and says that it went away.
 
 ### Leave something to chance
 

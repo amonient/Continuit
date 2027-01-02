@@ -157,7 +157,7 @@ namespace Continuit.Tests
         static long Value(Playthrough play, string variable)
         {
             var parts = variable.Split(' ');
-            var id = parts.Last();
+            var id = parts.ElementAtOrDefault(1);
             var story = play.Story;
             switch (parts[0])
             {
@@ -172,7 +172,10 @@ namespace Continuit.Tests
                 case "questStage":
                     return Math.Max(0, ((Quest)story.Find(id)).Stages.ToList().IndexOf(play.GetQuestStage(id)));
                 case "day": return play.Day;
-                case "played": return play.WasScenePlayed(id) ? 1 : 0;
+                case "played":
+                    // Continuit stops counting just past what the story asks about.
+                    Assert.That(play.WasScenePlayed(id), Is.EqualTo(play.TimesScenePlayed(id) > 0));
+                    return Math.Min(play.TimesScenePlayed(id), parts.Length > 2 ? int.Parse(parts[2]) : 1);
                 case "expired": return play.HasExpired(id) ? 1 : 0;
                 default: throw new ArgumentException(variable);
             }

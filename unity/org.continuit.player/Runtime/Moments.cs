@@ -72,7 +72,7 @@ namespace Continuit
         /// </summary>
         public bool IsTyped { get; }
         public IReadOnlyList<Option> Options { get; }
-        /// <summary>Options whose condition does not hold, for games that show them greyed out.</summary>
+        /// <summary>Options whose condition does not hold, for games that show them greyed out. Not those that went away for good.</summary>
         public IReadOnlyList<Option> RuledOut { get; }
         /// <summary>
         /// How many seconds the player has, or 0 when they have all the time they want. Your game

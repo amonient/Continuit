@@ -124,9 +124,9 @@ fn it_tells_what_happened() {
         json!([
             {"type": "item", "id": "itm_letter", "value": 1},
             {"type": "npcArea", "id": "npc_ines", "value": "are_train"},
-            {"type": "scenePlayed", "id": "scn_carriage", "value": true},
-            {"type": "scenePlayed", "id": "scn_guard", "value": true},
-            {"type": "scenePlayed", "id": "scn_platform", "value": true},
+            {"type": "scenePlayed", "id": "scn_carriage", "value": 1},
+            {"type": "scenePlayed", "id": "scn_guard", "value": 1},
+            {"type": "scenePlayed", "id": "scn_platform", "value": 1},
         ])
     );
 }
@@ -348,4 +348,30 @@ fn texts_get_the_values_they_show() {
     assert_eq!(values(2), json!({"day": 1, "itm_coins": 5}));
     assert_eq!(events[4]["block"], "blk_c");
     assert_eq!(values(4), json!({"itm_coins": 3}));
+}
+
+#[test]
+fn says_which_options_have_gone_away() {
+    let scene = json!({"name": "", "blocks": [{"type": "choice", "id": "blk_ask", "options": [
+        {"id": "opt_name", "text": "", "once": true, "to": {"scene": "scn_a"}},
+        {"id": "opt_bye", "text": "", "to": "leave"}]}]});
+    let mut project = Project::new("x");
+    project.settings.start = Some("scn_a".parse().unwrap());
+    project.scenes.insert(
+        "scn_a".parse().unwrap(),
+        serde_json::from_value(scene).unwrap(),
+    );
+    let result = played(
+        &project,
+        json!({"moves": [{"type": "pick", "option": "opt_name"}]}),
+    );
+    assert_eq!(
+        json(&result.now),
+        json!({"type": "choice", "scene": "scn_a", "block": "blk_ask", "options": ["opt_bye"], "gone": ["opt_name"]})
+    );
+    // It is nothing that the author can set, so it is not among the facts.
+    assert_eq!(
+        json(&result.facts),
+        json!([{"type": "scenePlayed", "id": "scn_a", "value": 1}])
+    );
 }

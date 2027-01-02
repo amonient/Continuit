@@ -130,6 +130,8 @@ never do.
 ```gdscript
 if play.get_flag("flg_bell_rung"):
 	open_gate()
+if play.times_scene_played("scn_tavern") >= 3:
+	greet_as_regular()
 play.give_item("itm_rope")
 play.set_npc_status("npc_mara", ContinuitStory.NpcStatus.DEAD)
 play.advance_day()

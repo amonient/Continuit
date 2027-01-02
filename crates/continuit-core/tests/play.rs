@@ -1,5 +1,5 @@
 use continuit_core::model::*;
-use continuit_core::play::{Action, Moment, SpeakerProblem, State, Stuck};
+use continuit_core::play::{Action, Moment, NotPossible, SpeakerProblem, State, Stuck};
 use continuit_core::store::Store;
 use continuit_core::story::{Fault, FaultKind, Place, Story, Subject};
 use serde_json::{Value, json};
@@ -608,4 +608,89 @@ fn drafts_with_missing_things_still_play_and_list_every_fault() {
         block: None,
     };
     assert_eq!(story.moment(&state), Moment::Stuck(nowhere));
+}
+
+/// A talk that can be had again, with things to ask once.
+fn talk() -> Story {
+    story(json!({
+        "scn_a": {"name": "", "open": {}, "repeatable": true, "blocks": [
+            {"type": "choice", "id": "blk_ask", "options": [
+                {"id": "opt_name", "text": "", "once": true, "to": {"scene": "scn_a"}},
+                {"id": "opt_key", "text": "", "once": true, "to": "leave",
+                 "when": {"type": "flag", "flag": "flg_x", "is": false}},
+                {"id": "opt_bye", "text": "", "to": "leave"}]}]}
+    }))
+}
+
+#[test]
+fn an_option_that_goes_away_is_offered_until_it_is_picked() {
+    let story = talk();
+    let options = |state: &State| match story.moment(state) {
+        Moment::Choice { options, .. } => options,
+        other => panic!("{other:?}"),
+    };
+    let start = story.start();
+    assert_eq!(options(&start), [0, 1, 2]);
+    let asked = go(&story, &start, Action::Pick(0));
+    assert_eq!(options(&asked), [1, 2]);
+    assert_eq!(story.act(&asked, Action::Pick(0)), Err(NotPossible));
+    // It stays away when the scene is played again.
+    let left = go(&story, &asked, Action::Pick(1));
+    assert_eq!(options(&go(&story, &left, Action::Enter(0))), [2]);
+}
+
+#[test]
+fn a_choice_can_run_out_of_options() {
+    let story = story(json!({"scn_a": {"name": "", "blocks": [
+        {"type": "choice", "id": "blk_ask", "options": [
+            {"id": "opt_name", "text": "", "once": true, "to": {"scene": "scn_a"}}]}]}}));
+    let asked = go(&story, &story.start(), Action::Pick(0));
+    let stuck = Stuck::NoOption { scene: 0, block: 0 };
+    assert_eq!(story.moment(&asked), Moment::Stuck(stuck));
+}
+
+#[test]
+fn a_story_can_ask_how_often_a_scene_was_played() {
+    let times = |compare: &str, value: u32| json!({"type": "timesPlayed", "scene": "scn_a", "compare": compare, "value": value});
+    let story = story(json!({
+        "scn_a": {"name": "", "open": {}, "repeatable": true, "next": "leave", "blocks": [line("blk_hi")]},
+        "scn_exactly": {"name": "", "open": {"when": times("==", 2)}, "next": "leave"},
+        "scn_late": {"name": "", "open": {"when": times(">=", 3)}, "next": "leave"},
+        "scn_never": {"name": "", "open": {"when": times("==", 0)}, "next": "leave"}
+    }));
+    let mut state = story.start();
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        state = go(&story, &state, Action::Continue);
+        seen.push(open(&story, &state)[1..].join(" "));
+        state = go(&story, &state, Action::Enter(0));
+    }
+    assert_eq!(seen, ["", "scn_exactly", "scn_late", "scn_late"]);
+    // It counts no further than anything asks about, so there is an end to what can happen.
+    let played = story.variable(&Subject::ScenePlayed("scn_a".parse().unwrap()));
+    assert_eq!(story.variables()[played.unwrap()].max, 3);
+    assert_eq!(state.value(played.unwrap()), 3);
+}
+
+#[test]
+fn a_scene_counts_once_for_each_time_it_is_left() {
+    let mut project = project(json!({
+        "scn_a": {"name": "", "blocks": [
+            {"type": "visit", "id": "blk_1", "scene": "scn_shop"},
+            {"type": "visit", "id": "blk_2", "scene": "scn_shop"}, line("blk_end")], "next": "leave"},
+        "scn_shop": {"name": "", "next": "return"}
+    }));
+    project.world.rules =
+        serde_json::from_value(json!([{"id": "rul_r", "name": "", "must": "never",
+        "when": {"type": "timesPlayed", "scene": "scn_shop", "compare": ">", "value": 5}}]))
+        .unwrap();
+    let story = Story::new(&project);
+    assert_eq!(
+        value(
+            &story,
+            &story.start(),
+            Subject::ScenePlayed("scn_shop".parse().unwrap())
+        ),
+        2
+    );
 }

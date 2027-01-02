@@ -320,7 +320,13 @@ describe("Conditions", () => {
     expect(text("visits > 1")).toBe('"Yes." if played Start');
     expect(text('(history:) contains "Hall"')).toBe('"Yes." if played Hall');
     expect(sugarcube(':: Start\n<<if visited("Hall")>>Yes.<</if>>\n[[Hall]]\n\n:: Hall\nHi')[1]).toBe('"Yes." if played Hall');
-    expect(harlowe(":: Start\n(if: visits is 3)[Yes.]")).toContain("left: condition, visits is 3");
+    // Twine counts the visit that is going on.
+    expect(text("visits is 3")).toBe('"Yes." if played Start == 2');
+    expect(text("3 > visits")).toBe('"Yes." if played Start < 2');
+    expect(text("not (visits >= 3)")).toBe('"Yes." if played Start < 2');
+    expect(text("visits > 1.5")).toBe('"Yes." if played Start');
+    expect(harlowe(":: Start\n(if: visits > 2.5)[Yes.]")).toContain("left: condition, visits > 2.5");
+    expect(sugarcube(':: Start\n<<if visited("Hall") gt 2>>Yes.<</if>>\n[[Hall]]\n\n:: Hall\nHi')[1]).toBe('"Yes." if played Hall > 2');
   });
 
   it("leaves a flag in place of a condition it cannot read", () => {

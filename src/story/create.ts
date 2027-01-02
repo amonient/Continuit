@@ -190,6 +190,8 @@ export function newCondition(type: Condition["type"]): Condition {
       return { type, compare: ">=", value: 2 };
     case "scenePlayed":
       return { type, scene: unsetId("scenes"), is: true };
+    case "timesPlayed":
+      return { type, scene: unsetId("scenes"), compare: ">=", value: 2 };
   }
 }
 

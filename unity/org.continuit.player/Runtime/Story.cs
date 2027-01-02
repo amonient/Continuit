@@ -10,7 +10,7 @@ namespace Continuit
     public sealed partial class Story
     {
         /// <summary>The version of the bundle format that this player reads.</summary>
-        public const int BundleVersion = 5;
+        public const int BundleVersion = 6;
 
         readonly Dictionary<string, Named> byId = new Dictionary<string, Named>(StringComparer.Ordinal);
 
